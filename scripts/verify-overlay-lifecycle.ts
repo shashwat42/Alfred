@@ -15,7 +15,7 @@ for (const name of names) Object.defineProperty(globalThis, name, {
 const handlers = new Map<string, Set<() => void>>();
 const harness = {
   handlers, closes: 0, replies: [] as ((value: unknown) => void)[],
-  fullscreen: false, monitor: null as unknown, positions: [] as unknown[], sizes: [] as unknown[],
+  maximized: false, monitor: null as unknown, positions: [] as unknown[], sizes: [] as unknown[],
 };
 Object.assign(globalThis, { __overlayHarness: harness });
 Object.assign(dom, { __TAURI_INTERNALS__: {} });
@@ -45,7 +45,7 @@ const server = await createServer({
       }`;
       if (id === '\0overlay-window') return `export function getCurrentWebviewWindow() {
         return { show: async () => {}, setFocus: async () => {}, close: async () => { globalThis.__overlayHarness.closes++; },
-          isFullscreen: async () => globalThis.__overlayHarness.fullscreen,
+          isMaximized: async () => globalThis.__overlayHarness.maximized,
           setSize: async ({ width, height }) => globalThis.__overlayHarness.sizes.push({ width, height }),
           setPosition: async ({ x, y }) => globalThis.__overlayHarness.positions.push({ x, y }) };
       }`;
@@ -151,12 +151,12 @@ try {
   await positionOverlayAtTop();
   assert.deepEqual(harness.positions.pop(), { x: 1920, y: -120 }, 'Linux covers the monitor, including its top panel');
   assert.deepEqual(harness.sizes.pop(), { width: 1920, height: 1080 });
-  harness.fullscreen = true;
+  harness.maximized = true;
   await positionOverlayAtTop();
-  assert.deepEqual(harness.positions, [], 'A fullscreen Linux overlay leaves placement to the compositor');
-  assert.deepEqual(harness.sizes, [], 'Fullscreen sizing is also owned by the compositor');
+  assert.deepEqual(harness.positions, [], 'A composited maximized Linux overlay leaves placement to the compositor');
+  assert.deepEqual(harness.sizes, [], 'Maximized sizing is also owned by the compositor');
   Object.defineProperty(navigator, 'userAgent', { configurable: true, value: 'Windows NT' });
-  harness.fullscreen = false;
+  harness.maximized = false;
   await positionOverlayAtTop();
   assert.deepEqual(harness.positions.pop(), { x: 1920, y: -120 }, 'Windows covers the current monitor at its actual origin');
   assert.deepEqual(harness.sizes.pop(), { width: 1920, height: 1080 });

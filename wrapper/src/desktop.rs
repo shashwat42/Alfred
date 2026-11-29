@@ -78,14 +78,18 @@ fn toggle_overlay_inner(app: &tauri::AppHandle, token: Option<String>) -> tauri:
     {
         // Keep the existing configured appearance and permissions, but pay for
         // the second renderer only when the user actually opens the overlay.
-        let builder = tauri::WebviewWindowBuilder::from_config(app, config)?.visible(false);
-        // Wayland places toplevel windows. A fullscreen transparent surface
-        // lets the active border follow the monitor instead of a small panel.
+        let builder = tauri::WebviewWindowBuilder::from_config(app, config)?
+            .transparent(true)
+            .background_color(tauri::window::Color(0, 0, 0, 0))
+            .visible(false);
+        // Keep Wayland overlays composited. Exclusive fullscreen can give the
+        // transparent surface an opaque black backdrop in the compositor.
+        // Maximize to the available desktop area without entering fullscreen.
         #[cfg(target_os = "linux")]
         let builder = if std::env::var_os("WAYLAND_DISPLAY").is_some()
             || std::env::var("XDG_SESSION_TYPE").is_ok_and(|value| value == "wayland")
         {
-            builder.resizable(true).fullscreen(true)
+            builder.resizable(true).maximized(true)
         } else {
             builder
         };

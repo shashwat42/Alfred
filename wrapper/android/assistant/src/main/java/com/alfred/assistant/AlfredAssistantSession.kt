@@ -65,13 +65,13 @@ class AlfredAssistantSession(context: Context) : VoiceInteractionSession(context
                 super.dispatchDraw(canvas)
                 // Draw in the native window, outside the inset WebView and IME
                 // padding. Decoration never intercepts touches or focus.
-                val inset = dp(3) / 2f
+                val inset = dp(4) / 2f
                 val radius = dp(24).toFloat()
                 edge.color = 0x30ff303b
                 edge.strokeWidth = dp(10).toFloat()
                 canvas.drawRoundRect(inset, inset, width - inset, height - inset, radius, radius, edge)
                 edge.color = Color.rgb(255, 48, 59)
-                edge.strokeWidth = dp(3).toFloat()
+                edge.strokeWidth = dp(4).toFloat()
                 canvas.drawRoundRect(inset, inset, width - inset, height - inset, radius, radius, edge)
             }
             override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {
