@@ -17,8 +17,9 @@ export function ApplicationBoundary({ children }: { children: ReactNode }) {
   const { loading, session, error, retry, loginWithGoogle, continueAsGuest, requiresAccountChoice } = useAuth();
   const [development, setDevelopment] = useState(false), [selected, setSelected] = useState("");
   const [recovering, setRecovering] = useState(false);
-  // Keep recovery mounted while its actions clear the error or retry auth.
-  if (session && recovering) setRecovering(false);
+  // A newly published guest session still needs its explicit choice confirmed.
+  // Keep the recovery step mounted until authentication is fully ready.
+  if (session && !loading && !error && !requiresAccountChoice && recovering) setRecovering(false);
   else if (!session && error && getSession() && !recovering) setRecovering(true);
   const [awaitingGoogle, setAwaitingGoogle] = useState(false);
   const welcome = <WelcomeScreen errorMessage={error ?? undefined} message={awaitingGoogle ? "Finish signing in with Google in your browser, or continue here as a guest." : undefined} guest={async () => { await continueAsGuest(); setAwaitingGoogle(false); }} google={async () => { setAwaitingGoogle(true); try { await loginWithGoogle(); } catch (e) { setAwaitingGoogle(false); throw e; } }} />;
@@ -43,7 +44,7 @@ export function ApplicationBoundary({ children }: { children: ReactNode }) {
         unmounting the account, navigation or open drafts. */}
     <div className="live-app-surface" hidden={startScreen}>
       {selector && (legal || !known) && <header className="app-state-bar">{brand}</header>}
-      {legal ? <main className="alfred-page"><a href="/">Return to Alfred</a><Legal page={legal} /></main> : !known ? <NotFound /> : awaitingGoogle && session?.account.type !== "user" ? welcome : !session ? recovering || (error && getSession()) ? <SessionRecovery message={error ?? ""} /> : loading ? <Loader label="Getting Alfred ready…" fullscreen /> : welcome : requiresAccountChoice ? welcome : <>
+      {legal ? <main className="alfred-page"><a href="/">Return to Alfred</a><Legal page={legal} /></main> : !known ? <NotFound /> : recovering ? <SessionRecovery message={error ?? ""} /> : awaitingGoogle && session?.account.type !== "user" ? welcome : !session ? loading ? <Loader label="Getting Alfred ready…" fullscreen /> : welcome : requiresAccountChoice ? welcome : <>
         {error && <ErrorState message={error} retry={retry} />}
         {!error && <AccountPanel key={session.account.id} onboardingOnly />}{children}
       </>}

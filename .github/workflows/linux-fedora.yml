@@ -37,6 +37,7 @@ jobs:
       - run: npm test
       - run: npm run test:updates-ui
       - run: npm run test:overlay-shortcut-ui
+      - run: npm run test:overlay-loading-ui
       - run: npm run lint
       - run: npm run build:linux
       - run: cargo test --locked --manifest-path wrapper/Cargo.toml

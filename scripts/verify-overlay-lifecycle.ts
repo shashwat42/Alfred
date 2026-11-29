@@ -15,7 +15,7 @@ for (const name of names) Object.defineProperty(globalThis, name, {
 const handlers = new Map<string, Set<() => void>>();
 const harness = {
   handlers, closes: 0, replies: [] as ((value: unknown) => void)[],
-  maximized: false, monitor: null as unknown, positions: [] as unknown[],
+  fullscreen: false, monitor: null as unknown, positions: [] as unknown[], sizes: [] as unknown[],
 };
 Object.assign(globalThis, { __overlayHarness: harness });
 Object.assign(dom, { __TAURI_INTERNALS__: {} });
@@ -45,8 +45,8 @@ const server = await createServer({
       }`;
       if (id === '\0overlay-window') return `export function getCurrentWebviewWindow() {
         return { show: async () => {}, setFocus: async () => {}, close: async () => { globalThis.__overlayHarness.closes++; },
-          isMaximized: async () => globalThis.__overlayHarness.maximized,
-          outerSize: async () => ({ width: 640 }),
+          isFullscreen: async () => globalThis.__overlayHarness.fullscreen,
+          setSize: async ({ width, height }) => globalThis.__overlayHarness.sizes.push({ width, height }),
           setPosition: async ({ x, y }) => globalThis.__overlayHarness.positions.push({ x, y }) };
       }`;
       if (id === '\0overlay-monitor') return 'export async function currentMonitor() { return globalThis.__overlayHarness.monitor; }';
@@ -146,17 +146,20 @@ try {
     await act(async () => surface.unmount());
   }
   const { positionOverlayAtTop } = await server.ssrLoadModule('/src/lib/overlayWindow.ts');
-  harness.monitor = { size: { width: 1920 }, position: { x: 1920, y: 0 }, workArea: { position: { y: 32 } } };
+  harness.monitor = { size: { width: 1920, height: 1080 }, position: { x: 1920, y: -120 }, workArea: { position: { y: 32 } } };
   Object.defineProperty(navigator, 'userAgent', { configurable: true, value: 'Linux x86_64' });
   await positionOverlayAtTop();
-  assert.deepEqual(harness.positions.pop(), { x: 2560, y: 40 }, 'Linux places the chat below the top panel');
-  harness.maximized = true;
+  assert.deepEqual(harness.positions.pop(), { x: 1920, y: -120 }, 'Linux covers the monitor, including its top panel');
+  assert.deepEqual(harness.sizes.pop(), { width: 1920, height: 1080 });
+  harness.fullscreen = true;
   await positionOverlayAtTop();
-  assert.deepEqual(harness.positions, [], 'A maximized Linux overlay uses the compositor work area');
+  assert.deepEqual(harness.positions, [], 'A fullscreen Linux overlay leaves placement to the compositor');
+  assert.deepEqual(harness.sizes, [], 'Fullscreen sizing is also owned by the compositor');
   Object.defineProperty(navigator, 'userAgent', { configurable: true, value: 'Windows NT' });
-  harness.maximized = false;
+  harness.fullscreen = false;
   await positionOverlayAtTop();
-  assert.deepEqual(harness.positions.pop(), { x: 2560, y: 8 }, 'Windows retains its top offset');
+  assert.deepEqual(harness.positions.pop(), { x: 1920, y: -120 }, 'Windows covers the current monitor at its actual origin');
+  assert.deepEqual(harness.sizes.pop(), { width: 1920, height: 1080 });
   console.log('PASS: chat lifecycle, outside dismissal, and desktop placement.');
 } finally {
   await act(async () => { root.unmount(); await settle(); });

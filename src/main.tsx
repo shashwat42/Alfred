@@ -12,6 +12,7 @@ const surface = resolveWindowSurface(window.location.search, window.location.has
 const isAndroidAssistant = surface === 'android-assistant'
 installAndroidAssistantSync()
 if (isAndroidAssistant) document.documentElement.classList.add('is-android-assistant')
+if (isAndroidAssistant && hasAndroidAssistantBridge()) document.documentElement.classList.add('is-native-android-assistant')
 
 const isOverlayWindow = surface === 'desktop-overlay'
 

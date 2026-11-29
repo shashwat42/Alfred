@@ -3,25 +3,21 @@ import { getCurrentWebviewWindow } from "@tauri-apps/api/webviewWindow";
 import { desktopPlatform } from "./desktopPlatform.ts";
 
 /**
- * Positions the overlay window horizontally centered and near the top of the screen.
+ * Covers the current monitor so the active border reaches the screen edges.
+ * The dock itself stays centered near the top inside this transparent surface.
  */
 export async function positionOverlayAtTop(): Promise<void> {
   if (isTauri()) {
     try {
       const win = getCurrentWebviewWindow();
       const linux = desktopPlatform(navigator.userAgent) === "linux";
-      if (linux && await win.isMaximized()) return;
-      const { PhysicalPosition } = await import("@tauri-apps/api/dpi");
+      if (linux && await win.isFullscreen()) return;
+      const { PhysicalPosition, PhysicalSize } = await import("@tauri-apps/api/dpi");
       const { currentMonitor } = await import("@tauri-apps/api/window");
       const monitor = await currentMonitor();
       if (monitor) {
-        const outerSize = await win.outerSize();
-        const screenWidth = monitor.size.width;
-        const screenX = monitor.position.x;
-        const screenY = linux ? monitor.workArea.position.y : monitor.position.y;
-        const targetX = screenX + Math.round((screenWidth - outerSize.width) / 2);
-        const targetY = screenY + 8; // Anchored near very top of monitor
-        await win.setPosition(new PhysicalPosition(targetX, targetY));
+        await win.setSize(new PhysicalSize(monitor.size.width, monitor.size.height));
+        await win.setPosition(new PhysicalPosition(monitor.position.x, monitor.position.y));
       }
     } catch (e) {
       console.warn("Failed to position overlay at top:", e);

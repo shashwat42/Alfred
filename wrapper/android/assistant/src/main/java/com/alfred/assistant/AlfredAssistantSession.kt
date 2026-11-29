@@ -7,6 +7,8 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.graphics.Color
+import android.graphics.Canvas
+import android.graphics.Paint
 import android.graphics.drawable.ColorDrawable
 import android.net.Uri
 import android.os.Bundle
@@ -35,6 +37,7 @@ import org.json.JSONObject
 class AlfredAssistantSession(context: Context) : VoiceInteractionSession(context) {
     private var browser: WebView? = null
     private var root: FrameLayout? = null
+    private var loadingView: AssistantLoadingView? = null
     private var pendingPermission: PermissionRequest? = null
     private var permissionInProgress = false
     private var nativePermission: ((Boolean) -> Unit)? = null
@@ -57,6 +60,20 @@ class AlfredAssistantSession(context: Context) : VoiceInteractionSession(context
 
     override fun onCreateContentView(): View {
         val container = object : FrameLayout(context) {
+            private val edge = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE }
+            override fun dispatchDraw(canvas: Canvas) {
+                super.dispatchDraw(canvas)
+                // Draw in the native window, outside the inset WebView and IME
+                // padding. Decoration never intercepts touches or focus.
+                val inset = dp(3) / 2f
+                val radius = dp(24).toFloat()
+                edge.color = 0x30ff303b
+                edge.strokeWidth = dp(10).toFloat()
+                canvas.drawRoundRect(inset, inset, width - inset, height - inset, radius, radius, edge)
+                edge.color = Color.rgb(255, 48, 59)
+                edge.strokeWidth = dp(3).toFloat()
+                canvas.drawRoundRect(inset, inset, width - inset, height - inset, radius, radius, edge)
+            }
             override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {
                 super.onSizeChanged(w, h, oldw, oldh)
                 post { resizePanel() }
@@ -90,6 +107,7 @@ class AlfredAssistantSession(context: Context) : VoiceInteractionSession(context
         }
         val view = WebView(context)
         browser = view
+        loadingView = AssistantLoadingView(context).also { root?.addView(it, panelParams(ViewGroup.LayoutParams.MATCH_PARENT)) }
         view.setBackgroundColor(Color.TRANSPARENT)
         view.settings.apply {
             javaScriptEnabled = true
@@ -113,6 +131,15 @@ class AlfredAssistantSession(context: Context) : VoiceInteractionSession(context
                     else complete(JSONObject().put("error", "Microphone permission was denied. Allow it in Alfred's Android app settings, then retry."))
                 }
             } else complete(when (type) {
+                "ready" -> {
+                    view.post {
+                        if (browser === view && !destroyed) {
+                            view.alpha = 1f
+                            loadingView?.let { root?.removeView(it) }; loadingView = null
+                        }
+                    }
+                    JSONObject().put("ok", true)
+                }
                 "cancelVoice" -> { nativePermission = null; voiceCapture?.cancel(); JSONObject().put("ok", true) }
                 "dismiss" -> { Handler(Looper.getMainLooper()).post { finish() }; JSONObject().put("ok", true) }
                 "openApp" -> {
@@ -131,7 +158,6 @@ class AlfredAssistantSession(context: Context) : VoiceInteractionSession(context
         view.webViewClient = object : WebViewClient() {
             override fun onPageFinished(v: WebView, url: String) {
                 resizePanel()
-                v.post { v.animate().alpha(1f).setDuration(180).start() }
             }
             override fun shouldOverrideUrlLoading(v: WebView, request: WebResourceRequest): Boolean = true
             override fun shouldInterceptRequest(v: WebView, request: WebResourceRequest): WebResourceResponse? {
@@ -167,6 +193,7 @@ class AlfredAssistantSession(context: Context) : VoiceInteractionSession(context
     private fun blocked() = WebResourceResponse("text/plain", "UTF-8", 404, "Not found", emptyMap(), ByteArrayInputStream(ByteArray(0)))
     private fun showFallback(message: String) {
         root?.removeAllViews()
+        loadingView = null
         root?.addView(TextView(context).apply {
             text = message
             setTextColor(Color.WHITE); setBackgroundColor(Color.rgb(24, 24, 24))
@@ -190,6 +217,7 @@ class AlfredAssistantSession(context: Context) : VoiceInteractionSession(context
         if (parent.height <= 0) return
         val available = (parent.height - parent.paddingTop - parent.paddingBottom - dp(16)).coerceAtLeast(1)
         child.layoutParams = panelParams(available)
+        loadingView?.layoutParams = panelParams(available)
     }
 
     private fun requestMicrophone(request: PermissionRequest) {
@@ -266,6 +294,7 @@ class AlfredAssistantSession(context: Context) : VoiceInteractionSession(context
     override fun onBackPressed() { finish() }
     override fun onDestroy() { destroyed = true; releaseBrowser(); super.onDestroy() }
     private fun releaseBrowser() {
+        loadingView?.let { root?.removeView(it) }; loadingView = null
         nativePermission = null
         voiceCapture?.close(); voiceCapture = null
         pendingPermission?.deny(); pendingPermission = null

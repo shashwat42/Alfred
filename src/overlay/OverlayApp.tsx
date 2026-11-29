@@ -2,6 +2,7 @@ import { ErrorNotice } from "../components/reliability/Notifications";
 import React, { useState, useRef, useEffect, useCallback } from "react";
 import { getCurrentWebviewWindow } from "@tauri-apps/api/webviewWindow";
 import { positionOverlayAtTop } from "../lib/overlayWindow.ts";
+import { OverlayLoading } from "../components/OverlayLoading.tsx";
 import { isTauri } from "../auth/auth.ts";
 import {
   type ChatMessage,
@@ -637,6 +638,7 @@ export default function OverlayApp() {
   const [mode, setMode] = useState<DesktopOverlayMode>(() => getSavedOverlayMode());
   const [sessionVersion, setSessionVersion] = useState(0);
   const [visible, setVisible] = useState(false);
+  const [positioned, setPositioned] = useState(false);
   const [appearance, setAppearance] = useState(0);
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const lastActivityTimeRef = useRef<number>(0);
@@ -719,6 +721,7 @@ export default function OverlayApp() {
     void positionOverlayAtTop().then(async () => {
       if (disposed) return;
       setVisible(true);
+      setPositioned(true);
     });
     return () => {
       disposed = true;
@@ -738,6 +741,8 @@ export default function OverlayApp() {
     setMode(nextMode);
     setSavedOverlayMode(nextMode);
   }, [mode, recordUserActivity]);
+
+  if (!positioned) return <OverlayLoading />;
 
   return (
     <div key={appearance} style={{ visibility: visible ? "visible" : "hidden" }} className="overlay-root w-screen h-screen flex flex-col items-center justify-start pt-2 px-4 pb-4 bg-transparent overflow-hidden">
