@@ -175,7 +175,7 @@ try {
   try {
     Object.defineProperty(navigator, "userAgent", { configurable: true, value: "Android" });
     await act(async () => root.render(createElement(RefreshButton)));
-    assert.equal(document.querySelector(".mobile-account-refresh"), null, "No sync button on Android assistant");
+    assert.ok(document.querySelector(".mobile-account-refresh.alfred-sync-button"), "Android Assistant keeps the shared sync control");
     const { DashboardHeader } = await server.ssrLoadModule("/src/components/dashboard/DashboardHeader.tsx");
     await act(async () => root.render(createElement(DashboardHeader, { activeView: "home", handleViewChange() {}, onRefresh() {} })));
     assert.equal(document.querySelector('button[aria-label="Settings"]'), null, "Android settings live in the navbar");
