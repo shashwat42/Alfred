@@ -8,10 +8,10 @@ const names = ["window", "document", "navigator", "localStorage", "Event", "Cust
 const previous = new Map(names.map(name => [name, Object.getOwnPropertyDescriptor(globalThis, name)]));
 for (const name of names) Object.defineProperty(globalThis, name, { configurable: true, writable: true, value: name === "IS_REACT_ACT_ENVIRONMENT" ? true : dom[name as keyof Window] });
 Object.defineProperty(navigator, "userAgent", { configurable: true, value: "Windows NT 10.0" });
-const chatHarness = { turns:0, cancels:0, reject:null as null | ((error: Error) => void) };
+const chatHarness = { turns:0, cancels:0, reply:null as null | ((value: unknown) => void), reject:null as null | ((error: Error) => void) };
 Object.assign(globalThis, { __calmChatHarness:chatHarness });
 const mocks: Record<string, string> = {
-  "/lib/aiChat.ts": 'export const boundVoiceResources=x=>x;export const buildSafeChatContext=x=>x;export const sendChatMessage=async()=>{throw Error("No chat network requests in this test");};',
+  "/lib/aiChat.ts": 'export const boundVoiceResources=x=>x;export const buildSafeChatContext=x=>x;export const sendChatMessage=()=>new Promise(resolve=>{globalThis.__calmChatHarness.reply=resolve;});',
   "/lib/audioRecorder.ts": 'const h=globalThis.__calmChatHarness;export const audioRecorder={addLevelListener:()=>()=>{},recordTurn:()=>{h.turns++;return new Promise((resolve,reject)=>{h.reject=reject;});},cancel:()=>{h.cancels++;h.reject?.(new Error("Recording cancelled"));h.reject=null;}};',
 
   "/auth/authContext.ts": 'export const useAuth=()=>({session:null,loading:false,error:null,loginWithGoogle:async()=>{},logout(){}});',
@@ -98,7 +98,21 @@ try {
   assert.equal(document.querySelector<HTMLTextAreaElement>('textarea[aria-label="Ask Alfred"]')!.value,"Keep this question");
   assert.ok(chatHarness.cancels>0,"Exiting voice mode stops capture");
   assert.ok(document.querySelector(".chat-start-logo-mic"));
-  console.log("PASS: Settings navigation, voice preferences, destinations, long titles, capture retry, and logo-started voice mode with preserved drafts.");
+  await act(async()=>document.querySelector("form")!.dispatchEvent(new dom.Event("submit",{bubbles:true,cancelable:true})));
+  assert.ok(document.querySelector(".Chat.has-active-conversation"));
+  assert.ok(document.querySelector('.chat-top-header button[aria-label="New chat"]'));
+  assert.ok(document.querySelector('.chat-top-header button[aria-label="Voice Mode"]'),"Android retains both toolbar actions while a reply is pending");
+  await act(async()=>chatHarness.reply?.({message:{content:"Fixture reply"}}));
+  await click('button[aria-label="Voice Mode"]');
+  assert.equal(chatHarness.turns,2);
+  assert.ok(document.querySelector('.chat-top-header button[aria-label="New chat"]'));
+  assert.ok(document.querySelector('.chat-top-header button[aria-label="Stop Voice Mode"]'),"Toolbar remains available during an active voice conversation");
+  await click('button[aria-label="Stop Voice Mode"]');
+  await click('button[aria-label="New chat"]');
+  assert.equal(document.querySelector(".Chat.has-active-conversation"),null);
+  assert.ok(document.querySelector('button[aria-label="Start Voice Mode"]'));
+
+  console.log("PASS: Settings navigation, voice preferences, destinations, long titles, capture retry, logo-started voice mode, preserved drafts, and persistent Android conversation actions.");
 } finally {
   await act(async()=>root.unmount());await server.close();await dom.happyDOM.abort();Reflect.deleteProperty(globalThis,"__calmChatHarness");
   for(const [name,descriptor] of previous) {if(descriptor)Object.defineProperty(globalThis,name,descriptor);else Reflect.deleteProperty(globalThis,name);}

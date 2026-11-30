@@ -524,3 +524,15 @@ html[data-android-keyboard="true"] .App.is-android :is(.Chat,.Dashboard) { paddi
 @media(max-width:700px) { .App .Chat { --start-orb:96px; --start-title:24px; --start-sub:14px; --start-gap:14px; } }
 @media(max-height:700px) { .App .Chat { --start-orb:80px; --start-title:clamp(24px,4.5vh,32px); --start-gap:10px; } .App .Chat .chat-start-intro,.App .Chat .chat-voice-start-screen .chat-voice-hero-container { padding:8px 0; } }
 @media(prefers-reduced-motion:reduce) { .App .Chat .chat-start-logo,.App .Chat .chat-start-logo-mic { transition:none; } }
+/* Android actions stay outside the scrolling conversation in every chat state. */
+.App.is-android .Chat .chat-top-header {
+  display:flex !important; position:relative !important; height:auto !important;
+  min-height:48px !important; flex:0 0 auto !important; padding:0 !important; margin:0 0 12px !important;
+}
+.App.is-android .Chat .chat-actions-group {
+  display:flex !important; position:static !important; flex-direction:row !important;
+  align-items:center !important; justify-content:flex-end !important;
+  width:100% !important; height:auto !important; min-height:44px !important;
+  gap:8px !important; flex-wrap:wrap; margin:0 !important;
+}
+.App.is-android .Chat .chat-start-logo:not(:disabled):active .chat-start-logo-mic { opacity:1; transform:scale(1); }

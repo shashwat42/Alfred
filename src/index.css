@@ -5487,52 +5487,6 @@ body.is-overlay .overlay-root {
         }
     }
 
-    /* Android assistant actions float above the composer; desktop and other platforms keep the toolbar layout */
-    .App.is-android .Chat.has-active-conversation .chat-top-header {
-        min-height: 0 !important;
-        height: 0 !important;
-        padding: 0 !important;
-        margin: 0 !important;
-        overflow: visible !important;
-    }
-
-    .App.is-android .Chat.has-active-conversation .chat-actions-group {
-        position: absolute !important;
-        top: auto !important;
-        right: 20px !important;
-        bottom: calc(76px + env(safe-area-inset-bottom, 12px) + 60px) !important;
-        left: auto !important;
-        flex-direction: row !important;
-        align-items: center !important;
-        justify-content: flex-end !important;
-        gap: 12px !important;
-        z-index: 10 !important;
-    }
-
-    .App.is-android .Chat.has-active-conversation .chat-new-conversation-btn,
-    .App.is-android .Chat.has-active-conversation .chat-voice-mode-action-btn {
-        width: 56px !important;
-        height: 56px !important;
-        border-radius: 50% !important;
-    }
-
-    .App.is-android .Chat.has-active-conversation .chat-new-conversation-btn {
-        background: rgba(20, 20, 20, 0.96) !important;
-        border: 1px solid rgba(255, 255, 255, 0.4) !important;
-    }
-
-    .App.is-android .Chat.has-active-conversation .chat-voice-mode-action-btn {
-        background: #ffffff !important;
-        border: 1px solid #ffffff !important;
-        color: #141212 !important;
-    }
-
-    .App.is-android .Chat.has-active-conversation .chat-voice-mode-action-btn.active {
-        background: #dc2626 !important;
-        border-color: #ef4444 !important;
-        color: #ffffff !important;
-    }
-
     .chat-main-content {
         display: flex;
         flex-direction: column;
