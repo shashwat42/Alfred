@@ -93,6 +93,18 @@ export function isTauri(): boolean {
   return false;
 }
 
+/** Explicit local preview builds use the same PKCE handoff as native desktop. */
+export function isPcPreview(): boolean {
+  return import.meta.env?.VITE_PC_PREVIEW === "true"
+    && API_BASE_URL === "/preview-api"
+    && typeof window !== "undefined"
+    && ["127.0.0.1", "localhost"].includes(window.location.hostname);
+}
+
+export function usesDesktopAuthFlow(): boolean {
+  return isTauri() || isPcPreview();
+}
+
 /**
  * Retrieves the persisted session from localStorage.
  * Returns null if no session exists or if the stored session is invalid.
@@ -558,6 +570,17 @@ export function initAuthSession(createGuest = true): Promise<AuthSession | null>
  * On browser: redirects current window to backend Google auth endpoint.
  */
 export async function loginWithGoogle(callback?: AuthCallback): Promise<void> {
+  // Reserve the sign-in tab during the click so async preparation cannot be
+  // blocked as an unsolicited popup. The preview never receives Google credentials.
+  const preview = isPcPreview();
+  const signInTab = preview ? window.open("about:blank", "_blank") : null;
+  if (preview && !signInTab) throw new Error("Allow popups for this local preview, then try Google sign-in again.");
+  if (signInTab) signInTab.opener = null;
+  try { await startGoogleLogin(callback, signInTab); }
+  catch (error) { signInTab?.close(); throw error; }
+}
+
+async function startGoogleLogin(callback?: AuthCallback, signInTab: Window | null = null): Promise<void> {
   // Retire cancelled/abandoned browser attempts before preparing a fresh one.
   clearPendingDesktopAuth();
   if (callback) {
@@ -575,7 +598,7 @@ export async function loginWithGoogle(callback?: AuthCallback): Promise<void> {
   }
   const codeVerifier = generateRandomString(32);
   const codeChallenge = await deriveCodeChallenge(codeVerifier);
-  const flow = isTauri() ? "desktop" : "browser";
+  const flow = usesDesktopAuthFlow() ? "desktop" : "browser";
   const response = await fetch(`${API_BASE_URL}/auth/prepare`, {
     method: "POST",
     signal: AbortSignal.timeout(20_000),
@@ -597,6 +620,8 @@ export async function loginWithGoogle(callback?: AuthCallback): Promise<void> {
       if (getPendingDesktopAuth()?.state === prepared.state) clearPendingDesktopAuth();
       throw error;
     }
+  } else if (signInTab) {
+    signInTab.location.href = prepared.url;
   } else {
     window.location.href = prepared.url;
   }

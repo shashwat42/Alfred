@@ -1,5 +1,5 @@
-import { useAccountProfile } from "../hooks/useAccountProfile.ts";
 import { RefreshButton } from "./RefreshButton.tsx";
+import { useAccountProfile } from "../hooks/useAccountProfile.ts";
 import { ErrorNotice } from "./reliability/Notifications";
 import { useState, useRef, useEffect, useCallback } from "react";
 import { StateControl } from "./reliability/StateControl";
@@ -32,6 +32,7 @@ export interface VoiceHeaderState {
 
 export interface ChatProps {
   isCollapsed?: boolean;
+  isNavigationCollapsed?: boolean;
   onToggleCollapse?: () => void;
   onNewChat?: () => void;
   isActiveView?: boolean;
@@ -94,11 +95,6 @@ export function VoiceModeHeaderIndicator({
       <ErrorNotice message={voiceModeState === "error" ? voiceModeError || "Voice connection failed." : null} retry={onRetry} title="Voice unavailable" />
       <div className="chat-voice-header-logo-wrap" aria-hidden="true">
         <img src={Logo} alt="Alfred Voice Indicator" className="chat-voice-header-logo" />
-        {voiceModeState === "starting" && (
-          <div className="chat-voice-header-spinner">
-            <VoiceSpinner size={14} />
-          </div>
-        )}
       </div>
 
       <div className="chat-voice-header-text">
@@ -161,14 +157,6 @@ function VoiceModeHeroIndicator({
         aria-hidden="true"
       >
         <img src={Logo} alt="Alfred Voice Indicator" className="chat-voice-hero-logo" />
-        {voiceModeState === "starting" && (
-          <div className="chat-voice-hero-spinner">
-            <VoiceSpinner size={32} />
-          </div>
-        )}
-        {voiceModeState === "transcribing" && (
-          <div className="chat-voice-transcribe-ring" />
-        )}
       </div>
 
       <ErrorNotice message={voiceModeState === "error" ? voiceModeError || "Voice connection failed." : null} retry={onRetry} title="Voice unavailable" />
@@ -204,15 +192,15 @@ function adjustTextareaHeight(el: HTMLTextAreaElement | null) {
 
 export default function Chat({
   isCollapsed = false,
+  isNavigationCollapsed = false,
   onToggleCollapse,
   onNewChat,
   isActiveView = true,
   onVoiceStateChange,
   onOpenSettings,
 }: ChatProps) {
-  const { session, loginWithGoogle } = useAuth();
-  const [signInError, setSignInError] = useState("");
-  const isGoogleUser = session?.account?.type === "user";
+  const navigationCollapsed = isCollapsed || isNavigationCollapsed;
+  const { session } = useAuth();
   const profile = useAccountProfile(session);
   const displayName = profile.name;
 
@@ -752,9 +740,7 @@ export default function Chat({
 
   return (
     <section className={`Chat ${isCollapsed ? "is-collapsed" : ""} ${hasMessages ? "has-active-conversation" : ""}`}>
-      <ErrorNotice message={signInError} title="Google sign-in could not start" />
       {/* Top Sidebar Header: Controls & Alfred Branding */}
-      <RefreshButton />
       <div className="chat-top-header">
         <div className="chat-actions-group">
           {onToggleCollapse && (
@@ -763,25 +749,25 @@ export default function Chat({
                 type="button"
                 className="chat-action-btn chat-sidebar-toggle-btn"
                 onClick={onToggleCollapse}
-                aria-label={isCollapsed ? "Expand sidebar (Ctrl+B)" : "Collapse sidebar (Ctrl+B)"}
-                title={isCollapsed ? "Expand sidebar (Ctrl+B)" : "Collapse sidebar (Ctrl+B)"}
+                aria-label={navigationCollapsed ? "Expand sidebar (Ctrl+B)" : "Collapse sidebar (Ctrl+B)"}
+                title={navigationCollapsed ? "Expand sidebar (Ctrl+B)" : "Collapse sidebar (Ctrl+B)"}
               >
-                {isCollapsed ? (
+                {navigationCollapsed ? (
                   <PanelLeftOpen size={17} strokeWidth={2} aria-hidden="true" />
                 ) : (
                   <PanelLeftClose size={17} strokeWidth={2} aria-hidden="true" />
                 )}
               </button>
               <div className="chat-btn-tooltip" role="tooltip">
-                {isCollapsed ? "Expand sidebar (Ctrl+B)" : "Collapse sidebar (Ctrl+B)"}
+                {navigationCollapsed ? "Expand sidebar (Ctrl+B)" : "Collapse sidebar (Ctrl+B)"}
               </div>
             </div>
           )}
 
           <StateControl />
+          <RefreshButton />
 
-          {hasMessages && (
-            <>
+          <>
               <div className="chat-action-btn-wrapper">
                 <button
                   type="button"
@@ -796,7 +782,7 @@ export default function Chat({
                   aria-label="New chat"
                   title="New chat"
                 >
-                  <Plus size={17} strokeWidth={2} aria-hidden="true" />
+                  <Plus size={17} strokeWidth={2} aria-hidden="true" /><span className="chat-action-label">New chat</span>
                 </button>
                 <div className="chat-btn-tooltip" role="tooltip">
                   New chat
@@ -817,13 +803,13 @@ export default function Chat({
                   ) : (
                     <Radio size={17} strokeWidth={2} />
                   )}
+                  <span className="chat-action-label">{voiceModeState !== "off" ? "Stop voice" : "Voice mode"}</span>
                 </button>
                 <div className="chat-btn-tooltip" role="tooltip">
                   {voiceModeState !== "off" ? "Stop Voice Mode" : "Voice Mode"}
                 </div>
               </div>
-            </>
-          )}
+          </>
         </div>
 
         <div className="chat-top-brand-title-wrap">
@@ -962,24 +948,18 @@ export default function Chat({
             </div>
           </div>
         ) : !hasMessages ? (
-          <div className="chat-main-content">
-            <button
-              type="button"
-              className={`chat-mic-circle-btn ${voiceModeState !== "off" ? "recording" : ""}`}
-              aria-label="Start Voice Mode"
-              title="Start Voice Mode"
-              onClick={handleToggleVoiceMode}
-              disabled={isLoading || isTranscribingAudio}
-            >
-              <Radio size={48} strokeWidth={2.2} color="#141212" />
-            </button>
+          <div className="chat-main-content chat-start-screen">
+            <div className="chat-start-intro">
+            <div className="chat-start-logo" aria-hidden="true"><img src={Logo} alt="" /></div>
+            <h2 className="chat-start-title">What’s on your mind?</h2>
             <p className="chat-prompt-label">
               {isRecordingPushToTalk
                 ? "Listening... click mic when done"
                 : isTranscribingAudio
                 ? "Preparing audio..."
-                : "Ask anything / Schedule a meeting!"}
+                : "Make a plan, save a thought, or just ask."}
             </p>
+            </div>
             <form
               className="chat-prompt-input-wrapper"
               onSubmit={(e) => {
@@ -1278,21 +1258,7 @@ export default function Chat({
           )}
 
           <div className="user-bar-label">
-            {isGoogleUser ? (
-              <span className="user-bar-name" title={displayName}>
-                {displayName}
-              </span>
-            ) : (
-              <button
-                type="button"
-                className="user-bar-signin-btn"
-                onClick={() => { setSignInError(""); void Promise.resolve(loginWithGoogle()).catch(error => setSignInError(error instanceof Error ? error.message : "Could not start Google sign-in.")); }}
-              >
-                {displayName === "Guest"
-                  ? "Sign in with Google"
-                  : displayName}
-              </button>
-            )}
+            <span className="user-bar-name" title={displayName}>{displayName}</span>
           </div>
         </div>
 

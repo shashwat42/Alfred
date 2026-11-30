@@ -1,9 +1,12 @@
-import { memo, useEffect, useRef, useState, useId, type Dispatch, type SetStateAction } from "react";
-import { Settings, RefreshCw, Plus, ArrowLeft, Menu, X } from "lucide-react";
-import { DashboardNav } from "./DashboardNav.tsx";
+import { useMobileLayout } from "../../hooks/useMobileLayout.ts";
+import { memo, type Dispatch, type SetStateAction } from "react";
+import { RefreshCw, Plus, ArrowLeft, CalendarClock, List } from "lucide-react";
 import type { DashboardView, TaskItem } from "../../types/dashboard.ts";
 
 function DashboardHeaderComponent({
+    homeName = "there",
+    showScheduleTimeline = false,
+    onToggleScheduleTimeline,
     activeView,
     handleViewChange,
     scheduleSelectedDate,
@@ -32,6 +35,9 @@ function DashboardHeaderComponent({
     onAddTask,
     onAddSchedule,
 }: {
+    homeName?: string;
+    showScheduleTimeline?: boolean;
+    onToggleScheduleTimeline?: () => void;
     activeView: DashboardView;
     handleViewChange: (view: DashboardView) => void;
     scheduleSelectedDate: Date;
@@ -60,41 +66,9 @@ function DashboardHeaderComponent({
     onAddTask?: () => void;
     onAddSchedule?: () => void;
 }) {
-    const isAndroid = /Android/i.test(navigator.userAgent);
-    const [compact, setCompact] = useState(() => window.innerWidth < 768);
-    const useBurgerMenu = compact && !isAndroid;
-    const [menuOpen, setMenuOpen] = useState(false);
-    const headerRef = useRef<HTMLDivElement>(null);
-    const toggleRef = useRef<HTMLButtonElement>(null);
-    const controlsId = useId();
-    useEffect(() => {
-        const header = headerRef.current;
-        if (!header) return;
-        const measure = (width: number) => {
-            if (width <= 0) return;
-            setCompact(width < 780);
-            if (width >= 780) setMenuOpen(false);
-        };
-        measure(header.getBoundingClientRect().width);
-        if (typeof ResizeObserver === "undefined") return;
-        const observer = new ResizeObserver(entries => measure(entries[0].contentRect.width));
-        observer.observe(header);
-        return () => observer.disconnect();
-    }, []);
-    useEffect(() => {
-        if (!menuOpen) return;
-        const outside = (event: PointerEvent) => {
-            if (event.target instanceof Node && !headerRef.current?.contains(event.target)) setMenuOpen(false);
-        };
-        const dismiss = (event: KeyboardEvent) => {
-            if (event.key === "Escape") { event.preventDefault(); setMenuOpen(false); toggleRef.current?.focus(); }
-        };
-        const back = (event: Event) => { event.preventDefault(); setMenuOpen(false); toggleRef.current?.focus(); };
-        document.addEventListener("pointerdown", outside);
-        document.addEventListener("keydown", dismiss);
-        window.addEventListener("alfred:back", back, true);
-        return () => { document.removeEventListener("pointerdown", outside); document.removeEventListener("keydown", dismiss); window.removeEventListener("alfred:back", back, true); };
-    }, [menuOpen]);
+    const isAndroid = useMobileLayout();
+    const now = new Date();
+    const greeting = now.getHours() < 12 ? "Good morning" : now.getHours() < 18 ? "Good afternoon" : "Good evening";
     const formattedLastRefresh = lastRefreshedAt
         ? `Last updated: ${lastRefreshedAt.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}`
         : "Refresh dashboard";
@@ -109,16 +83,21 @@ function DashboardHeaderComponent({
     const hasPageActions = ["schedule", "tasks", "todo"].includes(activeView);
 
     return (
-        <div ref={headerRef} className={`dashboard-content-header ${activeView === "schedule" ? "is-schedule-header" : ""} ${useBurgerMenu ? "is-compact" : ""}`}>
+        <div className={`dashboard-content-header ${activeView === "schedule" ? "is-schedule-header" : ""} ${hasPageActions ? "has-workspace-actions" : ""}`}>
             <div className="content-header-title-row">
+                <div className="dashboard-title-group">
+                {activeView !== "home" && <p className="overview-date">ALFRED</p>}
+                {activeView === "home" && <p className="overview-date">{now.toLocaleDateString(undefined, { weekday: "long", month: "long", day: "numeric" })}</p>}
                 <h2 className="dashboard-section-title">
-                    {activeView === "home" && "UPCOMING"}
-                    {activeView === "workspace" && "WORKSPACE"}
-                    {activeView === "schedule" && "SCHEDULE"}
-                    {(activeView === "tasks" || activeView === "todo") && "TASKS"}
-                    {(activeView === "notes" || activeView === "mails") && "NOTES"}
-                    {activeView === "settings" && "SETTINGS"}
+                    {activeView === "home" && `${greeting}, ${homeName.split(" ")[0] || "there"}`}
+                    {activeView === "workspace" && "Workspace"}
+                    {activeView === "schedule" && "Schedule"}
+                    {(activeView === "tasks" || activeView === "todo") && "Tasks"}
+                    {(activeView === "notes" || activeView === "mails") && "Notes"}
+                    {activeView === "settings" && "Settings"}
                 </h2>
+                <p className="overview-subtitle">{activeView === "home" ? "A little structure. A little breathing room." : activeView === "schedule" ? "A little structure for your day." : activeView === "notes" || activeView === "mails" ? "Your thoughts, kept together." : activeView === "tasks" || activeView === "todo" ? "Make room for what matters." : activeView === "settings" ? "Set up Alfred around your day." : "Everything you’re working on."}</p>
+                </div>
                 {isAndroid && !["home", "workspace", "settings"].includes(activeView) && <button
                     type="button"
                     className="dashboard-back-btn"
@@ -126,38 +105,20 @@ function DashboardHeaderComponent({
                     aria-label="Back to previous screen"
                 ><ArrowLeft size={18} aria-hidden="true" /></button>}
 
-                {activeView === "home" && !isAndroid && (
-                    <button
-                        type="button"
-                        className="dashboard-settings-btn"
-                        onClick={() => handleViewChange("settings")}
-                        aria-label="Settings"
-                        title="Open Settings"
-                    >
-                        <Settings size={18} />
-                    </button>
-                )}
                 {isAndroid && refreshButton}
             </div>
 
-            {useBurgerMenu && <button ref={toggleRef} type="button" className="dashboard-menu-toggle" aria-label="Dashboard menu" aria-expanded={menuOpen} aria-controls={controlsId} onClick={() => setMenuOpen(open => !open)}>{menuOpen ? <X size={20} /> : <Menu size={20} />}</button>}
-            {(!isAndroid || hasPageActions) && <div id={controlsId} className="dashboard-header-controls" hidden={useBurgerMenu && !menuOpen} onClick={(event) => {
-                if (useBurgerMenu && event.target instanceof Element && event.target.closest("button")) setMenuOpen(false);
-            }}>
-            {!isAndroid && <div className="desktop-dashboard-navigation">
-                <DashboardNav activeView={activeView} handleViewChange={handleViewChange} />
-            </div>}
+            {(!isAndroid || hasPageActions) && <div className="dashboard-header-controls">
             {!isAndroid && refreshButton}
             {activeView === "schedule" && <div className="schedule-header-bulk-actions">
-                <button className="section-clear-btn" type="button" disabled={isScheduleClearing || !hasScheduleForDate} onClick={onClearScheduleDay} title={`Clear schedule for ${scheduleDate}`}>Clear day</button>
-                <button className="section-clear-btn" type="button" disabled={isScheduleClearing} onClick={onClearScheduleAll}>Clear all dates</button>
+                <h3 className="workspace-list-heading">Upcoming schedule</h3>
                 <button className="section-add-trigger" type="button" aria-label="Add schedule item" disabled={isScheduleClearing} aria-haspopup="dialog" aria-expanded={isScheduleDialogOpen} onClick={() => {
                     if (onAddSchedule) { onAddSchedule(); return; }
                     setScheduleError(""); setNewScheduleDate(scheduleDate); setIsScheduleDialogOpen(true);
                 }}><Plus size={18} aria-hidden="true" /><span>Add event</span></button>
             </div>}
-            {(activeView === "tasks" || activeView === "todo") && <div className="task-header-buttons">
-                <button className="section-clear-btn" type="button" aria-label="Clear all tasks" onClick={handleClearAllTasks} disabled={activeTasks.length === 0}>Clear all</button>
+            {(activeView === "tasks" || activeView === "todo") && <div className="task-header-buttons"><h3 className="workspace-list-heading">Priority tasks</h3>
+
                 <button className="section-add-trigger" type="button" aria-label="Add to-do item" aria-haspopup="dialog" aria-expanded={isTaskDialogOpen} onClick={() => {
                     if (onAddTask) { onAddTask(); return; }
                     setTaskError(""); setIsTaskDialogOpen(true);
@@ -185,9 +146,9 @@ function DashboardHeaderComponent({
                             >
                                 <span>
                                     {scheduleSelectedDate.toLocaleDateString("en-US", {
-                                        weekday: "short",
-                                        month: "short",
-                                        day: "numeric",
+                                        year: "numeric",
+                                        month: "2-digit",
+                                        day: "2-digit",
                                     })}
                                 </span>
                                 <svg
@@ -223,13 +184,16 @@ function DashboardHeaderComponent({
                                 Today
                             </button>
                         </div>
+                        <div className="schedule-clear-actions">                <button className="section-clear-btn" type="button" disabled={isScheduleClearing || !hasScheduleForDate} onClick={onClearScheduleDay} title={`Clear schedule for ${scheduleDate}`}>Clear day</button>
+                <button className="section-clear-btn" type="button" disabled={isScheduleClearing} onClick={onClearScheduleAll}>Clear all dates</button>
+{onToggleScheduleTimeline && <button type="button" className="section-clear-btn schedule-view-toggle" onClick={onToggleScheduleTimeline} aria-label={showScheduleTimeline ? "Show schedule list" : "Show schedule timeline"} title={showScheduleTimeline ? "Show schedule list" : "Show schedule timeline"} aria-pressed={showScheduleTimeline}>{showScheduleTimeline ? <List size={18} /> : <CalendarClock size={18} />}</button>}</div>
                     </div>
-
                 </div>
             )}
 
             {(activeView === "tasks" || activeView === "todo") && (
                 <div className="section-header-actions">
+                <button className="section-clear-btn" type="button" aria-label="Clear all tasks" onClick={handleClearAllTasks} disabled={activeTasks.length === 0}>Clear all</button>
                     <span className="task-list-summary">
                         {activeTasks.filter((task) => !task.completed).length} remaining
                         <span aria-hidden="true"> · </span>{activeTasks.length} total

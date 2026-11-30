@@ -19,7 +19,7 @@ function ProfileEditorForm() {
   useEffect(() => () => { generation.current++; }, []);
   if (!session) return null;
   return <section className="settings-card-group profile-editor">
-    <details className="settings-details"><summary className="settings-group-header"><User size={16} className="settings-group-icon" />Edit profile</summary>
+    <h4 className="settings-group-header"><User size={16} className="settings-group-icon" />Edit profile</h4>
     <form className="settings-feature-card" onSubmit={event => {
       event.preventDefault(); if (busy) return; setBusy(true); setError(""); setFeedback("");
       const current = generation.current;
@@ -31,6 +31,5 @@ function ProfileEditorForm() {
       <button type="submit" className="settings-action-btn profile-save-btn" disabled={busy || !dirty || !name.trim()}>{busy ? "Saving…" : "Save profile"}</button>
       <p className="settings-save-feedback" role={error ? "alert" : "status"}>{error || feedback}</p>
     </form>
-    </details>
   </section>;
 }

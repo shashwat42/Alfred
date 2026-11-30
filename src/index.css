@@ -7627,19 +7627,7 @@ html[data-android-keyboard="true"] .App.is-android .mobile-bottom-nav { display:
     .App:not(.is-android) .Dashboard .dashboard-header-controls { flex:1 1 auto; flex-wrap:wrap; justify-content:flex-end; }
     .App:not(.is-android) .Dashboard .schedule-header-actions,
     .App:not(.is-android) .Dashboard .section-header-actions { flex-basis:100%; }
-    /* Extra actions occupy their own grid row, keeping the title beside navigation. */
-    .App:not(.is-android) .Dashboard .dashboard-main-card .dashboard-content-header:not(.is-compact) {
-        display:grid; grid-template-columns:minmax(0,1fr) auto auto; grid-template-rows:40px;
-        align-items:center !important;
-    }
-    .App:not(.is-android) .Dashboard .dashboard-content-header:not(.is-compact) > .content-header-title-row { grid-column:1; grid-row:1; }
-    .App:not(.is-android) .Dashboard .dashboard-content-header:not(.is-compact) > .dashboard-header-controls { display:contents; }
-    .App:not(.is-android) .Dashboard .dashboard-content-header:not(.is-compact) .desktop-dashboard-navigation { grid-column:2; grid-row:1; }
-    .App:not(.is-android) .Dashboard .dashboard-content-header:not(.is-compact) .dashboard-header-controls > .dashboard-refresh-btn { grid-column:3; grid-row:1; }
-    .App:not(.is-android) .Dashboard .dashboard-content-header:not(.is-compact) .schedule-header-bulk-actions,
-    .App:not(.is-android) .Dashboard .dashboard-content-header:not(.is-compact) .task-header-buttons { grid-column:1 / -1; grid-row:2; }
-    .App:not(.is-android) .Dashboard .dashboard-content-header:not(.is-compact) .schedule-header-actions,
-    .App:not(.is-android) .Dashboard .dashboard-content-header:not(.is-compact) .section-header-actions { grid-column:1 / -1; grid-row:3; }
+
 }
 
 .settings-select-input option,

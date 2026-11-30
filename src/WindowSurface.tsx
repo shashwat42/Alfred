@@ -2,6 +2,7 @@ import { lazy, Suspense, useEffect } from 'react';
 import type { WindowSurface as Surface } from './lib/windowSurface.ts';
 import { Loader } from './components/reliability/States.tsx';
 import { OverlayLoading } from './components/OverlayLoading.tsx';
+import { OverlayChrome } from './components/OverlayChrome.tsx';
 import { androidAssistantRequest, hasAndroidAssistantBridge } from './android/assistantBridge.ts';
 
 const MainApp = lazy(() => import('./MainApp.tsx'));
@@ -20,8 +21,7 @@ export default function WindowSurface({ surface }: { surface: Surface }) {
   const Component = surface === 'android-assistant' ? AndroidAssistant
     : surface === 'desktop-overlay' ? Overlay : MainApp;
   if (surface === 'app') return <Suspense fallback={<Loader label="Getting Alfred ready…" fullscreen />}><Component /></Suspense>;
-  return <div className="overlay-surface-frame">
-    <div className="overlay-active-border" aria-hidden="true" />
+  return <OverlayChrome platform={surface === 'android-assistant' ? 'android' : 'desktop'}>
     <Suspense fallback={<OverlayLoading platform={surface === 'android-assistant' ? 'android' : 'desktop'} />}><Component /></Suspense>
-  </div>;
+  </OverlayChrome>;
 }

@@ -1,6 +1,9 @@
+import { QuickCapture } from "./dashboard/QuickCapture.tsx";
+import { useMobileLayout } from "../hooks/useMobileLayout.ts";
 import { useEffect, useState, useCallback, useMemo, useRef } from "react";
 import { Loader, ErrorState, Modal } from "./reliability/States";
 import { useAuth } from "../auth/authContext.ts";
+import { useAccountProfile } from "../hooks/useAccountProfile.ts";
 import type { DashboardView } from "../types/dashboard.ts";
 import type { NoteItem } from "../types/notes.ts";
 import { useTasks, ITEMS_PER_PAGE } from "../hooks/useTasks.ts";
@@ -9,7 +12,6 @@ import { useNotes } from "../hooks/useNotes.ts";
 import { useDashboardAutoRefresh } from "../hooks/useDashboardAutoRefresh.ts";
 
 import { DashboardHeader } from "./dashboard/DashboardHeader.tsx";
-import { DashboardNav } from "./dashboard/DashboardNav.tsx";
 import { WorkspaceView } from "./dashboard/WorkspaceView.tsx";
 import { UpcomingView } from "./dashboard/UpcomingView.tsx";
 import { ScheduleTimelineView } from "./dashboard/ScheduleTimelineView.tsx";
@@ -32,10 +34,12 @@ interface DashboardProps {
 
 export default function Dashboard({ currentView = "home", onViewChange }: DashboardProps) {
     const { session } = useAuth();
+    const profile = useAccountProfile(session);
     const accountId = session?.account?.id;
     const [localView, setLocalView] = useState<DashboardView>(currentView);
     const activeView = onViewChange ? currentView : localView;
-    const isAndroid = /Android/i.test(navigator.userAgent);
+    const isAndroid = useMobileLayout();
+    const [showScheduleTimeline, setShowScheduleTimeline] = useState(false);
     const [isFocusSessionOpen, setIsFocusSessionOpen] = useState(false);
     const [isAbsorbing, setIsAbsorbing] = useState(false);
     const [isExpanding, setIsExpanding] = useState(false);
@@ -267,7 +271,8 @@ export default function Dashboard({ currentView = "home", onViewChange }: Dashbo
             ? "Quick Note"
             : `Quick Note ${Math.max(maxNum, 1) + 1}`;
 
-        await saveNote({ title: defaultTitle, content: text });
+        const saved = await saveNote({ title: defaultTitle, content: text });
+        if (!saved) throw new Error("Could not save the quick note.");
     }, [notes, saveNote]);
 
 
@@ -304,6 +309,9 @@ export default function Dashboard({ currentView = "home", onViewChange }: Dashbo
                     <div className={`dashboard-main-card is-view-${activeView} ${["workspace", "schedule", "notes", "mails", "tasks", "todo", "settings"].includes(activeView) ? "is-section-workspace" : ""} ${isAbsorbing ? "is-absorbing" : isExpanding ? "is-expanding" : ""}`}>
                 <div className="dashboard-content-area">
                     <DashboardHeader
+                        homeName={profile.name}
+                        showScheduleTimeline={showScheduleTimeline}
+                        onToggleScheduleTimeline={() => setShowScheduleTimeline(value => !value)}
                         activeView={activeView}
                         handleViewChange={handleViewChange}
                         scheduleSelectedDate={scheduleSelectedDate}
@@ -333,7 +341,7 @@ export default function Dashboard({ currentView = "home", onViewChange }: Dashbo
                         hasScheduleForDate={activeTimelineSchedule.length > 0}
                     />
 
-                    <div className="dashboard-section-body">
+                    <div key={activeView} className="dashboard-section-body">
                     {(tasksLoading || scheduleLoading || notesLoading) && (
                         (activeView === "home" && !(tasksLoaded && scheduleLoaded && notesLoaded)) ||
                         (activeView === "schedule" && !scheduleLoaded) ||
@@ -352,6 +360,9 @@ export default function Dashboard({ currentView = "home", onViewChange }: Dashbo
                             hasNotes={activeNotes.length > 0}
                             onOpenNote={handleOpenNoteFromUpcoming}
                             onSaveQuickNote={handleSaveQuickNote}
+                            onAddTask={handleStartNewTask}
+                            onAddSchedule={handleStartNewSchedule}
+                            onNavigate={handleViewChange}
                             onOpenFocusSession={isAndroid ? undefined : handleOpenFocusSession}
                             focusTime={focusSession.isRunning ? formatTimeMMSS(focusSession.remainingSeconds) : undefined}
                         />
@@ -360,6 +371,7 @@ export default function Dashboard({ currentView = "home", onViewChange }: Dashbo
                     {activeView === "schedule" && scheduleLoaded && (!scheduleLoadError || activeTimelineSchedule.length > 0) && (
                         <ScheduleTimelineView
                             showEmptyArt={showEmptyArt}
+                            presentation={showScheduleTimeline ? "timeline" : "list"}
                             activeTimelineSchedule={activeTimelineSchedule}
                             scheduleDate={scheduleDate}
                             todayDateStr={todayDateStr}
@@ -397,14 +409,12 @@ export default function Dashboard({ currentView = "home", onViewChange }: Dashbo
                         />
                     )}
 
+                    {(activeView === "notes" || activeView === "mails") && !activeNote && <QuickCapture onSave={handleSaveQuickNote} />}
                     {activeView === "workspace" && <WorkspaceView onNavigate={handleViewChange} onOpenFocusSession={isAndroid ? handleOpenFocusSession : undefined} focusTime={focusSession.isRunning ? formatTimeMMSS(focusSession.remainingSeconds) : undefined} />}
                     {activeView === "settings" && <SettingsView />}
                     </div>
                 </div>
 
-                <div className="dashboard-nav-divider" aria-hidden="true" />
-
-                <DashboardNav activeView={activeView} handleViewChange={handleViewChange} />
             </div>
             </>
             )}

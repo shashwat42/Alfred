@@ -1,0 +1,86 @@
+import assert from "node:assert/strict";
+import { act, createElement } from "react";
+import { Window } from "happy-dom";
+import { createServer } from "vite";
+
+const dom = new Window({ url: "http://localhost:5173/" });
+const names = ["window", "document", "navigator", "localStorage", "Event", "CustomEvent", "HTMLElement", "IS_REACT_ACT_ENVIRONMENT"] as const;
+const previous = new Map(names.map(name => [name, Object.getOwnPropertyDescriptor(globalThis, name)]));
+for (const name of names) Object.defineProperty(globalThis, name, { configurable: true, writable: true, value: name === "IS_REACT_ACT_ENVIRONMENT" ? true : dom[name as keyof Window] });
+Object.defineProperty(navigator, "userAgent", { configurable: true, value: "Windows NT 10.0" });
+const mocks: Record<string, string> = {
+  "/auth/authContext.ts": 'export const useAuth=()=>({session:null,loading:false,error:null,loginWithGoogle:async()=>{},logout(){}});',
+  "/auth/auth.ts": 'export const isTauri=()=>true; export const getSession=()=>null; export const AUTH_CHANGE_EVENT="auth";',
+  "/hooks/useAccountProfile.ts": 'export const useAccountProfile=()=>({name:"Test Person",picture:""});',
+  "/lib/accountPreferences.ts": 'let prefs={silenceTimeout:1500};export const PREFERENCES_CHANGED_EVENT="preferences";export const getAccountPreferences=()=>prefs;export const saveAccountPreferences=value=>{prefs={...prefs,...value};};',
+  "/components/dashboard/ProfileEditor.tsx": 'import React from "react";export const ProfileEditor=()=>React.createElement("div",{"data-test-feature":"profile"},"Edit profile");',
+};
+for (const [file, name] of [["ScheduleNotificationSettings", "ScheduleNotificationSettings"], ["OverlayShortcutSettings", "OverlayShortcutSettings"], ["StartupSettings", "StartupSettings"], ["AppUpdateSettings", "AppUpdateSettings"]]) mocks[`/components/dashboard/${file}.tsx`] = `import React from "react";export const ${name}=()=>React.createElement("div",{"data-test-feature":"${name}"},"${name}");`;
+mocks["/android/AndroidAssistantSetup.tsx"] = 'import React from "react";export const AndroidAssistantSetup=()=>React.createElement("div",{"data-test-feature":"AndroidAssistantSetup"},"Android setup");';
+mocks["/components/reliability/AccountPanel.tsx"] = 'import React from "react";export const AccountPanel=()=>React.createElement("div",{"data-test-feature":"AccountPanel"},"Cloud sync, usage and account management");';
+const server = await createServer({ mode:"development", cacheDir:"node_modules/.vite-calm-ui", optimizeDeps:{noDiscovery:true,entries:[],include:[]}, server:{middlewareMode:true,hmr:false,ws:false}, appType:"custom", plugins:[{name:"alfred-calm-ui-fixtures",enforce:"pre",resolveId(id){const key=Object.keys(mocks).find(key=>id.replace(/\.tsx?$/, "").endsWith(key.replace(/\.tsx?$/, ""))||id.replace(/\.tsx?$/, "").endsWith(key.slice(key.lastIndexOf("/")).replace(/\.tsx?$/, "")));if(key)return "\0calm:"+key;},load(id){if(id.startsWith("\0calm:"))return mocks[id.slice(6)];}}] });
+const { createRoot } = await import("react-dom/client");
+const root = createRoot(document.body.appendChild(document.createElement("div")));
+const render = async (Component: Parameters<typeof createElement>[0], props: object = {}) => act(async () => { root.render(createElement(Component,props)); });
+const click = async (selector: string) => act(async () => { const button=document.querySelector<HTMLButtonElement>(selector);assert.ok(button,selector);button.click(); });
+try {
+  const { SettingsView } = await server.ssrLoadModule("/src/components/dashboard/SettingsView.tsx");
+  await render(SettingsView);
+  assert.equal(document.querySelectorAll("[data-settings-screen]").length,6);
+  assert.equal(document.querySelectorAll("[data-test-feature]").length,0,"Settings opens a category menu, not hidden or collapsed forms");
+  for (const [screen,selector] of [["account","[data-test-feature=profile]"],["voice","#voice-silence-timeout"],["reminders","[data-test-feature=ScheduleNotificationSettings]"],["desktop","[data-test-feature=OverlayShortcutSettings]"],["storage","[data-test-feature=AccountPanel]"],["about","[data-test-feature=AppUpdateSettings]"]]) {
+    await click(`[data-settings-screen="${screen}"]`);
+    assert.ok(document.querySelector(selector),screen+" opens its existing controls");
+    assert.equal(document.querySelector(".settings-screen-menu"),null);
+    assert.equal(document.activeElement,document.querySelector(".settings-screen-header h3"),"Screen heading gets focus");
+    const back=new dom.Event("alfred:back",{cancelable:true});await act(async()=>window.dispatchEvent(back));
+    assert.equal(back.defaultPrevented,true,"Back stays within Settings");
+    assert.ok(document.querySelector(".settings-screen-menu"));
+    assert.equal(document.activeElement,document.querySelector(`[data-settings-screen="${screen}"]`),"Back restores menu focus");
+  }
+  await click('[data-settings-screen="voice"]');
+  const pause=document.querySelector<HTMLSelectElement>("#voice-silence-timeout")!;
+  await act(async()=>{pause.value="2500";pause.dispatchEvent(new dom.Event("change",{bubbles:true}));});
+  assert.match(document.body.textContent!,/Voice pause saved/);
+  await click('[aria-label="Back to Settings"]');
+  Object.defineProperty(navigator,"userAgent",{configurable:true,value:"Android"});
+  await render(SettingsView,{key:"android"});
+  assert.ok(document.querySelector('[data-settings-screen="android"]'));
+  assert.equal(document.querySelector('[data-settings-screen="desktop"]'),null);
+  await click('[data-settings-screen="android"]');assert.ok(document.querySelector('[data-test-feature="AndroidAssistantSetup"]'));
+
+  const { DesktopNav } = await server.ssrLoadModule("/src/components/DesktopNav.tsx");
+  let destination="";
+  await render(DesktopNav,{active:"home",onNavigate:(value:string)=>{destination=value;}});
+  assert.equal(document.querySelector('[aria-label="Workspace"]'),null);
+  for(const name of ["Today","Schedule","Tasks","Notes","Assistant","Settings"]) {await click(`button[aria-label="${name}"]`);assert.ok(destination);}
+
+  const { UpcomingView } = await server.ssrLoadModule("/src/components/dashboard/UpcomingView.tsx");
+  let saves=0;let fail=true;
+  const long="A very long title that should remain readable when the Android cards stack, including several project details and action items";
+  const upcoming={scheduleItems:[{time:"23:59",topic:long,date:"2026-11-30"}],priorityTasks:[{_id:"one",task:long,priority:"high"}],onSaveQuickNote:async()=>{saves++;if(fail)throw Error("Unavailable");}};
+  await render(UpcomingView,upcoming);
+  assert.equal(document.querySelector(".upcoming-schedule-card-topic")!.textContent,long);
+  assert.equal(document.querySelector(".upcoming-task-text")!.textContent,long);
+  const input=document.querySelector<HTMLInputElement>("#upcoming-quick-note")!;
+  await act(async()=>{Object.getOwnPropertyDescriptor(dom.HTMLInputElement.prototype,"value")!.set!.call(input,"Keep my draft");input.dispatchEvent(new dom.Event("input",{bubbles:true}));});
+  await act(async()=>document.querySelector("form")!.dispatchEvent(new dom.Event("submit",{bubbles:true,cancelable:true})));
+  assert.equal(input.value,"Keep my draft","Failed quick capture keeps its text");assert.equal(saves,1);
+  fail=false;
+  await act(async()=>document.querySelector("form")!.dispatchEvent(new dom.Event("submit",{bubbles:true,cancelable:true})));
+  assert.equal(input.value,"");assert.equal(saves,2);
+  const { QuickCapture } = await server.ssrLoadModule("/src/components/dashboard/QuickCapture.tsx");
+  fail=true;
+  await render(QuickCapture, { onSave: async () => { if(fail)throw Error("Unavailable"); } });
+  const capture=document.querySelector<HTMLInputElement>('.workspace-quick-capture input')!;
+  await act(async()=>{Object.getOwnPropertyDescriptor(dom.HTMLInputElement.prototype,"value")!.set!.call(capture,"Keep this note draft");capture.dispatchEvent(new dom.Event("input",{bubbles:true}));});
+  await act(async()=>document.querySelector("form")!.dispatchEvent(new dom.Event("submit",{bubbles:true,cancelable:true})));
+  assert.equal(capture.value,"Keep this note draft","Notes capture preserves its draft after a failed save");
+  fail=false;
+  await act(async()=>document.querySelector("form")!.dispatchEvent(new dom.Event("submit",{bubbles:true,cancelable:true})));
+  assert.equal(capture.value,"");
+  console.log("PASS: Settings category screens, focus/back navigation, saved voice preference, Android/PC destinations, long titles and quick-capture retry without draft loss.");
+} finally {
+  await act(async()=>root.unmount());await server.close();await dom.happyDOM.abort();
+  for(const [name,descriptor] of previous) {if(descriptor)Object.defineProperty(globalThis,name,descriptor);else Reflect.deleteProperty(globalThis,name);}
+}

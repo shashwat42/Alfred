@@ -50,31 +50,35 @@ const settle = () => new Promise(resolve => setTimeout(resolve, 25));
 try {
   const { default: WindowSurface } = await server.ssrLoadModule("/src/WindowSurface.tsx");
   const render = async (surface: string) => { await act(async () => { root.render(createElement(WindowSurface, { surface })); await settle(); }); };
-  const border = () => assert.ok(container.querySelector('.overlay-active-border[aria-hidden="true"]'));
+  const chrome = () => {
+    assert.ok(container.querySelector('.overlay-dimmer[aria-hidden="true"]'));
+    assert.ok(container.querySelector('button[aria-label="Open Alfred app"]'));
+    assert.equal(container.querySelector('.overlay-active-border'), null);
+  };
   await render("desktop-overlay");
-  border();
+  chrome();
   assert.ok(container.querySelector(".overlay-loading.is-desktop"));
   assert.equal(container.querySelectorAll(".overlay-skeleton-circle").length, 2);
   assert.equal(container.querySelectorAll(".overlay-skeleton-pill").length, 1);
-  assert.equal(container.querySelectorAll("button, input").length, 0, "Skeletons cannot accept input before Alfred is ready");
+  assert.equal(container.querySelectorAll(".overlay-loading button, .overlay-loading input").length, 0, "Skeletons cannot accept input before Alfred is ready");
   assert.equal(container.querySelector(".alfred-loader"), null);
   await act(async () => { gates.desktop.resolve(); await settle(); });
-  border();
+  chrome();
   assert.ok(container.querySelector('[data-ready-surface="desktop"]'));
   assert.equal(container.querySelector(".overlay-loading"), null);
 
   await render("android-assistant");
-  border();
+  chrome();
   assert.ok(container.querySelector(".overlay-loading.is-android"));
   assert.equal(container.querySelectorAll(".overlay-skeleton-circle").length, 1);
   assert.equal(harness.nativeCalls.at(-1), "ready", "Native startup skeleton hands over once the React skeleton is mounted");
   await act(async () => { gates.android.resolve(); await settle(); });
-  border();
+  chrome();
   assert.ok(container.querySelector('[data-ready-surface="android"]'));
   assert.equal(container.querySelector(".overlay-loading"), null);
 
   await render("app");
-  assert.equal(container.querySelector(".overlay-active-border, .overlay-loading"), null);
+  assert.equal(container.querySelector(".overlay-dimmer, .overlay-launcher-button, .overlay-loading"), null);
   assert.ok(container.querySelector('.alfred-loader[aria-label="Getting Alfred ready…"]'));
   await act(async () => { gates.app.resolve(); await settle(); });
   assert.ok(container.querySelector('[data-ready-surface="app"]'));
@@ -95,7 +99,7 @@ try {
   harness.auth.requiresAccountChoice = true;
   await renderAuth();
   assert.equal(container.querySelector("input"), null, "Unconfirmed sessions must not enter the working overlay");
-  console.log("PASS: PC/Android chunk skeletons, native startup handoff, persistent border, main-app loader, and session readiness.");
+  console.log("PASS: PC/Android skeletons, native startup handoff, dimming and launcher, main-app loader, and session readiness.");
 } finally {
   Object.values(gates).forEach(gate => gate.resolve());
   await act(async () => { root.unmount(); await settle(); });

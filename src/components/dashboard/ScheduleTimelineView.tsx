@@ -1,19 +1,20 @@
 import React from "react";
 import { SquarePen } from "lucide-react";
 import type { ScheduleItem } from "../../types/dashboard.ts";
-import { EVENT_PALETTE, parseTimeToMinutes, TIMELINE_HOURS } from "../../utils/scheduleUtils.ts";
+import { parseTimeToMinutes, TIMELINE_HOURS } from "../../utils/scheduleUtils.ts";
 
 export function ScheduleTimelineView({
     activeTimelineSchedule,
+    presentation = "timeline",
     scheduleDate,
     todayDateStr,
     currentMinutes,
     currentHourRef,
     handleDeleteSchedule,
     onEditSchedule,
-    showEmptyArt = false,
 }: {
     activeTimelineSchedule: ScheduleItem[];
+    presentation?: "list" | "timeline";
     scheduleDate: string;
     todayDateStr: string;
     /** Total minutes since midnight for the current time (hours * 60 + minutes). */
@@ -23,13 +24,19 @@ export function ScheduleTimelineView({
     onEditSchedule?: (item: ScheduleItem) => void;
     showEmptyArt?: boolean;
 }) {
+    if (presentation === "list") return <div className="schedule-reference-list">
+        {activeTimelineSchedule.length === 0 ? <p className="workspace-empty">No upcoming events. Your day has room.</p> : activeTimelineSchedule.map((item, index) => <div key={item._id || index} className="schedule-reference-row">
+            <time>{item.time}</time><span className="schedule-reference-topic">{item.topic}</span>
+            {item._id && <>{onEditSchedule && <button type="button" className="schedule-edit-btn" aria-label={`Edit schedule: ${item.topic}`} title="Edit schedule" onClick={() => onEditSchedule(item)}><SquarePen size={17} /></button>}
+            <button type="button" className="timeline-chip-del" aria-label={`Remove ${item.topic}`} onClick={() => handleDeleteSchedule(item._id!)}>×</button></>}
+        </div>)}
+    </div>;
     const currentHour = Math.floor(currentMinutes / 60);
     // Minutes within the current hour, used to position the "now" indicator line.
     const nowOffsetPercent = (currentMinutes % 60 / 60) * 100;
 
     return (
         <div className="schedule-timeline-container">
-            {activeTimelineSchedule.length === 0 && <div className="timeline-empty-hint" role="status">{showEmptyArt && <span className="empty-text-art" aria-hidden="true">( ˘ᴗ˘ )</span>}<span>No schedules for this day</span></div>}
             <div className="timeline-grid">
                 {TIMELINE_HOURS.map((hour) => {
                     const hourLabel =
@@ -68,19 +75,12 @@ export function ScheduleTimelineView({
 
                                 <div className="timeline-events-track">
                                     {hourEvents.map((eventItem, evIdx) => {
-                                        const palette =
-                                            EVENT_PALETTE[evIdx % EVENT_PALETTE.length];
                                         return (
                                             <div
                                                 key={eventItem._id || `${hour}-${evIdx}`}
                                                 className="timeline-event-chip"
                                                 id={eventItem._id ? `schedule-${eventItem._id}` : undefined}
                                                 tabIndex={-1}
-                                                style={{
-                                                    backgroundColor: palette.bg,
-                                                    borderColor: palette.border,
-                                                    color: palette.text,
-                                                }}
                                             >
                                                 <span className="timeline-chip-time">
                                                     {eventItem.time}

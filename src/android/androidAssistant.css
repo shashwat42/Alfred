@@ -52,6 +52,7 @@ html.is-android-assistant, html.is-android-assistant body, html.is-android-assis
 .android-assistant-messages { display: flex; flex-direction: column; align-items: flex-start; gap: 12px; flex: 1; order: 1; min-height: 0; overflow-y: auto; overflow-x: hidden; overscroll-behavior: contain; padding: 12px 4px; scrollbar-width: thin; scrollbar-color: #ffffff33 transparent; }
 .android-assistant-messages:empty { display: none; }
 .android-assistant-messages > :first-child { margin-top: auto; }
+.android-assistant-thread { display: flex; flex-direction: column; gap: 12px; flex-shrink: 0; width: 100%; }
 .android-assistant-message { flex-shrink: 0; max-width: min(88%, 720px); box-sizing: border-box; padding: 10px 14px; border-radius: 16px; background: #18181b; border: 1px solid #ffffff1f; overflow-wrap: anywhere; font-size: 13.5px; line-height: 1.65; box-shadow: 0 2px 4px #0003; }
 .android-assistant-message.is-user { align-self: flex-end; background: #27272a; border-color: #ef444440; white-space: pre-wrap; }
 .android-assistant-message > span { font-size: 11px; color: #fca5a5; }

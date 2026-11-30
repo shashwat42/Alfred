@@ -1,3 +1,4 @@
+import { useMobileLayout } from "./hooks/useMobileLayout.ts";
 import { ErrorNotice } from "./components/reliability/Notifications";
 import { useState, useEffect, useRef, useCallback } from "react";
 import Chat, { VoiceModeHeaderIndicator, type VoiceHeaderState } from "./components/Chat";
@@ -13,6 +14,8 @@ import { StateControl } from "./components/reliability/StateControl";
 import { NOTIFICATION_OPEN_EVENT } from "./lib/scheduleNotifications.ts";
 import { HoldDetails } from "./components/HoldDetails.tsx";
 import { AndroidAppHeader } from "./components/AndroidAppHeader.tsx";
+import { DesktopNav } from "./components/DesktopNav.tsx";
+import "./calm.css";
 
 type MobileTab = "assistant" | "dashboard";
 const mobileNavOrder = ["assistant", "dashboard", "workspace", "settings"] as const;
@@ -22,7 +25,7 @@ function navigateSafely(proceed: () => void) {
 }
 
 const App = () => {
-  const isAndroidDevice = typeof navigator !== "undefined" && /Android/i.test(navigator.userAgent);
+  const isAndroidDevice = useMobileLayout();
   const { loading, error, retry, session } = useAuth();
   const [currentView, setCurrentView] = useState<DashboardView>("home");
   const [mobileTab, setMobileTab] = useState<MobileTab>("assistant");
@@ -201,7 +204,7 @@ const App = () => {
   };
 
   const handleTouchStart = (e: React.TouchEvent) => {
-    if (noteOpen) return;
+    if (!isAndroidDevice || noteOpen) return;
     if (e.touches.length !== 1) {
       touchStartRef.current = null;
       return;
@@ -304,10 +307,15 @@ const App = () => {
       ) : (
         <>
           <main className={`Main mobile-tab-${mobileTab} ${swipeDirection ? `mobile-swipe-${swipeDirection}` : ""} ${isSidebarCollapsed ? "sidebar-collapsed" : ""}`}>
+            {!isAndroidDevice && <DesktopNav active={mobileTab === "assistant" ? "assistant" : currentView} onNavigate={view => navigateSafely(() => {
+              if (view === "assistant") setMobileTab("assistant");
+              else { setMobileTab("dashboard"); setCurrentView(view); }
+            })} />}
             <Chat
               key={`${session?.account.id}-${chatResetSignal}`}
-              isCollapsed={isSidebarCollapsed}
-              onToggleCollapse={handleToggleSidebar}
+              isCollapsed={false}
+              isNavigationCollapsed={!isAndroidDevice && isSidebarCollapsed}
+              onToggleCollapse={undefined}
               onNewChat={handleNewChat}
               isActiveView={mobileTab === "assistant"}
               onVoiceStateChange={setVoiceHeaderState}
@@ -317,7 +325,7 @@ const App = () => {
             />
             <Dashboard key={session?.account.id} currentView={currentView} onViewChange={setCurrentView} />
           </main>
-          {!noteOpen && <MobileBottomNav
+          {isAndroidDevice && !noteOpen && <MobileBottomNav
             activeDestination={mobileTab === "assistant" ? "assistant" : currentView === "home" ? "dashboard" : currentView === "settings" ? "settings" : "workspace"}
             onNavigate={handleMobileNavigate}
           />}

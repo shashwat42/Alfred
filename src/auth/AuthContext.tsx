@@ -14,6 +14,7 @@ import {
   initAuthSession,
   getSession,
   isTauri,
+  usesDesktopAuthFlow,
   loginWithGoogle as authLoginWithGoogle,
   pollDesktopAuthStatus,
   type AuthCallback,
@@ -212,7 +213,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     // After openUrl resolves the browser is open but no ticket exists yet.
     await authLoginWithGoogle(callback);
 
-    if (isTauri()) {
+    if (usesDesktopAuthFlow()) {
       // Re-read the pending state (which was saved inside authLoginWithGoogle).
       // Poll in the background — adds ~1.5s initial delay so Google can complete.
       const pending = getPendingDesktopAuth();
@@ -221,6 +222,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           if (newSession) {
             setSession(newSession);
             try {
+              if (!isTauri()) return;
               const { getCurrentWindow } = await import("@tauri-apps/api/window");
               const appWindow = getCurrentWindow();
               await appWindow.unminimize().catch(() => {});
@@ -230,7 +232,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
               // Window focus is best-effort on desktop
             }
           }
-        });
+        }).catch(err => setError(err instanceof Error ? err.message : "Google sign-in could not finish. Please retry."));
       }
     }
   }, []);

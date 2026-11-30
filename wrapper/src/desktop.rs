@@ -31,6 +31,24 @@ pub fn notification_device_name(window: tauri::WebviewWindow) -> Option<String> 
     return std::fs::read_to_string("/proc/sys/kernel/hostname").ok();
 }
 
+#[cfg(any(target_os = "windows", target_os = "linux"))]
+#[tauri::command]
+pub fn open_main_from_overlay(window: tauri::WebviewWindow) -> Result<(), String> {
+    if window.label() != "overlay"
+        || !window.url().is_ok_and(|url| crate::origin::trusted_origin(&url))
+    {
+        return Err("Open Alfred must come from its overlay.".into());
+    }
+    let main = window.app_handle().get_webview_window("main")
+        .ok_or("Alfred's main window is unavailable.")?;
+    main.unminimize().map_err(|error| error.to_string())?;
+    main.show().map_err(|error| error.to_string())?;
+    main.set_focus().map_err(|error| error.to_string())?;
+    // Focus-loss dismissal may already have closed the overlay.
+    let _ = window.close();
+    Ok(())
+}
+
 pub fn supports_global_shortcut() -> bool {
     !cfg!(target_os = "linux")
         || (std::env::var_os("WAYLAND_DISPLAY").is_none()

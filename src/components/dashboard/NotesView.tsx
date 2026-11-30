@@ -50,7 +50,6 @@ export function NotesView({
     operationError,
 }: NotesViewProps) {
     const [searchQuery, setSearchQuery] = useState("");
-    const [isSearching, setIsSearching] = useState(false);
 
     // Editor local state
     const [editId, setEditId] = useState<string | undefined>(activeNote?._id);
@@ -504,7 +503,7 @@ export function NotesView({
             { id: "bullet", label: "Bullet List", icon: <List size={18} />, active: activeFormats.bullet },
             { id: "numbered", label: "Numbered List", icon: <ListOrdered size={18} />, active: activeFormats.numbered },
             { id: "smaller", label: "Decrease text size", icon: <Minus size={17} /> },
-            { id: "font-size", label: "Pick font size for line / selection", icon: <span className="note-format-size-label">Aa<br />{currentFontSize}</span> },
+            { id: "font-size", label: "Pick font size for line / selection", icon: <span className="note-format-size-label">{currentFontSize}</span> },
             { id: "larger", label: "Increase text size", icon: <Plus size={17} /> },
             { id: "undo", label: "Undo", icon: <Undo2 size={17} /> },
             { id: "redo", label: "Redo", icon: <Redo2 size={17} /> },
@@ -648,46 +647,11 @@ export function NotesView({
             {/* Gallery Top Action Bar */}
             <div className="notes-gallery-top-bar">
                 <div className="notes-gallery-title-wrap">
-                    <h3 className="notes-gallery-title">All notes</h3>
+                    <h3 className="notes-gallery-title">Your notes</h3>
                     <span className="notes-count-badge">{filteredNotes.length}</span>
                 </div>
 
                 <div className="notes-gallery-actions">
-                    {isSearching ? (
-                        <div className="notes-search-input-box">
-                            <Search size={16} className="notes-search-icon-inside" />
-                            <input
-                                type="text"
-                                className="notes-search-input"
-                                placeholder="Search notes..."
-                                value={searchQuery}
-                                onChange={(e) => setSearchQuery(e.target.value)}
-                                autoFocus
-                            />
-                            <button
-                                type="button"
-                                className="notes-search-clear"
-                                onClick={() => {
-                                    setSearchQuery("");
-                                    setIsSearching(false);
-                                }}
-                            >
-                                <X size={14} />
-                            </button>
-                        </div>
-                    ) : (
-                        <button
-                            type="button"
-                            className="notes-gallery-icon-btn"
-                            onClick={() => setIsSearching(true)}
-                            title="Search notes"
-                        >
-                            <Search size={20} />
-                        </button>
-                    )}
-
-
-
                     <button
                         type="button"
                         className="notes-gallery-icon-btn highlight-add-btn"
@@ -700,20 +664,16 @@ export function NotesView({
                 </div>
             </div>
 
+            <div className="notes-search-input-box calm-notes-search">
+                <Search size={20} aria-hidden="true" />
+                <input type="search" className="notes-search-input" aria-label="Search notes" placeholder="Search notes…" value={searchQuery} onChange={event => setSearchQuery(event.target.value)} />
+                {searchQuery && <button type="button" className="notes-search-clear" aria-label="Clear search" onClick={() => setSearchQuery("")}><X size={16} /></button>}
+            </div>
+
             {/* Gallery Scroll Content with Month Sections */}
             <div className="notes-gallery-scroll-area">
                 {Object.keys(groupedNotes).length === 0 ? (
-                    <div className="notes-empty-state">
-                        <SquarePen size={44} className="notes-empty-icon" />
-                        <p className="notes-empty-text">No notes yet</p>
-                        <button
-                            type="button"
-                            className="notes-empty-create-btn"
-                            onClick={handleStartNewNote}
-                        >
-                            Create your first note
-                        </button>
-                    </div>
+                    <p className="workspace-empty">{searchQuery ? "No notes match your search." : "No notes yet. Capture your first idea."}</p>
                 ) : (
                     Object.entries(groupedNotes).map(([month, monthNotes]) => (
                         <div key={month} className="notes-month-group">
@@ -784,15 +744,7 @@ export function NotesView({
                 )}
             </div>
 
-            {/* Floating Action Button */}
-            <button
-                type="button"
-                className="notes-floating-action-btn"
-                onClick={handleStartNewNote}
-                title="Create Note"
-            >
-                <SquarePen size={22} color="#ffffff" />
-            </button>
+
         </div>
     );
 }

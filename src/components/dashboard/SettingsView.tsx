@@ -3,10 +3,10 @@ import { PREFERENCES_CHANGED_EVENT } from "../../lib/accountPreferences.ts";
 import { ProfileEditor } from "./ProfileEditor.tsx";
 import { useAccountProfile } from "../../hooks/useAccountProfile.ts";
 import { ErrorNotice } from "../reliability/Notifications";
-import { memo, useEffect, useState } from "react";
+import { memo, useEffect, useRef, useState } from "react";
 import { AccountPanel } from "../reliability/AccountPanel";
 import { useAuth } from "../../auth/authContext.ts";
-import { User, LogIn, LogOut, Mic, Smartphone } from "lucide-react";
+import { ArrowLeft, Bell, ChevronRight, HardDrive, Keyboard, User, LogIn, LogOut, Mic, Smartphone } from "lucide-react";
 import { isTauri } from "../../auth/auth.ts";
 import { getSilenceTimeout, saveSilenceTimeout } from "../../lib/voicePreferences.ts";
 import { AndroidAssistantSetup } from "../../android/AndroidAssistantSetup.tsx";
@@ -28,6 +28,33 @@ function SettingsViewComponent() {
   const [feedback, setFeedback] = useState("");
   const [saveError, setSaveError] = useState("");
   const [accountBusy, setAccountBusy] = useState(false);
+  const [screen, setScreen] = useState<string | null>(null);
+  const headingRef = useRef<HTMLHeadingElement>(null);
+  const menuRef = useRef<HTMLDivElement>(null);
+  const previousScreen = useRef<string | null>(null);
+  const sections = [
+    { id: "account", title: "Account & profile", description: "Your name, photo, and Google account", Icon: User },
+    { id: "voice", title: "Assistant & voice", description: "Voice input, pause timing, and overlay mode", Icon: Mic },
+    { id: "reminders", title: "Reminders & devices", description: "Schedule alerts and connected devices", Icon: Bell },
+    ...(isAndroid ? [{ id: "android", title: "Android assistant", description: "Default assistant and device permissions", Icon: Smartphone }] : isNative ? [{ id: "desktop", title: "Shortcuts & startup", description: "Overlay keybind and background preferences", Icon: Keyboard }] : []),
+    { id: "storage", title: "Storage & privacy", description: "Cloud sync, usage, and account management", Icon: HardDrive },
+    { id: "about", title: "About & updates", description: "App version and available updates", Icon: Smartphone },
+  ];
+  useEffect(() => {
+    if (screen) { previousScreen.current = screen; headingRef.current?.focus(); }
+    else if (previousScreen.current) menuRef.current?.querySelector<HTMLButtonElement>(`[data-settings-screen="${previousScreen.current}"]`)?.focus();
+  }, [screen]);
+  useEffect(() => {
+    if (!screen) return;
+    const back = (event: Event) => {
+      if (event.defaultPrevented || document.querySelector('dialog[open], [role="dialog"][aria-modal="true"]')) return;
+      event.preventDefault(); setScreen(null);
+    };
+    const escape = (event: KeyboardEvent) => { if (event.key === "Escape") back(event); };
+    window.addEventListener("alfred:back", back, true);
+    window.addEventListener("keydown", escape);
+    return () => { window.removeEventListener("alfred:back", back, true); window.removeEventListener("keydown", escape); };
+  }, [screen]);
   useEffect(() => {
     let active = true;
     if (isNative) {
@@ -54,16 +81,23 @@ function SettingsViewComponent() {
   }, [session?.account.id]);
 
   return (
-    <div className="settings-view-container">
-      <div className="settings-view-scrollable">
+    <div className={`settings-view-container ${screen ? "" : "is-settings-overview"}`}>
+      <div key={screen || "overview"} className="settings-view-scrollable">
+        {screen ? <header className="settings-screen-header"><button type="button" onClick={() => setScreen(null)} aria-label="Back to Settings"><ArrowLeft size={19} aria-hidden="true" /></button><h3 ref={headingRef} tabIndex={-1}>{sections.find(section => section.id === screen)?.title}</h3></header> : <>
+          <div className="settings-overview-header"><div><h3>Make Alfred your own.</h3><p>Your account, your assistant, your everyday preferences.</p></div></div>
+          <button type="button" className="settings-account-summary" onClick={() => setScreen("account")} aria-label="Manage your account">
+            {profile.picture ? <img src={profile.picture} alt="" /> : <span className="settings-summary-avatar">{displayName[0]?.toUpperCase() || "G"}</span>}
+            <span><strong>{displayName}</strong><span>{session?.account.email || (isGoogleUser ? "Google account connected" : "Guest workspace · Saved on this device")}</span></span><span className="settings-summary-action">Manage account<ChevronRight size={16} aria-hidden="true" /></span>
+          </button>
+          <div ref={menuRef} className="settings-screen-menu">
+          {sections.map(({ id, title, description, Icon }) => <button type="button" key={id} data-settings-screen={id} onClick={() => setScreen(id)}><Icon size={21} aria-hidden="true" /><span><strong>{title}</strong><span>{description}</span></span><span className="settings-open-action" aria-hidden="true"><ChevronRight size={18} /></span></button>)}
+          </div></>}
         <div className="settings-intro">
-          <p>Account, assistant & devices.</p>
-          <span>Settings belong to your account.</span>
           <p className="settings-save-feedback" role="status">{feedback}</p>
           <ErrorNotice message={saveError || error} />
         </div>
         {/* Account Section */}
-        <section className="settings-card-group">
+        {screen === "account" && <><section className="settings-card-group">
           <h3 className="settings-group-header">
             <User size={16} className="settings-group-icon" />
             Account
@@ -121,9 +155,9 @@ function SettingsViewComponent() {
         </section>
 
         {/* Assistant & Audio Section */}
-        <ProfileEditor />
-        {isAndroid && <AndroidAssistantSetup />}
-        <section className="settings-card-group">
+        <ProfileEditor /></>}
+        {screen === "android" && isAndroid && <AndroidAssistantSetup />}
+        {screen === "voice" && <section className="settings-card-group">
           <h3 className="settings-group-header">
             <Mic size={16} className="settings-group-icon" />
             Assistant & Voice
@@ -141,7 +175,7 @@ function SettingsViewComponent() {
               <div className="settings-feature-info">
                 <span className="settings-feature-title">Hands-free conversation</span>
                 <span className="settings-feature-desc">
-                  Select the red voice button to talk with Alfred. Microphone permission is required.
+                  Select Voice mode to talk with Alfred. Microphone permission is required.
                 </span>
               </div>
             </div>
@@ -199,15 +233,14 @@ function SettingsViewComponent() {
               </select>
             </div>}
           </div>
-        </section>
+        </section>}
 
         {/* System & Privacy Section */}
-        <ScheduleNotificationSettings />
-        <OverlayShortcutSettings />
-        <StartupSettings />
+        {screen === "reminders" && <ScheduleNotificationSettings />}
+        {screen === "desktop" && <><OverlayShortcutSettings /><StartupSettings /></>}
         {/* App Info Section */}
-        <AccountPanel key={session?.account.id} />
-        {isAndroid ? <AndroidAppUpdateSettings /> : <AppUpdateSettings />}
+        {screen === "storage" && <AccountPanel key={session?.account.id} />}
+        {screen === "about" && <>{isAndroid ? <AndroidAppUpdateSettings /> : <AppUpdateSettings />}
         <section className="settings-card-group">
           <h3 className="settings-group-header">
             <Smartphone size={16} className="settings-group-icon" />
@@ -227,7 +260,7 @@ function SettingsViewComponent() {
               <span className="settings-info-val">{appVersion}</span>
             </div>
           </div>
-        </section>
+        </section></>}
       </div>
     </div>
   );

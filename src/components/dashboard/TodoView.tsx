@@ -1,6 +1,5 @@
 import type { TaskItem } from "../../types/dashboard.ts";
 import { SquarePen } from "lucide-react";
-import { EmptyState } from "../reliability/States";
 import { Pagination } from "../ui/Pagination.tsx";
 import { ITEMS_PER_PAGE } from "../../hooks/useTasks.ts";
 
@@ -12,7 +11,6 @@ export function TodoView({
     handleToggleTaskComplete,
     handleDeleteTask,
     onEditTask,
-    showEmptyArt = false,
 }: {
     visibleTasks: TaskItem[];
     taskPage: number;
@@ -93,7 +91,7 @@ export function TodoView({
                     })}
                 </ol>
             ) : (
-                <EmptyState section="tasks" showArt={showEmptyArt} />
+                <p className="workspace-empty">No priority tasks. You’re all clear.</p>
             )}
 
             <Pagination

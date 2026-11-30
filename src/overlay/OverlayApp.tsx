@@ -125,10 +125,14 @@ export function OverlayConversationList({
   return (
     <div
       ref={scrollContainerRef}
+      data-overlay-conversation
+      tabIndex={0}
+      aria-label="Conversation"
       onScroll={handleScroll}
-      className="w-full mt-3 max-h-125 overflow-y-auto pr-1 flex flex-col gap-3 py-1 select-text animate-fadeIn"
+      className="desktop-overlay-conversation select-text animate-fadeIn"
       onClick={() => onUserActivity?.()}
     >
+      <div className="desktop-overlay-messages" data-overlay-messages>
       {messages.map((msg) => (
         <div
           key={msg.id}
@@ -163,6 +167,7 @@ export function OverlayConversationList({
       <ErrorNotice message={errorMessage} />
 
       <div ref={conversationEndRef} />
+      </div>
     </div>
   );
 }
@@ -371,7 +376,7 @@ export function QuickInputOverlay({
   };
 
   return (
-    <div className="w-full max-w-155 flex flex-col font-sans select-none pointer-events-auto">
+    <div className="desktop-overlay-panel font-sans select-none pointer-events-auto">
       <div className="desktop-overlay-dock">
         <ClearChatButton onClick={handleClear} />
         <form className="desktop-overlay-pill desktop-overlay-composer" data-overlay-content onSubmit={handleSubmit}>
@@ -597,7 +602,7 @@ export function VoiceOverlay({
   const isThinkingOrTranscribing = voiceState === "thinking" || voiceState === "transcribing";
 
   return (
-    <div className="w-full max-w-155 flex flex-col font-sans select-none pointer-events-auto">
+    <div className="desktop-overlay-panel font-sans select-none pointer-events-auto">
       <div className="desktop-overlay-dock">
         <ClearChatButton onClick={onClearSession} />
         <div className="desktop-overlay-pill desktop-overlay-voice" data-overlay-content>

@@ -12,7 +12,7 @@ function MobileBottomNavComponent({
   activeDestination,
   onNavigate,
 }: MobileBottomNavProps) {
-  const navRef = useRef<HTMLElement | null>(null);
+  const navRef = useRef<HTMLDivElement | null>(null);
   useEffect(() => {
     const nav = navRef.current;
     const app = nav?.closest<HTMLElement>(".App.is-android");
@@ -40,7 +40,8 @@ function MobileBottomNavComponent({
   ];
 
   return (
-    <nav ref={navRef} className="mobile-bottom-nav" role="tablist" aria-label="Mobile Bottom Navigation">
+    <div ref={navRef} className="mobile-navigation-shell is-icons-only">
+      <nav id="alfred-bottom-navigation" className="mobile-bottom-nav" role="tablist" aria-label="Mobile Bottom Navigation">
       <div className="mobile-bottom-nav-inner">
         {items.map(({ id, label, icon: Icon }) => {
           const isActive = activeDestination === id;
@@ -49,6 +50,7 @@ function MobileBottomNavComponent({
               key={id}
               type="button"
               role="tab"
+              aria-label={label}
               aria-selected={isActive}
               className={`mobile-bottom-nav-btn ${isActive ? "active" : ""}`}
               onClick={() => onNavigate(id)}
@@ -61,12 +63,12 @@ function MobileBottomNavComponent({
                   aria-hidden="true"
                 />
               </div>
-              <span className="mobile-nav-label">{label}</span>
             </button>
           );
         })}
       </div>
     </nav>
+    </div>
   );
 }
 

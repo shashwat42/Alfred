@@ -14,7 +14,7 @@ for (const name of names) Object.defineProperty(globalThis, name, { configurable
 Object.defineProperty(document, "queryCommandState", { value: () => false });
 let copied = "";
 Object.defineProperty(navigator, "clipboard", { value: { writeText: async (text: string) => { copied = text; } } });
-const server = await createServer({ mode: "development", cacheDir: "node_modules/.vite-workspace-ui", optimizeDeps: { noDiscovery: true, entries: [], include: [] }, server: { middlewareMode: true, hmr: false }, appType: "custom" });
+const server = await createServer({ mode: "development", cacheDir: "node_modules/.vite-workspace-ui", optimizeDeps: { noDiscovery: true, entries: [], include: [] }, server: { middlewareMode: true, hmr: false, ws: false }, appType: "custom" });
 const { createRoot } = await import("react-dom/client");
 document.body.innerHTML = '<div id="root"></div>'; const root = createRoot(document.getElementById("root")!);
 const settle = () => act(async () => { await new Promise(resolve => setTimeout(resolve, 30)); });
@@ -28,6 +28,7 @@ try {
   assert.equal(formatting().hidden, true);
   await act(async () => document.querySelector<HTMLButtonElement>(".note-format-toggle")!.click());
   assert.equal(formatting().hidden, false);
+  assert.doesNotMatch(document.querySelector('.note-format-size-label')?.textContent || "", /Text size|Aa/);
   await act(async () => document.querySelector<HTMLButtonElement>('button[aria-label="Copy content"]')!.click());
   assert.equal(copied, "Today I wanted\nHello\nThird line\nHidden line");
   assert.equal(document.querySelector('.note-format-sidebar [role="toolbar"]')!.getAttribute("aria-orientation"), "vertical");
@@ -94,12 +95,12 @@ try {
   await act(async () => root.render(createElement(NotFound))); assert.match(document.body.textContent!, /404/);
   const { UpcomingView } = await server.ssrLoadModule("/src/components/dashboard/UpcomingView.tsx");
   await act(async () => root.render(createElement(UpcomingView)));
-  assert.equal(document.querySelectorAll(".empty-text-art").length, 1, "One shared face when all sections are empty");
-  assert.match(document.body.textContent!, /Nothing to show here :\)/);
+  assert.equal(document.querySelectorAll(".upcoming-col").length, 2, "Empty overview keeps both day cards available");
+  assert.match(document.body.textContent!, /All clear/);
   assert.ok(document.querySelector("#upcoming-quick-note"), "Quick Note stays available on an empty dashboard");
   await act(async () => root.render(createElement(UpcomingView, { hasNotes: true })));
   assert.equal(document.querySelector(".upcoming-all-empty"), null, "Unopened notes still count as content");
-  assert.equal(document.querySelectorAll(".empty-text-art").length, 0, "Existing notes suppress all section artwork");
+  assert.equal(document.querySelectorAll(".empty-text-art").length, 0, "Calm overview uses compact text empty states");
   assert.match(document.body.textContent!, /No upcoming schedules/);
   assert.match(document.body.textContent!, /No priority tasks/);
   for (const props of [
@@ -118,8 +119,11 @@ try {
   let selected = "";
   await act(async () => root.render(createElement(MobileBottomNav, { activeDestination: "workspace", onNavigate: (value: string) => { selected = value; } })));
   const tabs = [...document.querySelectorAll<HTMLButtonElement>('[role="tab"]')];
-  assert.deepEqual(tabs.map(tab => tab.textContent), ["Assistant", "Dashboard", "Workspace", "Settings"]);
+  assert.deepEqual(tabs.map(tab => tab.getAttribute("aria-label")), ["Assistant", "Dashboard", "Workspace", "Settings"]);
   assert.equal(tabs[2].getAttribute("aria-selected"), "true");
+  assert.ok(document.querySelector(".mobile-navigation-shell.is-icons-only"));
+  assert.equal(document.querySelector(".mobile-nav-collapse"), null, "Mobile navigation has no collapse control");
+  assert.equal(document.querySelector(".mobile-nav-label"), null, "Mobile navigation shows icons with accessible destination names");
   for (const [index, destination] of ["assistant", "dashboard", "workspace", "settings"].entries()) {
     await act(async () => tabs[index].click()); assert.equal(selected, destination);
   }
@@ -147,6 +151,9 @@ try {
   assert.match(document.querySelector(".android-app-header")!.textContent!, /Microphone Muted/);
   await act(async () => root.render(createElement(AndroidAppHeader, { ...headerProps, voice: { ...voice, voiceModeState: "thinking" } })));
   assert.match(document.querySelector(".android-app-header")!.textContent!, /Alfred is thinking/);
+  await act(async () => root.render(createElement(AndroidAppHeader, { ...headerProps, voice: { ...voice, voiceModeState: "starting" } })));
+  assert.match(document.querySelector(".android-app-header")!.textContent!, /Initializing/);
+  assert.equal(document.querySelector('.chat-voice-header-spinner'), null, "The original logo stays unobstructed while initializing");
   await act(async () => root.render(createElement(AndroidAppHeader, { ...headerProps, voice, assistantActive: false })));
   assert.equal(document.querySelector(".chat-voice-header-indicator"), null, "Dashboard header does not show assistant state");
   await act(async () => root.render(createElement(AndroidAppHeader, { ...headerProps, voice: { ...voice, voiceModeState: "off" } })));
@@ -212,44 +219,17 @@ try {
   await act(async () => schedule.handleStartNewSchedule());
   assert.equal(schedule.editingSchedule, null); assert.equal(schedule.newScheduleTopic, ""); assert.equal(schedule.newScheduleDate, "2026-10-21");
   const { ScheduleTimelineView } = await server.ssrLoadModule("/src/components/dashboard/ScheduleTimelineView.tsx");
+  await act(async () => root.render(createElement(ScheduleTimelineView, { presentation: "list", activeTimelineSchedule: [], scheduleDate: "2026-10-20", todayDateStr: "2026-10-20", currentMinutes: 600, currentHourRef: { current: null }, handleDeleteSchedule() {} })));
+  assert.match(document.body.textContent!, /No upcoming events. Your day has room./);
+  assert.equal(document.querySelector(".timeline-grid"), null, "Reference list and timeline are distinct presentations");
+
+  await act(async () => root.render(createElement(ScheduleTimelineView, { activeTimelineSchedule: [], scheduleDate: "2026-10-20", todayDateStr: "2026-10-20", currentMinutes: 600, currentHourRef: { current: null }, handleDeleteSchedule() {}, showEmptyArt: true })));
+  assert.equal(document.querySelectorAll('.timeline-hour-row').length, 24, "An empty day still shows the complete timeline");
+  assert.equal(document.querySelector('.timeline-empty-hint, .empty-text-art'), null, "No empty-state block pushes the timeline down");
   let editedEvent = "";
   await act(async () => root.render(createElement(ScheduleTimelineView, { activeTimelineSchedule: moved, scheduleDate: "2026-10-21", todayDateStr: "2026-10-20", currentMinutes: 600, currentHourRef: { current: null }, handleDeleteSchedule() {}, onEditSchedule: (item: { _id: string }) => { editedEvent = item._id; } })));
   await act(async () => document.querySelector<HTMLButtonElement>(".schedule-edit-btn")!.click());
   assert.equal(editedEvent, event._id);
-  const previousResizeObserver = Object.getOwnPropertyDescriptor(globalThis, "ResizeObserver");
-  let resizeHeader: (width: number) => void = () => {};
-  class PanelResizeObserver {
-    constructor(callback: ResizeObserverCallback) { resizeHeader = width => callback([{ contentRect: { width } }] as ResizeObserverEntry[], this as unknown as ResizeObserver); }
-    observe() { resizeHeader(620); }
-    disconnect() {}
-  }
-  Object.defineProperty(globalThis, "ResizeObserver", { configurable: true, value: PanelResizeObserver });
-  try {
-    const { DashboardHeader } = await server.ssrLoadModule("/src/components/dashboard/DashboardHeader.tsx");
-    let navigation = "", added = 0;
-    await act(async () => root.render(createElement(DashboardHeader, { activeView: "tasks", activeTasks: [], handleViewChange: (view: string) => { navigation = view; }, onAddTask: () => { added++; }, onRefresh() {} })));
-    const controls = () => document.querySelector<HTMLElement>(".dashboard-header-controls")!;
-    const menu = () => document.querySelector<HTMLButtonElement>(".dashboard-menu-toggle")!;
-    assert.equal(controls().hidden, true, "Narrow dashboard panels collapse controls");
-    await act(async () => menu().click()); assert.equal(controls().hidden, false);
-    await act(async () => document.querySelector<HTMLButtonElement>('button[aria-label="Notes"]')!.click());
-    assert.equal(navigation, "notes"); assert.equal(controls().hidden, true);
-    await act(async () => menu().click());
-    await act(async () => document.querySelector<HTMLButtonElement>('button[aria-label="Add to-do item"]')!.click());
-    assert.equal(added, 1); assert.equal(controls().hidden, true);
-    await act(async () => menu().click());
-    await act(async () => document.dispatchEvent(new dom.KeyboardEvent("keydown", { key: "Escape", bubbles: true })));
-    assert.equal(controls().hidden, true); assert.equal(document.activeElement, menu());
-    await act(async () => menu().click());
-    let defaultBack = true;
-    await act(async () => { defaultBack = window.dispatchEvent(new Event("alfred:back", { cancelable: true })); });
-    assert.equal(defaultBack, false); assert.equal(controls().hidden, true, "Android Back closes the menu first");
-    await act(async () => resizeHeader(1000));
-    assert.equal(document.querySelector(".dashboard-menu-toggle"), null); assert.equal(controls().hidden, false, "Wide panels restore inline controls");
-    await act(async () => root.render(createElement("div")));
-  } finally {
-    if (previousResizeObserver) Object.defineProperty(globalThis, "ResizeObserver", previousResizeObserver); else Reflect.deleteProperty(globalThis, "ResizeObserver");
-  }
   const task = await (await apiFetch("/api/tasks", { method: "POST", body: JSON.stringify({ task: "Original task", priority: "high" }) })).json();
   await apiFetch(`/api/tasks/${task._id}/complete`, { method: "PATCH", body: JSON.stringify({ completed: true }) });
   let tasks!: ReturnType<typeof TasksHook>;
@@ -274,6 +254,14 @@ try {
   await act(async () => root.render(createElement(NotesView, { ...props, activeNote: null, onSelectNote: (item: { _id: string }) => { editedNote = item._id; } })));
   await act(async () => document.querySelector<HTMLButtonElement>(".note-card-edit-btn")!.click());
   assert.equal(editedNote, note._id);
+  const search = document.querySelector<HTMLInputElement>('input[aria-label="Search notes"]')!;
+  assert.ok(search, "Notes search is available without opening an extra control");
+  await act(async () => { Object.getOwnPropertyDescriptor(dom.HTMLInputElement.prototype, "value")!.set!.call(search, "unmatched phrase"); search.dispatchEvent(new dom.Event("input", { bubbles: true })); });
+  assert.equal(document.querySelector(".note-card-item"), null);
+  assert.match(document.body.textContent!, /No notes match your search/);
+  await act(async () => document.querySelector<HTMLButtonElement>('button[aria-label="Clear search"]')!.click());
+  assert.ok(document.querySelector(".note-card-item"), "Clearing search restores the existing notes");
+
   const { default: Dashboard } = await server.ssrLoadModule("/src/components/Dashboard.tsx");
   const { AuthContext } = await server.ssrLoadModule("/src/auth/authContext.ts");
   let focusDestination = "";
@@ -281,7 +269,7 @@ try {
   Object.defineProperty(navigator, "userAgent", { configurable: true, value: "Windows NT 10.0" });
   await act(async () => renderDashboard("home")); await settle();
   assert.ok(document.querySelector(".focus-session-btn"), "Desktop keeps Focus Session available");
-  assert.equal(document.querySelector(".focus-session-btn")!.parentElement, document.querySelector(".upcoming-notes-bar")!.parentElement, "PC Focus Session shares the horizontal capture row");
+  assert.ok(document.querySelector(".overview-focus-row .focus-session-btn"), "PC Focus Session is available beside its focus prompt");
   assert.equal(document.querySelector(".dashboard-date-banner"), null, "The day/date pill is removed");
   await act(async () => renderDashboard("workspace")); await settle();
   assert.equal(document.querySelector(".workspace-hub-focus"), null, "Desktop does not duplicate Focus Session in Workspace");
@@ -300,7 +288,7 @@ try {
   assert.equal(document.querySelector(".is-focus-mode"), null);
   const { deleteLocalWorkspace } = await server.ssrLoadModule("/src/lib/localWorkspace.ts");
   await deleteLocalWorkspace(accountId);
-  console.log("PASS: Schedule editing/moving between dates, task editing, responsive burger menu/navigation/actions/Escape, note editing, Android Workspace focus navigation, formatting and workspace checks.");
+  console.log("PASS: Schedule editing/moving between dates, task editing, desktop navigation and section actions, note editing, Android Workspace focus navigation, formatting and workspace checks.");
 } finally {
   await act(async () => root.unmount()); await server.close(); await dom.happyDOM.abort();
   globalThis.fetch = originalFetch;

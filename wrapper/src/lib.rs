@@ -36,6 +36,7 @@ pub fn run() {
             .manage(updates::UpdateState::default())
             .plugin(tauri_plugin_updater::Builder::new().build())
             .invoke_handler(tauri::generate_handler![
+                desktop::open_main_from_overlay,
                 desktop::notification_device_name,
                 permissions::request_microphone_consent,
                 shortcuts::get_overlay_shortcut,
@@ -57,6 +58,7 @@ pub fn run() {
             .manage(shortcuts::ShortcutManager::default())
             .manage(updates::UpdateState::default())
             .invoke_handler(tauri::generate_handler![
+                desktop::open_main_from_overlay,
                 desktop::notification_device_name,
                 desktop::quit_alfred,
                 permissions::request_microphone_consent,

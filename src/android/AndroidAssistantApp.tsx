@@ -233,9 +233,11 @@ export default function AndroidAssistantApp() {
       else if (retryPrompt) { void send(retryPrompt).catch((err: unknown) => setError(err instanceof Error ? err.message : "Please retry.")); }
       else setError("");
     } : undefined} />
-    <div className="android-assistant-messages" ref={list} role="log" aria-label="Conversation">
+    <div className="android-assistant-messages" ref={list} role="log" aria-label="Conversation" data-overlay-conversation tabIndex={0}>
+      {(messages.length > 0 || busy || state === "Preparing audio") && <div className="android-assistant-thread" data-overlay-messages>
       {messages.map((message) => <article key={message.id} data-overlay-content className={`android-assistant-message is-${message.role}`} aria-label={message.role === "user" ? "You" : "Alfred"}>{message.role === "assistant" ? <SafeMarkdown content={message.content} /> : <p>{message.recording ? <VoiceNote recording={message.recording} /> : message.content}</p>}</article>)}
       {messages.length === 0 && (busy || state === "Preparing audio") && <div className="android-assistant-thinking" role="status" data-overlay-content><Sparkles size={14} />{state === "Preparing audio" ? "Preparing audio…" : "Alfred is thinking…"}</div>}
+      </div>}
     </div>
   </main>;
 }

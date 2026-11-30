@@ -1,29 +1,16 @@
 import { notePlainText } from "../../lib/noteText.ts";
-import { useState, useMemo, memo, type KeyboardEvent } from "react";
-import { Clock, Timer } from "lucide-react";
-import type { ScheduleItem, TaskItem } from "../../types/dashboard.ts";
+import { useState, useMemo, memo, type FormEvent } from "react";
+import { ArrowRight, ArrowUp, CalendarDays, ChevronRight, Clock, FileText, Plus, SquareCheck, Timer } from "lucide-react";
+import type { ScheduleItem, TaskItem, DashboardView } from "../../types/dashboard.ts";
 import type { NoteItem } from "../../types/notes.ts";
 import { getRelativeTimeBadge, parseTimeToMinutes } from "../../utils/scheduleUtils.ts";
+import { ErrorNotice } from "../reliability/Notifications.tsx";
 
-const PRIORITY_WEIGHT: Record<string, number> = {
-    urgent: 4,
-    high: 3,
-    medium: 2,
-    low: 1,
-    normal: 0,
-};
+const PRIORITY_WEIGHT: Record<string, number> = { urgent: 4, high: 3, medium: 2, low: 1, normal: 0 };
 
 function UpcomingViewComponent({
-    scheduleItems = [],
-    priorityTasks = [],
-    currentMinutes,
-    recentNotes = [],
-    hasNotes = recentNotes.length > 0,
-    showEmptyArt = scheduleItems.length === 0 && priorityTasks.length === 0 && !hasNotes,
-    onOpenNote,
-    onSaveQuickNote,
-    onOpenFocusSession,
-    focusTime,
+    scheduleItems = [], priorityTasks = [], currentMinutes, recentNotes = [],
+    onOpenNote, onSaveQuickNote, onOpenFocusSession, focusTime, onAddTask, onAddSchedule, onNavigate,
 }: {
     scheduleItems?: ScheduleItem[];
     priorityTasks?: TaskItem[];
@@ -35,206 +22,80 @@ function UpcomingViewComponent({
     onSaveQuickNote?: (text: string) => Promise<void>;
     onOpenFocusSession?: () => void;
     focusTime?: string;
+    onAddTask?: () => void;
+    onAddSchedule?: () => void;
+    onNavigate?: (view: DashboardView) => void;
 }) {
     const [noteText, setNoteText] = useState("");
-
-    const handleNoteKeyDown = async (e: KeyboardEvent<HTMLInputElement>) => {
-        if (e.key === "Enter" && noteText.trim()) {
-            const textToSave = noteText.trim();
-            setNoteText("");
-            if (onSaveQuickNote) {
-                await onSaveQuickNote(textToSave);
-            } else {
-                try {
-                    const existing = JSON.parse(localStorage.getItem("alfred_quick_notes") || "[]");
-                    existing.unshift({
-                        text: textToSave,
-                        createdAt: new Date().toISOString(),
-                    });
-                    localStorage.setItem("alfred_quick_notes", JSON.stringify(existing.slice(0, 50)));
-                } catch {
-                    // Ignore localStorage errors
-                }
+    const [saving, setSaving] = useState(false);
+    const [saveError, setSaveError] = useState("");
+    const saveQuickNote = async (event: FormEvent) => {
+        event.preventDefault();
+        const text = noteText.trim();
+        if (!text || saving) return;
+        setSaving(true); setSaveError("");
+        try {
+            if (onSaveQuickNote) await onSaveQuickNote(text);
+            else {
+                const existing = JSON.parse(localStorage.getItem("alfred_quick_notes") || "[]");
+                localStorage.setItem("alfred_quick_notes", JSON.stringify([{ text, createdAt: new Date().toISOString() }, ...existing].slice(0, 50)));
             }
-        }
+            setNoteText("");
+        } catch { setSaveError("Could not save your note. Your draft is still here. Try again."); }
+        finally { setSaving(false); }
     };
+    const displaySchedule = useMemo(() => scheduleItems
+        .filter(item => currentMinutes === undefined || parseTimeToMinutes(item.time) >= currentMinutes)
+        .sort((a, b) => parseTimeToMinutes(a.time) - parseTimeToMinutes(b.time)).slice(0, 5), [scheduleItems, currentMinutes]);
+    const filteredPriorityTasks = useMemo(() => priorityTasks
+        .filter(t => !t.completed && t.priority && t.priority !== "normal")
+        .sort((a, b) => (PRIORITY_WEIGHT[b.priority || "normal"] || 0) - (PRIORITY_WEIGHT[a.priority || "normal"] || 0)).slice(0, 5), [priorityTasks]);
 
-    const displaySchedule = useMemo(() => {
-        return scheduleItems
-            .filter((item) => {
-                if (currentMinutes === undefined) return true;
-                return parseTimeToMinutes(item.time) >= currentMinutes;
-            })
-            .sort((a, b) => parseTimeToMinutes(a.time) - parseTimeToMinutes(b.time))
-            .slice(0, 5);
-    }, [scheduleItems, currentMinutes]);
-
-    // Only show uncompleted tasks with priority higher than "normal", sorted by priority weight descending
-    const filteredPriorityTasks = useMemo(() => {
-        return priorityTasks
-            .filter((t) => !t.completed && t.priority && t.priority !== "normal")
-            .sort((a, b) => {
-                const weightA = PRIORITY_WEIGHT[a.priority || "normal"] || 0;
-                const weightB = PRIORITY_WEIGHT[b.priority || "normal"] || 0;
-                return weightB - weightA;
-            })
-            .slice(0, 5);
-    }, [priorityTasks]);
-
-    const isEmpty = showEmptyArt && scheduleItems.length === 0 && priorityTasks.length === 0 && !hasNotes;
-
-    return (
-        <div className="upcoming-view-container">
-            <div className="upcoming-scrollable-content">
-                {isEmpty ? <div className="upcoming-all-empty" role="status">
-                    <span className="empty-text-art" aria-hidden="true">( ˘ᴗ˘ )</span>
-                    <span>Nothing to show here :)</span>
-                </div> : <>
-                <div className="upcoming-columns-grid">
-                    {/* Schedule Column */}
-                    <div className="upcoming-col">
-                        <h3 className="upcoming-col-header">Schedule</h3>
-                        <div className="upcoming-col-list">
-                            {displaySchedule.length > 0 ? (
-                                displaySchedule.map((item, index) => {
-                                    const isNextUp = index === 0;
-                                    const relTime =
-                                        currentMinutes !== undefined
-                                            ? getRelativeTimeBadge(parseTimeToMinutes(item.time), currentMinutes)
-                                            : null;
-
-                                    return (
-                                        <div
-                                            key={item._id || `${item.time}-${item.topic}-${index}`}
-                                            className={`upcoming-schedule-card ${isNextUp ? "is-next-up" : "is-compact"}`}
-                                        >
-                                            <div className="upcoming-schedule-card-left">
-                                                <span className={`upcoming-schedule-card-time ${isNextUp ? "is-next-up" : ""}`}>
-                                                    <Clock size={isNextUp ? 12 : 11} className="upcoming-schedule-clock-icon" />
-                                                    {item.time}
-                                                </span>
-                                                <span
-                                                    className={`upcoming-schedule-card-topic ${isNextUp ? "is-next-up" : ""}`}
-                                                    title={item.topic}
-                                                >
-                                                    {item.topic}
-                                                </span>
-                                            </div>
-                                            {relTime && (
-                                                <span className={`upcoming-schedule-rel-badge ${isNextUp ? "is-next-up" : ""}`}>
-                                                    {relTime}
-                                                </span>
-                                            )}
-                                        </div>
-                                    );
-                                })
-                            ) : (
-                                <div className="upcoming-empty-hint" role="status">No upcoming schedules</div>
-                            )}
-                        </div>
+    return <div className="upcoming-view-container">
+        <div className="upcoming-scrollable-content">
+            <div className="overview-section-heading"><h3>Your day</h3><span>{displaySchedule.length + filteredPriorityTasks.length === 0 ? "All clear" : `${displaySchedule.length} events · ${filteredPriorityTasks.length} priority tasks`}</span></div>
+            <div className="upcoming-columns-grid">
+                <section className="upcoming-col" aria-label="Upcoming schedule">
+                    <h3 className="upcoming-col-header"><CalendarDays size={17} aria-hidden="true" />Schedule<span>{displaySchedule.length}</span></h3>
+                    <div className="upcoming-col-list">
+                        {displaySchedule.length ? displaySchedule.map((item, index) => {
+                            const relative = currentMinutes === undefined ? null : getRelativeTimeBadge(parseTimeToMinutes(item.time), currentMinutes);
+                            return <div key={item._id || `${item.time}-${item.topic}-${index}`} className="upcoming-schedule-card">
+                                <span className="upcoming-schedule-card-time"><Clock size={12} aria-hidden="true" />{item.time}</span>
+                                <div className="upcoming-schedule-card-left"><span className="upcoming-schedule-card-topic">{item.topic}</span>{relative && <span className="upcoming-schedule-rel-badge">{relative}</span>}</div>
+                            </div>;
+                        }) : <p className="upcoming-empty-hint" role="status">No upcoming schedules</p>}
                     </div>
-
-                    {/* Priority Tasks Column */}
-                    <div className="upcoming-col">
-                        <h3 className="upcoming-col-header">Priority Tasks</h3>
-                        <div className="upcoming-col-list">
-                            {filteredPriorityTasks.length > 0 ? (
-                                filteredPriorityTasks.map((t, index) => (
-                                    <div
-                                        key={t._id || `${t.task}-${index}`}
-                                        className="upcoming-task-card"
-                                    >
-                                        <span className="upcoming-task-text" title={t.task}>
-                                            {t.task}
-                                        </span>
-                                        {t.priority && (
-                                            <span className={`upcoming-priority-tag priority-${t.priority}`}>
-                                                {t.priority}
-                                            </span>
-                                        )}
-                                    </div>
-                                ))
-                            ) : (
-                                <div className="upcoming-empty-hint" role="status">No priority tasks</div>
-                            )}
-                        </div>
+                    {onAddSchedule && <button type="button" className="overview-inline-action" onClick={onAddSchedule}>Add an event<Plus size={14} aria-hidden="true" /></button>}
+                </section>
+                <section className="upcoming-col" aria-label="Priority tasks">
+                    <h3 className="upcoming-col-header"><SquareCheck size={17} aria-hidden="true" />Priority tasks<span>{filteredPriorityTasks.length}</span></h3>
+                    <div className="upcoming-col-list">
+                        {filteredPriorityTasks.length ? filteredPriorityTasks.map((task, index) => <div key={task._id || `${task.task}-${index}`} className="upcoming-task-card"><span className="upcoming-task-text">{task.task}</span><span className={`upcoming-priority-tag priority-${task.priority}`}>{task.priority}</span></div>) : <p className="upcoming-empty-hint" role="status">No priority tasks</p>}
                     </div>
+                    {onAddTask && <button type="button" className="overview-inline-action" onClick={onAddTask}>Add a task<Plus size={14} aria-hidden="true" /></button>}
+                </section>
+            </div>
+            <section className="upcoming-recent-notes-container" aria-label="Recent notes">
+                <div className="overview-section-heading"><h3>Pick up where you left off</h3>{onNavigate && <button type="button" className="overview-inline-action" onClick={() => onNavigate("notes")}>All notes<ArrowRight size={14} aria-hidden="true" /></button>}</div>
+                <div className="upcoming-recent-notes-grid">
+                    {recentNotes.length ? recentNotes.slice(0, 4).map(note => {
+                        const title = note.title.trim() || "No title";
+                        const date = note.lastOpenedAt || note.updatedAt || note.createdAt;
+                        return <button key={note._id} type="button" className="upcoming-recent-note-card" onClick={() => onOpenNote?.(note)} aria-label={`Open note: ${title}`}>
+                            <span className="recent-note-icon"><FileText size={19} aria-hidden="true" /></span>
+                            <span className="recent-note-card-meta"><strong className="recent-note-title">{title}</strong><span className="recent-note-preview-text">{notePlainText(note.content || "") || "Empty note"}</span></span>
+                            <span className="recent-note-date">{date ? new Date(date).toLocaleDateString(undefined, { day: "numeric", month: "short" }) : ""}</span><ChevronRight size={15} aria-hidden="true" />
+                        </button>;
+                    }) : <p className="upcoming-recent-notes-empty">Your recent notes will appear here.</p>}
                 </div>
-
-                {/* Recently Opened Notes Cards (Limit of 4, above the notes input bar) */}
-                <div className="upcoming-recent-notes-container">
-                    <h3 className="upcoming-recent-notes-heading">Recently viewed</h3>
-                    <div className="upcoming-recent-notes-grid">
-                        {recentNotes.length > 0 ? (
-                            recentNotes.slice(0, 4).map((note) => {
-                                const displayTitle = note.title.trim() || "No title";
-                                const dateStr = note.lastOpenedAt || note.updatedAt || note.createdAt;
-                                const formattedDate = dateStr
-                                    ? new Date(dateStr).toLocaleDateString("en-US", { day: "numeric", month: "short" })
-                                    : "";
-                                const cleanPreview = notePlainText(note.content || "").split("\n").slice(0, 3).join("\n");
-
-                                return (
-                                    <div
-                                        key={note._id}
-                                        className="upcoming-recent-note-card"
-                                        onClick={() => onOpenNote?.(note)}
-                                        title={`Open ${displayTitle}`}
-                                        role="button"
-                                        tabIndex={0}
-                                        aria-label={`Open note: ${displayTitle}`}
-                                        onKeyDown={(event) => {
-                                            if (event.target === event.currentTarget && (event.key === "Enter" || event.key === " ")) {
-                                                event.preventDefault();
-                                                onOpenNote?.(note);
-                                            }
-                                        }}
-                                    >
-                                        <div className="recent-note-preview-box">
-                                            <p className="recent-note-preview-text">
-                                                {cleanPreview || "Empty note"}
-                                            </p>
-                                        </div>
-                                        <div className="recent-note-card-meta">
-                                            <span className="recent-note-title" title={displayTitle}>
-                                                {displayTitle}
-                                            </span>
-                                            <span className="recent-note-date">{formattedDate}</span>
-                                        </div>
-                                    </div>
-                                );
-                            })
-                        ) : (
-                            <div className="upcoming-recent-notes-empty">
-                                <span>No recently opened notes</span>
-                            </div>
-                        )}
-                    </div>
-                </div>
-                </>}
-            </div>
-
-            {/* Bottom Notes Quick Bar */}
-            <div className="upcoming-capture-row">
-            <div className="upcoming-notes-bar">
-                <label className="upcoming-notes-tag" htmlFor="upcoming-quick-note">notes</label>
-                <input
-                    id="upcoming-quick-note"
-                    type="text"
-                    className="upcoming-notes-input"
-                    placeholder="Capture an idea or reminder..."
-                    value={noteText}
-                    onChange={(e) => setNoteText(e.target.value)}
-                    onKeyDown={handleNoteKeyDown}
-                />
-            </div>
-            {onOpenFocusSession && <button type="button" className={`focus-session-btn ${focusTime ? "is-running-badge" : ""}`} onClick={onOpenFocusSession} title="Open Focus Session">
-                <Timer size={18} aria-hidden="true" />
-                {focusTime ? <span className="focus-btn-running-content"><span className="focus-btn-pulse-dot" /><span>Focus Session ({focusTime})</span></span> : "Focus Session"}
-            </button>}
-            </div>
+            </section>
+            {onOpenFocusSession && <div className="overview-focus-row"><span><Timer size={17} aria-hidden="true" />Make room for one thing.</span><button type="button" className="focus-session-btn" onClick={onOpenFocusSession}>{focusTime ? `Focus Session (${focusTime})` : "Start focus"}<ArrowRight size={15} aria-hidden="true" /></button></div>}
         </div>
-    );
+        <ErrorNotice message={saveError || null} />
+        <form className="upcoming-capture-row" onSubmit={event => void saveQuickNote(event)}>
+            <div className="upcoming-notes-bar"><Plus size={17} aria-hidden="true" /><input id="upcoming-quick-note" type="text" aria-label="Capture an idea or reminder" className="upcoming-notes-input" placeholder="Capture an idea or reminder…" value={noteText} disabled={saving} onChange={e => setNoteText(e.target.value)} /><button type="submit" aria-label={saving ? "Saving note" : "Save note"} disabled={saving || !noteText.trim()}><ArrowUp size={17} aria-hidden="true" /></button></div>
+        </form>
+    </div>;
 }
-
 export const UpcomingView = memo(UpcomingViewComponent);

@@ -7,8 +7,6 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.graphics.Color
-import android.graphics.Canvas
-import android.graphics.Paint
 import android.graphics.drawable.ColorDrawable
 import android.net.Uri
 import android.os.Bundle
@@ -51,7 +49,8 @@ class AlfredAssistantSession(context: Context) : VoiceInteractionSession(context
         setDisabledShowContext(SHOW_WITH_ASSIST or SHOW_WITH_SCREENSHOT)
         window.window?.apply {
             setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
-            clearFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND)
+            addFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND)
+            setDimAmount(0.7f)
             setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE)
             // Own the system/IME insets below; do not also fit them in the decor.
             if (Build.VERSION.SDK_INT >= 30) setDecorFitsSystemWindows(false)
@@ -60,20 +59,6 @@ class AlfredAssistantSession(context: Context) : VoiceInteractionSession(context
 
     override fun onCreateContentView(): View {
         val container = object : FrameLayout(context) {
-            private val edge = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE }
-            override fun dispatchDraw(canvas: Canvas) {
-                super.dispatchDraw(canvas)
-                // Draw in the native window, outside the inset WebView and IME
-                // padding. Decoration never intercepts touches or focus.
-                val inset = dp(4) / 2f
-                val radius = dp(24).toFloat()
-                edge.color = 0x30ff303b
-                edge.strokeWidth = dp(10).toFloat()
-                canvas.drawRoundRect(inset, inset, width - inset, height - inset, radius, radius, edge)
-                edge.color = Color.rgb(255, 48, 59)
-                edge.strokeWidth = dp(4).toFloat()
-                canvas.drawRoundRect(inset, inset, width - inset, height - inset, radius, radius, edge)
-            }
             override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {
                 super.onSizeChanged(w, h, oldw, oldh)
                 post { resizePanel() }
