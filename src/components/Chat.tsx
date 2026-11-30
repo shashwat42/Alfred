@@ -838,7 +838,7 @@ export default function Chat({
       {/* Main Sidebar Content Area (Hidden via CSS when collapsed, preserving conversation state) */}
       <div className="chat-body-content">
         {voiceModeState !== "off" && isLogoCentered ? (
-          <div className="chat-main-content">
+          <div className="chat-main-content chat-start-screen chat-voice-start-screen">
             <VoiceModeHeroIndicator
               voiceModeState={voiceModeState}
               modelLoadingText={modelLoadingText}
@@ -950,7 +950,10 @@ export default function Chat({
         ) : !hasMessages ? (
           <div className="chat-main-content chat-start-screen">
             <div className="chat-start-intro">
-            <div className="chat-start-logo" aria-hidden="true"><img src={Logo} alt="" /></div>
+            <button type="button" className="chat-start-logo" aria-label="Start Voice Mode" title="Start Voice Mode" onClick={handleToggleVoiceMode} disabled={isLoading || isTranscribingAudio || isRecordingPushToTalk}>
+              <img src={Logo} alt="" />
+              <span className="chat-start-logo-mic" aria-hidden="true"><Mic size={30} strokeWidth={1.7} /></span>
+            </button>
             <h2 className="chat-start-title">What’s on your mind?</h2>
             <p className="chat-prompt-label">
               {isRecordingPushToTalk

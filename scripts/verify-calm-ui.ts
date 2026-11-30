@@ -4,11 +4,16 @@ import { Window } from "happy-dom";
 import { createServer } from "vite";
 
 const dom = new Window({ url: "http://localhost:5173/" });
-const names = ["window", "document", "navigator", "localStorage", "Event", "CustomEvent", "HTMLElement", "IS_REACT_ACT_ENVIRONMENT"] as const;
+const names = ["window", "document", "navigator", "localStorage", "Event", "CustomEvent", "HTMLElement", "ResizeObserver", "IS_REACT_ACT_ENVIRONMENT"] as const;
 const previous = new Map(names.map(name => [name, Object.getOwnPropertyDescriptor(globalThis, name)]));
 for (const name of names) Object.defineProperty(globalThis, name, { configurable: true, writable: true, value: name === "IS_REACT_ACT_ENVIRONMENT" ? true : dom[name as keyof Window] });
 Object.defineProperty(navigator, "userAgent", { configurable: true, value: "Windows NT 10.0" });
+const chatHarness = { turns:0, cancels:0, reject:null as null | ((error: Error) => void) };
+Object.assign(globalThis, { __calmChatHarness:chatHarness });
 const mocks: Record<string, string> = {
+  "/lib/aiChat.ts": 'export const boundVoiceResources=x=>x;export const buildSafeChatContext=x=>x;export const sendChatMessage=async()=>{throw Error("No chat network requests in this test");};',
+  "/lib/audioRecorder.ts": 'const h=globalThis.__calmChatHarness;export const audioRecorder={addLevelListener:()=>()=>{},recordTurn:()=>{h.turns++;return new Promise((resolve,reject)=>{h.reject=reject;});},cancel:()=>{h.cancels++;h.reject?.(new Error("Recording cancelled"));h.reject=null;}};',
+
   "/auth/authContext.ts": 'export const useAuth=()=>({session:null,loading:false,error:null,loginWithGoogle:async()=>{},logout(){}});',
   "/auth/auth.ts": 'export const isTauri=()=>true; export const getSession=()=>null; export const AUTH_CHANGE_EVENT="auth";',
   "/hooks/useAccountProfile.ts": 'export const useAccountProfile=()=>({name:"Test Person",picture:""});',
@@ -79,8 +84,22 @@ try {
   fail=false;
   await act(async()=>document.querySelector("form")!.dispatchEvent(new dom.Event("submit",{bubbles:true,cancelable:true})));
   assert.equal(capture.value,"");
-  console.log("PASS: Settings category screens, focus/back navigation, saved voice preference, Android/PC destinations, long titles and quick-capture retry without draft loss.");
+  const { default: Chat } = await server.ssrLoadModule("/src/components/Chat.tsx");
+  await render(Chat);
+  const draft=document.querySelector<HTMLTextAreaElement>('textarea[aria-label="Ask Alfred"]')!;
+  await act(async()=>{Object.getOwnPropertyDescriptor(dom.HTMLTextAreaElement.prototype,"value")!.set!.call(draft,"Keep this question");draft.dispatchEvent(new dom.Event("input",{bubbles:true}));});
+  await click('button[aria-label="Start Voice Mode"]');
+  assert.equal(chatHarness.turns,1,"Clicking the central Alfred logo starts hands-free recording");
+  assert.ok(document.querySelector(".chat-voice-start-screen"));
+  assert.equal(document.querySelector<HTMLTextAreaElement>('textarea[aria-label="Ask Alfred while in Voice Mode"]')!.value,"Keep this question","Entering voice mode retains the composer draft");
+  assert.ok(document.querySelector('button[aria-label="Exit Voice Mode"]'));
+  await click('button[aria-label="Exit Voice Mode"]');
+  assert.equal(document.querySelector(".chat-voice-start-screen"),null);
+  assert.equal(document.querySelector<HTMLTextAreaElement>('textarea[aria-label="Ask Alfred"]')!.value,"Keep this question");
+  assert.ok(chatHarness.cancels>0,"Exiting voice mode stops capture");
+  assert.ok(document.querySelector(".chat-start-logo-mic"));
+  console.log("PASS: Settings navigation, voice preferences, destinations, long titles, capture retry, and logo-started voice mode with preserved drafts.");
 } finally {
-  await act(async()=>root.unmount());await server.close();await dom.happyDOM.abort();
+  await act(async()=>root.unmount());await server.close();await dom.happyDOM.abort();Reflect.deleteProperty(globalThis,"__calmChatHarness");
   for(const [name,descriptor] of previous) {if(descriptor)Object.defineProperty(globalThis,name,descriptor);else Reflect.deleteProperty(globalThis,name);}
 }

@@ -74,7 +74,7 @@ function DashboardHeaderComponent({
         : "Refresh dashboard";
     const refreshButton = onRefresh && <button
         type="button"
-        className={`dashboard-refresh-btn ${isRefreshing ? "is-refreshing" : ""}`}
+        className={`dashboard-refresh-btn alfred-sync-button ${isRefreshing ? "is-refreshing" : ""}`}
         onClick={onRefresh}
         disabled={isRefreshing}
         aria-label="Refresh dashboard data"

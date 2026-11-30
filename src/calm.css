@@ -473,3 +473,54 @@ html[data-android-keyboard="true"] .App.is-android .mobile-navigation-shell { di
 html[data-android-keyboard="true"] .App.is-android :is(.Chat,.Dashboard) { padding-bottom:12px !important; }
 .App.is-android .Main.mobile-tab-assistant > .Dashboard,.App.is-android .Main.mobile-tab-dashboard > .Chat { pointer-events:none; }
 .App.is-android .Main.mobile-tab-assistant > .Chat,.App.is-android .Main.mobile-tab-dashboard > .Dashboard { pointer-events:auto; }
+
+/* Sync controls have identical dimensions on Assistant and every dashboard page. */
+.App { --sync-width:clamp(44px,4.4vw,76px); --sync-height:clamp(44px,5.5vh,60px); }
+.App .alfred-sync-button,
+.App .Dashboard .alfred-sync-button,
+.App .Chat .alfred-sync-button {
+  display:inline-flex !important; align-items:center; justify-content:center;
+  flex:0 0 var(--sync-width) !important;
+  width:var(--sync-width) !important; min-width:var(--sync-width) !important; max-width:var(--sync-width) !important;
+  height:var(--sync-height) !important; min-height:var(--sync-height) !important; max-height:var(--sync-height) !important;
+  padding:0 !important; box-sizing:border-box; border:1px solid #404045; border-radius:10px; background:transparent; box-shadow:none;
+}
+.App .alfred-sync-button svg { width:clamp(17px,1.2vw,21px); height:clamp(17px,1.2vw,21px); }
+.App .alfred-sync-button::after { content:none !important; }
+.App.is-android { --sync-width:44px; --sync-height:44px; }
+
+/* Both empty Assistant modes use the same hero grid and bottom composer anchor. */
+.App .Chat {
+  --start-orb:clamp(120px,12vw,220px);
+  --start-title:clamp(28px,2.7vw,48px);
+  --start-sub:clamp(14px,1.3vw,24px);
+  --start-gap:clamp(14px,2.5vh,28px);
+}
+.App .Chat .chat-start-screen { display:flex; flex-direction:column; align-items:stretch; justify-content:flex-start; flex:1; width:100%; height:100%; min-height:0; gap:24px; margin:0; }
+.App .Chat .chat-start-intro,
+.App .Chat .chat-voice-start-screen .chat-voice-hero-container {
+  display:grid; grid-template-columns:minmax(0,1fr); grid-template-rows:var(--start-orb) auto auto;
+  align-content:center; justify-items:center; align-items:center; flex:1; width:100%; min-height:0;
+  margin:0; padding:16px 0; gap:var(--start-gap); box-sizing:border-box;
+}
+.App .Chat .chat-voice-start-screen .chat-voice-hero-text { display:contents; }
+.App .Chat .chat-start-screen :is(.chat-start-logo,.chat-voice-hero-orb-wrap) { width:var(--start-orb); height:var(--start-orb); box-sizing:border-box; border-width:1px; }
+.App .Chat .chat-start-screen :is(.chat-start-logo img,.chat-voice-hero-logo) { width:56%; height:70%; object-fit:contain; }
+.App .Chat .chat-start-screen :is(.chat-start-title,.chat-voice-hero-title) { font-size:var(--start-title); line-height:1.3; font-weight:500; letter-spacing:-.6px; margin:0; text-align:center; }
+.App .Chat .chat-start-screen :is(.chat-prompt-label,.chat-voice-hero-sub) { font-size:var(--start-sub); line-height:1.5; font-weight:400; margin:0; color:var(--alfred-muted); text-align:center; }
+.App .Chat .chat-voice-start-screen > .chat-active-composer { flex-shrink:0; padding:0; margin-top:0 !important; }
+.App .Chat .chat-voice-start-screen .chat-composer-voice-row { padding:0; }
+.App .Chat .chat-start-logo { position:relative; padding:0; cursor:pointer; color:var(--alfred-text); transition:border-color .18s ease; }
+.App .Chat .chat-start-logo:disabled { cursor:default; opacity:.6; }
+.App .Chat .chat-start-logo-mic {
+  position:absolute; inset:22%; display:grid; place-items:center; border:1px solid #ffffff66; border-radius:50%;
+  background:#ffffff1f; color:#fff; backdrop-filter:blur(10px); -webkit-backdrop-filter:blur(10px);
+  box-shadow:0 4px 20px #0005,inset 0 1px 0 #ffffff33;
+  opacity:0; transform:scale(.88); pointer-events:none; transition:opacity .18s ease,transform .18s ease;
+}
+.App .Chat .chat-start-logo:not(:disabled):is(:hover,:focus-visible) { border-color:#ff8589; }
+.App .Chat .chat-start-logo:not(:disabled):is(:hover,:focus-visible) .chat-start-logo-mic { opacity:1; transform:scale(1); }
+.App.is-android .Chat { --start-orb:96px; --start-title:24px; --start-sub:14px; --start-gap:14px; }
+@media(max-width:700px) { .App .Chat { --start-orb:96px; --start-title:24px; --start-sub:14px; --start-gap:14px; } }
+@media(max-height:700px) { .App .Chat { --start-orb:80px; --start-title:clamp(24px,4.5vh,32px); --start-gap:10px; } .App .Chat .chat-start-intro,.App .Chat .chat-voice-start-screen .chat-voice-hero-container { padding:8px 0; } }
+@media(prefers-reduced-motion:reduce) { .App .Chat .chat-start-logo,.App .Chat .chat-start-logo-mic { transition:none; } }
