@@ -950,9 +950,9 @@ export default function Chat({
         ) : !hasMessages ? (
           <div className="chat-main-content chat-start-screen">
             <div className="chat-start-intro">
-            <button type="button" className="chat-start-logo" aria-label="Start Voice Mode" title="Start Voice Mode" onClick={handleToggleVoiceMode} disabled={isLoading || isTranscribingAudio || isRecordingPushToTalk}>
+            <button type="button" className="chat-start-logo" aria-label="Start Voice Mode" onClick={handleToggleVoiceMode} disabled={isLoading || isTranscribingAudio || isRecordingPushToTalk}>
               <img src={Logo} alt="" />
-              <span className="chat-start-logo-mic" aria-hidden="true"><Mic size={30} strokeWidth={1.7} /></span>
+              <span className="chat-start-logo-label" aria-hidden="true">Start Voice Mode</span>
             </button>
             <h2 className="chat-start-title">What’s on your mind?</h2>
             <p className="chat-prompt-label">

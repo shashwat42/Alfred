@@ -1,6 +1,9 @@
 package com.alfred.assistant
 
 import android.Manifest
+import android.animation.Animator
+import android.animation.AnimatorListenerAdapter
+import android.animation.ValueAnimator
 import android.app.Activity
 import android.app.KeyguardManager
 import android.content.Context
@@ -14,12 +17,15 @@ import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import android.os.ResultReceiver
+import android.provider.Settings
 import android.service.voice.VoiceInteractionSession
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
 import android.view.WindowManager
 import android.view.WindowInsets
+import android.view.animation.AccelerateInterpolator
+import android.view.animation.DecelerateInterpolator
 import android.webkit.PermissionRequest
 import android.webkit.WebChromeClient
 import android.webkit.WebResourceRequest
@@ -41,6 +47,10 @@ class AlfredAssistantSession(context: Context) : VoiceInteractionSession(context
     private var nativePermission: ((Boolean) -> Unit)? = null
     private var voiceCapture: AssistantVoiceCapture? = null
     private var destroyed = false
+    private var surfaceAnimator: ValueAnimator? = null
+    private var surfaceOpacity = 0f
+    private var surfaceShown = false
+    private var dismissing = false
     private fun dp(value: Int) = (value * context.resources.displayMetrics.density).toInt()
 
     override fun onCreate() {
@@ -50,7 +60,8 @@ class AlfredAssistantSession(context: Context) : VoiceInteractionSession(context
         window.window?.apply {
             setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
             addFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND)
-            setDimAmount(0.7f)
+            setWindowAnimations(0)
+            setDimAmount(0f)
             setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE)
             // Own the system/IME insets below; do not also fit them in the decor.
             if (Build.VERSION.SDK_INT >= 30) setDecorFitsSystemWindows(false)
@@ -65,7 +76,8 @@ class AlfredAssistantSession(context: Context) : VoiceInteractionSession(context
             }
         }
         container.setBackgroundColor(Color.TRANSPARENT)
-        container.setOnClickListener { finish() }
+        container.alpha = surfaceOpacity
+        container.setOnClickListener { dismissAnimated() }
         container.setOnApplyWindowInsetsListener { view, insets ->
             if (Build.VERSION.SDK_INT >= 30) {
                 val safe = insets.getInsets(WindowInsets.Type.systemBars() or WindowInsets.Type.displayCutout())
@@ -126,10 +138,10 @@ class AlfredAssistantSession(context: Context) : VoiceInteractionSession(context
                     JSONObject().put("ok", true)
                 }
                 "cancelVoice" -> { nativePermission = null; voiceCapture?.cancel(); JSONObject().put("ok", true) }
-                "dismiss" -> { Handler(Looper.getMainLooper()).post { finish() }; JSONObject().put("ok", true) }
+                "dismiss" -> { Handler(Looper.getMainLooper()).post { dismissAnimated() }; JSONObject().put("ok", true) }
                 "openApp" -> {
                     openMainApp()
-                    Handler(Looper.getMainLooper()).post { finish() }
+                    Handler(Looper.getMainLooper()).post { dismissAnimated() }
                     JSONObject().put("ok", true)
                 }
                 else -> JSONObject().put("error", "Unsupported assistant action.")
@@ -184,7 +196,7 @@ class AlfredAssistantSession(context: Context) : VoiceInteractionSession(context
             setTextColor(Color.WHITE); setBackgroundColor(Color.rgb(24, 24, 24))
             setPadding(dp(20), dp(20), dp(20), dp(20))
             setOnClickListener {
-                try { openMainApp(); finish() }
+                try { openMainApp(); dismissAnimated() }
                 catch (_: Exception) { text = "Android could not open Alfred. Tap to retry." }
             }
         }, panelParams(dp(180)))
@@ -271,13 +283,63 @@ class AlfredAssistantSession(context: Context) : VoiceInteractionSession(context
         super.onShow(args, showFlags)
         AssistantBridge.stopMainVoice()
         createBrowser()
+        if (!surfaceShown && !dismissing) {
+            surfaceShown = true
+            // Wait for the session's native window to be attached; the initial
+            // skeleton is already in the same container as the eventual WebView.
+            root?.post { if (surfaceShown && !destroyed && !dismissing) animateSurface(1f, 200L) }
+        }
     }
     override fun onHide() {
         super.onHide()
+        surfaceShown = false
+        cancelSurfaceAnimation()
+        setSurfaceOpacity(0f)
         if (!permissionInProgress) { releaseBrowser(); finish() }
     }
-    override fun onBackPressed() { finish() }
-    override fun onDestroy() { destroyed = true; releaseBrowser(); super.onDestroy() }
+    override fun onBackPressed() { dismissAnimated() }
+    override fun onCloseSystemDialogs() {
+        if (permissionInProgress) super.onCloseSystemDialogs() else dismissAnimated()
+    }
+    override fun onDestroy() { destroyed = true; cancelSurfaceAnimation(); releaseBrowser(); super.onDestroy() }
+
+    private fun setSurfaceOpacity(value: Float) {
+        surfaceOpacity = value
+        root?.alpha = value
+        window.window?.setDimAmount(0.7f * value)
+    }
+
+    private fun cancelSurfaceAnimation() {
+        surfaceAnimator?.apply { removeAllListeners(); cancel() }
+        surfaceAnimator = null
+    }
+
+    private fun animateSurface(target: Float, durationMs: Long, complete: () -> Unit = {}) {
+        cancelSurfaceAnimation()
+        val enabled = if (Build.VERSION.SDK_INT >= 26) ValueAnimator.areAnimatorsEnabled()
+            else Settings.Global.getFloat(context.contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f) != 0f
+        if (!enabled || root == null) { setSurfaceOpacity(target); complete(); return }
+        surfaceAnimator = ValueAnimator.ofFloat(surfaceOpacity, target).apply {
+            duration = durationMs
+            interpolator = if (target > surfaceOpacity) DecelerateInterpolator() else AccelerateInterpolator()
+            addUpdateListener { setSurfaceOpacity(it.animatedValue as Float) }
+            addListener(object : AnimatorListenerAdapter() {
+                override fun onAnimationEnd(animation: Animator) { surfaceAnimator = null; complete() }
+            })
+            start()
+        }
+    }
+
+    private fun dismissAnimated() {
+        if (destroyed || dismissing) return
+        dismissing = true
+        // Stop capture and requests immediately; keep their last rendered frame
+        // visible only for the short fade, then destroy the session as before.
+        voiceCapture?.cancel()
+        nativePermission = null
+        browser?.evaluateJavascript("window.dispatchEvent(new Event('pagehide'))", null)
+        animateSurface(0f, 160L) { if (!destroyed) finish() }
+    }
     private fun releaseBrowser() {
         loadingView?.let { root?.removeView(it) }; loadingView = null
         nativePermission = null

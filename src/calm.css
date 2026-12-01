@@ -510,20 +510,25 @@ html[data-android-keyboard="true"] .App.is-android :is(.Chat,.Dashboard) { paddi
 .App .Chat .chat-start-screen :is(.chat-prompt-label,.chat-voice-hero-sub) { font-size:var(--start-sub); line-height:1.5; font-weight:400; margin:0; color:var(--alfred-muted); text-align:center; }
 .App .Chat .chat-voice-start-screen > .chat-active-composer { flex-shrink:0; padding:0; margin-top:0 !important; }
 .App .Chat .chat-voice-start-screen .chat-composer-voice-row { padding:0; }
-.App .Chat .chat-start-logo { position:relative; padding:0; cursor:pointer; color:var(--alfred-text); transition:border-color .18s ease; }
+.App .Chat .chat-start-logo { position:relative; padding:0; cursor:pointer; color:var(--alfred-text); transition:border-color .2s ease; }
 .App .Chat .chat-start-logo:disabled { cursor:default; opacity:.6; }
-.App .Chat .chat-start-logo-mic {
-  position:absolute; inset:22%; display:grid; place-items:center; border:1px solid #ffffff66; border-radius:50%;
-  background:#ffffff1f; color:#fff; backdrop-filter:blur(10px); -webkit-backdrop-filter:blur(10px);
-  box-shadow:0 4px 20px #0005,inset 0 1px 0 #ffffff33;
-  opacity:0; transform:scale(.88); pointer-events:none; transition:opacity .18s ease,transform .18s ease;
+.App .Chat .chat-start-logo-label {
+  position:absolute; top:100%; left:50%; z-index:1; padding:6px 10px; white-space:nowrap;
+  color:var(--alfred-text); font-size:13px; font-weight:400; line-height:1.3;
+  opacity:0; transform:translate(-50%,-6px); pointer-events:none; transition:opacity .16s ease,transform .16s ease;
 }
-.App .Chat .chat-start-logo:not(:disabled):is(:hover,:focus-visible) { border-color:#ff8589; }
-.App .Chat .chat-start-logo:not(:disabled):is(:hover,:focus-visible) .chat-start-logo-mic { opacity:1; transform:scale(1); }
+.App .Chat .chat-start-logo:not(:disabled):is(:hover,:focus-visible,:active) { border-color:var(--alfred-red); }
+.App .Chat .chat-start-logo:not(:disabled):is(:hover,:focus-visible,:active) .chat-start-logo-label { opacity:1; transform:translate(-50%,4px); }
+@media(max-width:700px),(max-height:700px) {
+  .App .Chat .chat-start-logo-label { top:auto; bottom:0; padding:0; font-size:11px; line-height:1.2; transform:translate(-50%,0); }
+  .App .Chat .chat-start-logo:not(:disabled):is(:hover,:focus-visible,:active) .chat-start-logo-label { transform:translate(-50%,-2px); }
+}
+.App.is-android .Chat .chat-start-logo-label { top:auto; bottom:0; padding:0; font-size:11px; line-height:1.2; transform:translate(-50%,0); }
+.App.is-android .Chat .chat-start-logo:not(:disabled):is(:hover,:focus-visible,:active) .chat-start-logo-label { transform:translate(-50%,-2px); }
 .App.is-android .Chat { --start-orb:96px; --start-title:24px; --start-sub:14px; --start-gap:14px; }
 @media(max-width:700px) { .App .Chat { --start-orb:96px; --start-title:24px; --start-sub:14px; --start-gap:14px; } }
 @media(max-height:700px) { .App .Chat { --start-orb:80px; --start-title:clamp(24px,4.5vh,32px); --start-gap:10px; } .App .Chat .chat-start-intro,.App .Chat .chat-voice-start-screen .chat-voice-hero-container { padding:8px 0; } }
-@media(prefers-reduced-motion:reduce) { .App .Chat .chat-start-logo,.App .Chat .chat-start-logo-mic { transition:none; } }
+@media(prefers-reduced-motion:reduce) { .App .Chat .chat-start-logo,.App .Chat .chat-start-logo-label { transition:none; } }
 /* Android actions stay outside the scrolling conversation in every chat state. */
 .App.is-android .Chat .chat-top-header {
   display:flex !important; position:relative !important; height:auto !important;
@@ -535,4 +540,3 @@ html[data-android-keyboard="true"] .App.is-android :is(.Chat,.Dashboard) { paddi
   width:100% !important; height:auto !important; min-height:44px !important;
   gap:8px !important; flex-wrap:wrap; margin:0 !important;
 }
-.App.is-android .Chat .chat-start-logo:not(:disabled):active .chat-start-logo-mic { opacity:1; transform:scale(1); }

@@ -24,8 +24,12 @@ export default function OverlayRoot() {
       if (disposed) return;
       setReady(true);
       if (isTauri()) {
-        const win = getCurrentWebviewWindow(); await win.show(); await win.setFocus();
+        const win = getCurrentWebviewWindow(); await win.show(); await win.setFocus().catch(() => {});
+        // Keep every pixel transparent while the compositor maps/maximizes the
+        // native window. Reveal only once it is settled at its final position.
+        await new Promise(resolve => window.setTimeout(resolve, 300));
       }
+      if (!disposed) window.dispatchEvent(new Event('alfred:overlay-reveal'));
     }).catch(() => {});
     return () => { disposed = true; };
   }, []);

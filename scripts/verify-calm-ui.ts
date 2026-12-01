@@ -97,7 +97,7 @@ try {
   assert.equal(document.querySelector(".chat-voice-start-screen"),null);
   assert.equal(document.querySelector<HTMLTextAreaElement>('textarea[aria-label="Ask Alfred"]')!.value,"Keep this question");
   assert.ok(chatHarness.cancels>0,"Exiting voice mode stops capture");
-  assert.ok(document.querySelector(".chat-start-logo-mic"));
+  assert.equal(document.querySelector(".chat-start-logo-label")?.textContent,"Start Voice Mode");
   await act(async()=>document.querySelector("form")!.dispatchEvent(new dom.Event("submit",{bubbles:true,cancelable:true})));
   assert.ok(document.querySelector(".Chat.has-active-conversation"));
   assert.ok(document.querySelector('.chat-top-header button[aria-label="New chat"]'));

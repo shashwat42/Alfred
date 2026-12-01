@@ -7,7 +7,7 @@ const dom = new Window({ url: "http://localhost/?window=overlay" });
 const names = ["window", "document", "navigator", "IS_REACT_ACT_ENVIRONMENT"] as const;
 const saved = new Map(names.map(name => [name, Object.getOwnPropertyDescriptor(globalThis, name)]));
 for (const name of names) Object.defineProperty(globalThis, name, { configurable: true, writable: true, value: name === "IS_REACT_ACT_ENVIRONMENT" ? true : dom[name as keyof Window] });
-const harness = { calls: [] as string[], fail: false, hold: false, finish: null as null | (() => void) };
+const harness = { calls: [] as string[], fail: false, hold: false, finish: null as null | (() => void), dismiss: new Set<() => void>(), summon: new Set<() => void>() };
 Object.assign(globalThis, { __overlayLogoHarness: harness });
 const server = await createServer({
   ssr: { noExternal: ["@tauri-apps/api"] },
@@ -18,11 +18,13 @@ const server = await createServer({
     name: "isolated-overlay-launcher", enforce: "pre",
     resolveId(id) {
       if (id === "@tauri-apps/api/core") return "\0logo-native";
+      if (id === "@tauri-apps/api/event") return "\0logo-events";
       if (id.endsWith("/auth/auth.ts")) return "\0logo-auth";
       if (id.endsWith("/assistantBridge.ts")) return "\0logo-bridge";
     },
     load(id) {
       if (id === "\0logo-auth") return "export const isTauri=()=>true;";
+      if (id === "\0logo-events") return "export async function listen(name, handler){const h=globalThis.__overlayLogoHarness;const handlers=name==='alfred:overlay-dismiss'?h.dismiss:h.summon;handlers.add(handler);return ()=>handlers.delete(handler);}";
       const action = `const h=globalThis.__overlayLogoHarness; async function action(name){h.calls.push(name);if(h.fail)throw new Error('App launch failed');if(h.hold)await new Promise(resolve=>{h.finish=resolve;});}`;
       if (id === "\0logo-native") return action + "export const invoke=action;";
       if (id === "\0logo-bridge") return action + "export const hasAndroidAssistantBridge=()=>true;export const androidAssistantRequest=action;";
@@ -43,6 +45,27 @@ try {
         createElement("div", { "data-overlay-conversation": true, tabIndex: 0 }, createElement("div", { "data-overlay-messages": true }, "Chat")))));
       await settle();
     });
+    if (platform === "desktop") {
+      const surface = host.querySelector('.overlay-surface-frame')!;
+      assert.ok(!surface.classList.contains('is-visible'), 'The whole desktop overlay starts transparent while its native window settles');
+      assert.equal(harness.dismiss.size, 1, 'StrictMode retains exactly one close listener');
+      await act(async () => { window.dispatchEvent(new dom.Event('alfred:overlay-reveal')); await settle(); });
+      assert.ok(surface.classList.contains('is-visible'));
+      await act(async () => { harness.dismiss.forEach(handler => handler()); await settle(); });
+      assert.ok(surface.classList.contains('is-closing'), 'Native dismissal fades the dimmer and contents through their shared parent');
+      assert.ok(host.querySelector('[data-overlay-messages]'), 'Keep the rendered overlay present until its exit fade completes');
+      await act(async () => { window.dispatchEvent(new dom.Event('alfred:overlay-reveal')); await settle(); });
+      assert.ok(surface.classList.contains('is-closing'), 'Late startup readiness cannot interrupt a close already in progress');
+      await act(async () => { harness.summon.forEach(handler => handler()); await settle(); });
+      assert.ok(!surface.classList.contains('is-visible'), 'Reopening remains transparent while the compositor settles');
+      assert.ok(!surface.classList.contains('is-closing'));
+      await act(async () => { await new Promise(resolve => setTimeout(resolve, 320)); });
+      assert.ok(surface.classList.contains('is-visible'), 'A shortcut summon replays the fade without discarding the chat');
+      assert.equal(harness.summon.size, 1);
+    } else {
+      assert.equal(harness.dismiss.size, 0, 'Android uses its native session animation without desktop listeners');
+      assert.equal(harness.summon.size, 0);
+    }
     const pane = host.querySelector<HTMLElement>("[data-overlay-conversation]")!;
     const content = host.querySelector<HTMLElement>("[data-overlay-messages]")!;
     const anchor = host.querySelector<HTMLElement>(".overlay-launcher-anchor")!;
@@ -97,7 +120,7 @@ try {
     chat = rectangle(0, 0); await resize();
     assert.ok(!button().disabled);
   }
-  console.log("PASS: PC/Android collision, wheel/touch/keyboard scrolling, programmatic-scroll isolation, app launch, duplicate clicks, errors and retry.");
+  console.log("PASS: shared overlay fade lifecycle, PC/Android collision, scrolling, app launch, duplicate clicks, errors and retry.");
 } finally {
   harness.finish?.();
   await act(async () => { root.unmount(); await settle(); });

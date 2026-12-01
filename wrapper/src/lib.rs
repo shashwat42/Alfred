@@ -106,6 +106,14 @@ pub fn run() {
 
         builder = builder.on_window_event(|window, event| {
             #[cfg(any(target_os = "windows", target_os = "linux"))]
+            if window.label() == "overlay"
+                && let tauri::WindowEvent::CloseRequested { api, .. } = event
+            {
+                api.prevent_close();
+                desktop::fade_out_overlay(window);
+                return;
+            }
+            #[cfg(any(target_os = "windows", target_os = "linux"))]
             if window.label() == "overlay" && matches!(event, tauri::WindowEvent::Focused(false)) {
                 desktop::dismiss_unfocused_overlay(window);
             }

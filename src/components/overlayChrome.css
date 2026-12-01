@@ -1,4 +1,12 @@
 .overlay-surface-frame { position: relative; isolation: isolate; width: 100%; height: 100%; overflow: hidden; background: transparent; }
+/* Fade the whole surface, including the dimmer and the loading skeleton. */
+.overlay-surface-frame.is-desktop { opacity: 0; transition: opacity 200ms ease-out; }
+.overlay-surface-frame.is-desktop.is-visible { opacity: 1; }
+.overlay-surface-frame.is-desktop.is-closing { opacity: 0; pointer-events: none; transition: opacity 160ms ease-in; }
+/* The native assistant fades its startup skeleton, WebView and system dim together. */
+.overlay-surface-frame.is-android { animation: overlay-surface-fade 200ms ease-out both; }
+.is-native-android-assistant .overlay-surface-frame.is-android { animation: none; }
+@keyframes overlay-surface-fade { from { opacity: 0; } to { opacity: 1; } }
 .overlay-dimmer { position: fixed; inset: 0; z-index: 0; background: rgb(0 0 0 / 70%); pointer-events: none; }
 /* Native Android dimming covers the entire display, including panel margins. */
 .is-native-android-assistant .overlay-dimmer { display: none; }
@@ -13,4 +21,4 @@
 .is-android > .overlay-launcher-anchor > .overlay-launcher-button.is-away { transform: translateY(calc(-100% - 32px)); }
 .overlay-launcher-error { position: fixed; z-index: 31; bottom: 84px; left: 50%; transform: translateX(-50%); width: max-content; max-width: min(90%, 360px); margin: 0; padding: 10px 14px; border-radius: 12px; background: #301719; color: #fecaca; font: 13px/1.5 Inter, system-ui, sans-serif; }
 .is-android > .overlay-launcher-error { top: 80px; bottom: auto; }
-@media (prefers-reduced-motion: reduce) { .overlay-launcher-button { transition: none; } }
+@media (prefers-reduced-motion: reduce) { .overlay-launcher-button, .overlay-surface-frame.is-desktop { transition: none; } .overlay-surface-frame.is-android { animation: none; } }

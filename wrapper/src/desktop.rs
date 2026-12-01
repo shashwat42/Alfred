@@ -2,6 +2,34 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use tauri::{Emitter, Manager};
 
 static TOGGLING_OVERLAY: AtomicBool = AtomicBool::new(false);
+static CLOSING_OVERLAY: AtomicBool = AtomicBool::new(false);
+
+/// Keep the transparent window alive until the shared chrome has faded out.
+/// Destroying only transparent pixels also avoids compositor exit motion.
+#[cfg(any(target_os = "windows", target_os = "linux"))]
+pub fn fade_out_overlay(window: &tauri::Window) {
+    if let Some(webview) = window.app_handle().get_webview_window(window.label()) {
+        animate_overlay_dismiss(webview, true);
+    }
+}
+
+fn animate_overlay_dismiss(window: tauri::WebviewWindow, destroy: bool) {
+    if CLOSING_OVERLAY.swap(true, Ordering::AcqRel) {
+        return;
+    }
+    let _ = window.emit("alfred:overlay-dismiss", ());
+    std::thread::spawn(move || {
+        std::thread::sleep(std::time::Duration::from_millis(240));
+        if destroy {
+            let _ = window.destroy();
+        } else {
+            let _ = window.hide();
+            let _ = window.emit("alfred:overlay-hidden", ());
+            set_memory_target(&window, true);
+        }
+        CLOSING_OVERLAY.store(false, Ordering::Release);
+    });
+}
 
 #[cfg(target_os = "linux")]
 #[tauri::command]
@@ -76,9 +104,7 @@ pub fn toggle_overlay_with_activation(app: &tauri::AppHandle, token: Option<Stri
 fn toggle_overlay_inner(app: &tauri::AppHandle, token: Option<String>) -> tauri::Result<()> {
     if let Some(overlay) = app.get_webview_window("overlay") {
         if overlay.is_visible()? {
-            overlay.emit("alfred:overlay-hidden", ())?;
-            overlay.hide()?;
-            set_memory_target(&overlay, true);
+            animate_overlay_dismiss(overlay, false);
         } else {
             set_memory_target(&overlay, false);
             overlay.show()?;
