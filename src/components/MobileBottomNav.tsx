@@ -20,7 +20,8 @@ function MobileBottomNavComponent({
     const measure = () => app.style.setProperty("--android-nav-height", `${nav.getBoundingClientRect().height}px`);
     measure();
     const observer = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(measure);
-    observer?.observe(nav);
+    // Native inset updates can change only padding, leaving the content box unchanged.
+    observer?.observe(nav, { box: "border-box" });
     window.addEventListener("resize", measure);
     return () => {
       observer?.disconnect();

@@ -728,13 +728,12 @@ export default function Chat({
       <div className="chat-top-header">
         <div className="chat-actions-group">
           {onToggleCollapse && (
-            <div className="chat-action-btn-wrapper chat-sidebar-collapse-wrapper">
+            <div className="chat-action-btn-wrapper chat-sidebar-collapse-wrapper chat-tooltip-start">
               <button
                 type="button"
                 className="chat-action-btn chat-sidebar-toggle-btn"
                 onClick={onToggleCollapse}
                 aria-label={navigationCollapsed ? "Expand sidebar (Ctrl+B)" : "Collapse sidebar (Ctrl+B)"}
-                title={navigationCollapsed ? "Expand sidebar (Ctrl+B)" : "Collapse sidebar (Ctrl+B)"}
               >
                 {navigationCollapsed ? (
                   <PanelLeftOpen size={17} strokeWidth={2} aria-hidden="true" />
@@ -751,7 +750,7 @@ export default function Chat({
           <StateControl />
 
           <>
-              <div className="chat-action-btn-wrapper">
+              <div className="chat-action-btn-wrapper chat-tooltip-start">
                 <button
                   type="button"
                   className="chat-action-btn chat-new-conversation-btn"
@@ -763,7 +762,6 @@ export default function Chat({
                     }
                   }}
                   aria-label="New chat"
-                  title="New chat"
                 >
                   <Plus size={24} strokeWidth={1.9} aria-hidden="true" /><span className="chat-action-label">New chat</span>
                 </button>
@@ -780,7 +778,6 @@ export default function Chat({
                   disabled={isLoading || isRecordingPushToTalk}
                   aria-label={voiceModeState !== "off" ? "Stop Voice Mode" : "Voice Mode"}
                   aria-pressed={voiceModeState !== "off"}
-                  title={voiceModeState !== "off" ? "Stop Voice Mode" : "Voice Mode"}
                 >
                   {voiceModeState === "starting" ? (
                     <VoiceSpinner size={16} />
@@ -926,7 +923,7 @@ export default function Chat({
           <div className="chat-main-content chat-start-screen">
             <div className="chat-start-intro">
             <button type="button" className="chat-start-logo" aria-label="Start Voice Mode" onClick={handleToggleVoiceMode} disabled={isLoading || isTranscribingAudio || isRecordingPushToTalk}>
-              <img className="chat-start-brand-image" src={Logo} alt="" /><AudioLines className="chat-start-waveform" size={44} aria-hidden="true" />
+              <AudioLines className="chat-start-waveform" size={44} aria-hidden="true" />
               <span className="chat-start-logo-label" aria-hidden="true">Start Voice Mode</span>
             </button>
             <h2 className="chat-start-title">What’s on your mind?</h2>

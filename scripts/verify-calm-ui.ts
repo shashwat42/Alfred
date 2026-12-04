@@ -96,22 +96,27 @@ try {
   await render(Chat,{onGoHome:()=>{homeVisits++;}});
   await click('.chat-android-brand');
   assert.equal(homeVisits,1,"Centered Android brand opens the Dashboard");
+  assert.equal(document.querySelector('.chat-start-logo img'),null,"Android starts with a waveform rather than a second logo");
+  assert.ok(document.querySelector('.chat-start-logo .chat-start-waveform'));
+  for (const button of document.querySelectorAll('.chat-top-header .chat-action-btn')) {
+    assert.equal(button.hasAttribute('title'),false,"Header actions do not create a second native tooltip");
+  }
   const draft=document.querySelector<HTMLTextAreaElement>('textarea[aria-label="Ask Alfred"]')!;
   await act(async()=>{Object.getOwnPropertyDescriptor(dom.HTMLTextAreaElement.prototype,"value")!.set!.call(draft,"Keep this question");draft.dispatchEvent(new dom.Event("input",{bubbles:true}));});
   await click('button[aria-label="Start Voice Mode"]');
-  assert.equal(chatHarness.turns,1,"Clicking the central Alfred logo starts hands-free recording");
+  assert.equal(chatHarness.turns,1,"Clicking the central waveform starts hands-free recording");
   assert.ok(document.querySelector(".chat-voice-start-screen"));
   assert.equal(document.querySelector('.chat-voice-hero-orb-wrap img'),null,"Voice Mode uses a waveform instead of a logo");
   const waveform=()=>document.querySelector<SVGElement>('.chat-voice-hero-orb-wrap .voice-waveform')!;
   assert.equal(waveform().getAttribute("data-active"),"true");
-  const quiet=waveform().querySelector("line")!.getAttribute("style");
+  const quiet=waveform().querySelector("line")!.getAttribute("y1");
   await act(async()=>chatHarness.level?.(0.8));
-  assert.notEqual(waveform().querySelector("line")!.getAttribute("style"),quiet,"Live microphone levels drive waveform bars");
+  assert.notEqual(waveform().querySelector("line")!.getAttribute("y1"),quiet,"Live microphone levels drive waveform bars");
   await click('[aria-label="Mute microphone"]');
   assert.equal(waveform().getAttribute("data-active"),"false");
-  assert.equal(waveform().querySelector("line")!.getAttribute("style"),quiet,"Muted waveform returns to rest");
+  assert.equal(waveform().querySelector("line")!.getAttribute("y1"),quiet,"Muted waveform returns to rest");
   await act(async()=>chatHarness.level?.(1));
-  assert.equal(waveform().querySelector("line")!.getAttribute("style"),quiet,"Microphone events cannot animate the muted waveform");
+  assert.equal(waveform().querySelector("line")!.getAttribute("y1"),quiet,"Microphone events cannot animate the muted waveform");
   assert.equal(document.querySelector<HTMLTextAreaElement>('textarea[aria-label="Ask Alfred while in Voice Mode"]')!.value,"Keep this question","Entering voice mode retains the composer draft");
   assert.ok(document.querySelector('button[aria-label="Exit Voice Mode"]'));
   await click('button[aria-label="Exit Voice Mode"]');

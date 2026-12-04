@@ -61,6 +61,52 @@ test("retained recording memory is bounded while preserving message order and re
   assert.equal(bounded[0].content, "Recording no longer available");
 });
 
+test("live microphone samples produce changing levels after resuming the audio context and reset on cancel", async () => {
+  const names = ["navigator", "window", "MediaRecorder", "requestAnimationFrame", "cancelAnimationFrame"];
+  const saved = names.map(name => Object.getOwnPropertyDescriptor(globalThis, name));
+  const frames = new Map<number, () => void>();
+  let sample = 128, sequence = 0, resumed = 0;
+  class Context {
+    state = "suspended";
+    async resume() { this.state = "running"; resumed++; }
+    async close() { this.state = "closed"; }
+    createMediaStreamSource() { return { connect() {} }; }
+    createAnalyser() { return { frequencyBinCount: 128, fftSize: 256, smoothingTimeConstant: .3, getByteTimeDomainData(data: Uint8Array) { data.fill(sample); } }; }
+  }
+  class Recorder {
+    static isTypeSupported() { return true; }
+    state = "inactive";
+    start() { this.state = "recording"; }
+    stop() { this.state = "inactive"; }
+  }
+  const fixtures = [
+    { mediaDevices: { getUserMedia: async () => ({ getTracks: () => [{ stop() {} }] }) } },
+    { AudioContext: Context, dispatchEvent() {} }, Recorder,
+    (callback: () => void) => { frames.set(++sequence, callback); return sequence; },
+    (id: number) => { frames.delete(id); },
+  ];
+  const recorder = new AudioRecorder();
+  const levels: number[] = [];
+  const unsubscribe = recorder.addLevelListener(level => levels.push(level));
+  const tick = () => {
+    const frame = frames.entries().next().value!;
+    frames.delete(frame[0]); frame[1]();
+  };
+  try {
+    names.forEach((name, i) => Object.defineProperty(globalThis, name, { configurable: true, writable: true, value: fixtures[i] }));
+    await recorder.start();
+    assert.equal(resumed, 1);
+    tick(); assert.equal(levels.at(-1), 0);
+    sample = 132; tick(); const quiet = levels.at(-1)!;
+    sample = 156; tick(); assert.ok(levels.at(-1)! > quiet && quiet > 0, "Real analyser samples, not an animation timer, drive activity");
+    recorder.cancel(); assert.equal(levels.at(-1), 0);
+    assert.equal(frames.size, 0);
+  } finally {
+    recorder.cancel(); unsubscribe();
+    names.forEach((name, i) => { if (saved[i]) Object.defineProperty(globalThis, name, saved[i]!); else Reflect.deleteProperty(globalThis, name); });
+  }
+});
+
 test("recording finalizes once at watchdog/stop, releases microphone, rejects duplicates and cancellation", async () => {
   const names = ["navigator", "window", "AudioContext", "MediaRecorder", "requestAnimationFrame", "cancelAnimationFrame", "performance"];
   const saved = names.map((name) => Object.getOwnPropertyDescriptor(globalThis, name));

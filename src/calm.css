@@ -590,13 +590,11 @@ html[data-android-keyboard="true"] .App.is-android :is(.Chat,.Dashboard) { paddi
 }
 .App.is-android .chat-android-brand img { width:30px; height:35px; object-fit:contain; }
 .App.is-android .chat-android-brand span { font-size:10px; font-weight:600; letter-spacing:1px; }
-.App:not(.is-android) .Chat .chat-start-brand-image { display:none; }
-.App.is-android .Chat .chat-start-waveform { display:none; }
-.App .Chat .chat-start-waveform { color:var(--alfred-text); }
+.App .Chat .chat-start-waveform { display:block; width:44px; height:44px; color:var(--alfred-text); }
 
 /* The bars follow live microphone amplitude; no artificial listening loop. */
 .App .voice-waveform { width:40px; height:40px; flex-shrink:0; color:#ff8589; }
-.App .voice-waveform line { transition:transform 70ms linear; }
+.App .voice-waveform line { transition:none; }
 .App .Chat .chat-voice-status { display:flex; flex:0 0 auto; justify-content:center; width:100%; padding-bottom:16px; }
 .App .Chat .chat-voice-header-indicator {
   min-height:34px; height:auto; padding:4px 14px 4px 8px; max-width:100%;
@@ -706,7 +704,7 @@ html[data-android-keyboard="true"] .App.is-android .Chat :is(.chat-start-intro,.
   overflow-y:auto; align-content:safe center;
 }
 @media(prefers-reduced-motion:reduce) {
-  .App .voice-waveform line { transition:none; transform:scaleY(.4) !important; }
+  .App .voice-waveform line { transition:none; }
 }
 
 /* A shared title row anchors sync at the same place on every dashboard page. */
@@ -720,3 +718,15 @@ html[data-android-keyboard="true"] .App.is-android .Chat :is(.chat-start-intro,.
 .App .Dashboard .dashboard-title-actions .dashboard-back-btn { display:grid; place-items:center; flex:0 0 44px; width:44px; height:44px; margin:0; padding:0; border:1px solid #404045; border-radius:10px; background:transparent; }
 .App .Dashboard .dashboard-main-card .dashboard-content-header.has-workspace-actions { grid-template-columns:minmax(0,1fr); }
 .App .Dashboard .has-workspace-actions > .content-header-title-row { grid-column:1/-1; }
+
+/* Header tooltips stay below their anchor and inside the app's horizontal gutter. */
+.App .Chat .chat-btn-tooltip {
+  left:auto; right:0; top:calc(100% + 8px); transform:translateY(-3px);
+  max-width:min(320px,calc(100vw - 40px)); width:max-content; box-sizing:border-box;
+  white-space:normal; overflow-wrap:anywhere; line-height:1.4; opacity:0; visibility:hidden;
+}
+.App .Chat .chat-tooltip-start .chat-btn-tooltip { left:0; right:auto; }
+@media(hover:hover) {
+  .App .Chat .chat-action-btn-wrapper:hover .chat-btn-tooltip { opacity:1; visibility:visible; transform:translateY(0); }
+}
+.App .Chat .chat-action-btn:focus-visible + .chat-btn-tooltip { opacity:1; visibility:visible; transform:translateY(0); }

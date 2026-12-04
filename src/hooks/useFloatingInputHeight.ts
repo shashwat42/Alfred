@@ -15,7 +15,7 @@ export function useFloatingInputHeight(containerSelector: string) {
     };
     measure();
     const observer = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(measure);
-    observer?.observe(element);
+    observer?.observe(element, { box: "border-box" });
     cleanup.current = () => {
       observer?.disconnect();
       container.style.removeProperty("--floating-input-height");

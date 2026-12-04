@@ -7406,7 +7406,6 @@ body.is-overlay .overlay-root {
 .android-app-header .chat-voice-header-sub { font-size:10px; }
 .App.is-android .Main { flex:1; height:auto; padding-top:0; }
 .App.is-android .Dashboard { padding-bottom:calc(var(--mobile-nav-clearance) + 8px) !important; }
-.App.is-android .Dashboard:has(.is-view-home) { padding-bottom:calc(max(0px, var(--android-nav-height, 60px) - var(--android-safe-bottom, env(safe-area-inset-bottom, 0px))) + 16px) !important; }
 .App.is-android .Chat { padding-bottom:calc(var(--mobile-nav-clearance) + 8px) !important; }
 .App.is-android .mobile-bottom-nav { padding-bottom:max(6px,var(--android-safe-bottom,env(safe-area-inset-bottom,0px))); }
 .App.is-android.is-note-open,
