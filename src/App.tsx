@@ -266,7 +266,7 @@ const App = () => {
       onTouchCancel={handleTouchCancel}
     >
       {!isAndroidDevice && <Header onGoHome={handleGoHome} />}
-      {isAndroidDevice && <AndroidAppHeader assistantActive={mobileTab === "assistant"} voice={voiceHeaderState} onGoHome={handleGoHome} />}
+      {isAndroidDevice && <AndroidAppHeader assistantActive={mobileTab === "assistant"} onGoHome={handleGoHome} />}
       <HoldDetails />
 
       {/* Top Black Header with Alfred Branding (Android/Mobile only, consistent across destinations) */}
@@ -317,6 +317,7 @@ const App = () => {
               isNavigationCollapsed={!isAndroidDevice && isSidebarCollapsed}
               onToggleCollapse={undefined}
               onNewChat={handleNewChat}
+              onGoHome={handleGoHome}
               isActiveView={mobileTab === "assistant"}
               onVoiceStateChange={setVoiceHeaderState}
               onOpenSettings={() => {

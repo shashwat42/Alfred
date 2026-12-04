@@ -8,11 +8,11 @@ const names = ["window", "document", "navigator", "localStorage", "Event", "Cust
 const previous = new Map(names.map(name => [name, Object.getOwnPropertyDescriptor(globalThis, name)]));
 for (const name of names) Object.defineProperty(globalThis, name, { configurable: true, writable: true, value: name === "IS_REACT_ACT_ENVIRONMENT" ? true : dom[name as keyof Window] });
 Object.defineProperty(navigator, "userAgent", { configurable: true, value: "Windows NT 10.0" });
-const chatHarness = { turns:0, cancels:0, reply:null as null | ((value: unknown) => void), reject:null as null | ((error: Error) => void) };
+const chatHarness = { turns:0, cancels:0, level:null as null | ((level:number) => void), reply:null as null | ((value: unknown) => void), reject:null as null | ((error: Error) => void) };
 Object.assign(globalThis, { __calmChatHarness:chatHarness });
 const mocks: Record<string, string> = {
   "/lib/aiChat.ts": 'export const boundVoiceResources=x=>x;export const buildSafeChatContext=x=>x;export const sendChatMessage=()=>new Promise(resolve=>{globalThis.__calmChatHarness.reply=resolve;});',
-  "/lib/audioRecorder.ts": 'const h=globalThis.__calmChatHarness;export const audioRecorder={addLevelListener:()=>()=>{},recordTurn:()=>{h.turns++;return new Promise((resolve,reject)=>{h.reject=reject;});},cancel:()=>{h.cancels++;h.reject?.(new Error("Recording cancelled"));h.reject=null;}};',
+  "/lib/audioRecorder.ts": 'const h=globalThis.__calmChatHarness;export const audioRecorder={addLevelListener:callback=>{h.level=callback;return()=>{h.level=null;};},recordTurn:()=>{h.turns++;return new Promise((resolve,reject)=>{h.reject=reject;});},cancel:()=>{h.cancels++;h.reject?.(new Error("Recording cancelled"));h.reject=null;}};',
 
   "/auth/authContext.ts": 'export const useAuth=()=>({session:null,loading:false,error:null,loginWithGoogle:async()=>{},logout(){}});',
   "/auth/auth.ts": 'export const isTauri=()=>true; export const getSession=()=>null; export const AUTH_CHANGE_EVENT="auth";',
@@ -58,7 +58,14 @@ try {
   let destination="";
   await render(DesktopNav,{active:"home",onNavigate:(value:string)=>{destination=value;}});
   assert.equal(document.querySelector('[aria-label="Workspace"]'),null);
+  assert.equal(document.querySelectorAll('button[aria-label="Settings"]').length,1,"Settings has one desktop entry point");
+  assert.equal(document.querySelector('.desktop-app-links [aria-label="Settings"]'),null);
+  assert.ok(document.querySelector('.desktop-profile button[aria-label="Settings"]'));
+  assert.doesNotMatch(document.querySelector('.desktop-profile')!.textContent!,/Personal workspace/);
   for(const name of ["Today","Schedule","Tasks","Notes","Assistant","Settings"]) {await click(`button[aria-label="${name}"]`);assert.ok(destination);}
+  assert.equal(destination,"settings");
+  await render(DesktopNav,{active:"settings",onNavigate:(value:string)=>{destination=value;}});
+  assert.equal(document.querySelector('.desktop-settings-button')!.getAttribute("aria-current"),"page");
 
   const { UpcomingView } = await server.ssrLoadModule("/src/components/dashboard/UpcomingView.tsx");
   let saves=0;let fail=true;
@@ -85,12 +92,26 @@ try {
   await act(async()=>document.querySelector("form")!.dispatchEvent(new dom.Event("submit",{bubbles:true,cancelable:true})));
   assert.equal(capture.value,"");
   const { default: Chat } = await server.ssrLoadModule("/src/components/Chat.tsx");
-  await render(Chat);
+  let homeVisits=0;
+  await render(Chat,{onGoHome:()=>{homeVisits++;}});
+  await click('.chat-android-brand');
+  assert.equal(homeVisits,1,"Centered Android brand opens the Dashboard");
   const draft=document.querySelector<HTMLTextAreaElement>('textarea[aria-label="Ask Alfred"]')!;
   await act(async()=>{Object.getOwnPropertyDescriptor(dom.HTMLTextAreaElement.prototype,"value")!.set!.call(draft,"Keep this question");draft.dispatchEvent(new dom.Event("input",{bubbles:true}));});
   await click('button[aria-label="Start Voice Mode"]');
   assert.equal(chatHarness.turns,1,"Clicking the central Alfred logo starts hands-free recording");
   assert.ok(document.querySelector(".chat-voice-start-screen"));
+  assert.equal(document.querySelector('.chat-voice-hero-orb-wrap img'),null,"Voice Mode uses a waveform instead of a logo");
+  const waveform=()=>document.querySelector<SVGElement>('.chat-voice-hero-orb-wrap .voice-waveform')!;
+  assert.equal(waveform().getAttribute("data-active"),"true");
+  const quiet=waveform().querySelector("line")!.getAttribute("style");
+  await act(async()=>chatHarness.level?.(0.8));
+  assert.notEqual(waveform().querySelector("line")!.getAttribute("style"),quiet,"Live microphone levels drive waveform bars");
+  await click('[aria-label="Mute microphone"]');
+  assert.equal(waveform().getAttribute("data-active"),"false");
+  assert.equal(waveform().querySelector("line")!.getAttribute("style"),quiet,"Muted waveform returns to rest");
+  await act(async()=>chatHarness.level?.(1));
+  assert.equal(waveform().querySelector("line")!.getAttribute("style"),quiet,"Microphone events cannot animate the muted waveform");
   assert.equal(document.querySelector<HTMLTextAreaElement>('textarea[aria-label="Ask Alfred while in Voice Mode"]')!.value,"Keep this question","Entering voice mode retains the composer draft");
   assert.ok(document.querySelector('button[aria-label="Exit Voice Mode"]'));
   await click('button[aria-label="Exit Voice Mode"]');
@@ -107,6 +128,7 @@ try {
   assert.equal(chatHarness.turns,2);
   assert.ok(document.querySelector('.chat-top-header button[aria-label="New chat"]'));
   assert.ok(document.querySelector('.chat-top-header button[aria-label="Stop Voice Mode"]'),"Toolbar remains available during an active voice conversation");
+  assert.ok(document.querySelector('.chat-voice-status .voice-waveform'),"Chat uses compact waveform status");
   await click('button[aria-label="Stop Voice Mode"]');
   await click('button[aria-label="New chat"]');
   assert.equal(document.querySelector(".Chat.has-active-conversation"),null);

@@ -104,6 +104,25 @@ try {
   assert.match(document.body.textContent!, /No upcoming schedules/);
   assert.match(document.body.textContent!, /No priority tasks/);
   for (const props of [
+    {},
+    { priorityTasks: [{ task: "Normal task", priority: "normal" }, { task: "Done", priority: "high", completed: true }] },
+    { scheduleItems: [{ time: "08:00", topic: "Earlier event", date: "2026-12-04" }], currentMinutes: 600 },
+  ]) {
+    await act(async () => root.render(createElement(UpcomingView, { ...props, hideEmptyCards: true })));
+    assert.equal(document.querySelector(".upcoming-columns-grid"), null, "Android removes empty cards and their grid spacing");
+    assert.ok(document.querySelector("#upcoming-quick-note"), "Quick capture remains available");
+  }
+  const upcomingEvent = { time: "23:59", topic: "Upcoming event", date: "2026-12-04" };
+  const priorityTask = { task: "Priority task", priority: "high" };
+  for (const [scheduleItems, priorityTasks, expectedCards] of [
+    [[upcomingEvent], [], ["Upcoming schedule"]],
+    [[], [priorityTask], ["Priority tasks"]],
+    [[upcomingEvent], [priorityTask], ["Upcoming schedule", "Priority tasks"]],
+  ] as const) {
+    await act(async () => root.render(createElement(UpcomingView, { hideEmptyCards: true, scheduleItems, priorityTasks })));
+    assert.deepEqual([...document.querySelectorAll(".upcoming-col")].map(card => card.getAttribute("aria-label")), expectedCards);
+  }
+  for (const props of [
     { showEmptyArt: false },
     { priorityTasks: [{ _id: "normal", task: "Normal task", priority: "normal" }] },
     { priorityTasks: [{ _id: "done", task: "Done", priority: "high", completed: true }] },
@@ -140,24 +159,24 @@ try {
   assert.equal(selected, "home");
   const { AndroidAppHeader } = await server.ssrLoadModule("/src/components/AndroidAppHeader.tsx");
   let homeVisits = 0;
-  const headerProps = { assistantActive: true, voice: null, onGoHome: () => { homeVisits++; } };
+  const headerProps = { assistantActive: false, onGoHome: () => { homeVisits++; } };
   await act(async () => root.render(createElement(AndroidAppHeader, headerProps)));
   await act(async () => document.querySelector<HTMLButtonElement>(".android-header-home")!.click());
   assert.equal(homeVisits, 1);
-  const voice = { voiceModeState: "listening", modelLoadingText: "", voiceModeError: null, voiceModeAudioLevel: .5, isVoiceMuted: false, isLogoCentered: false, onRetry() {} };
-  await act(async () => root.render(createElement(AndroidAppHeader, { ...headerProps, voice })));
-  assert.match(document.querySelector(".android-app-header")!.textContent!, /Listening/);
-  await act(async () => root.render(createElement(AndroidAppHeader, { ...headerProps, voice: { ...voice, isVoiceMuted: true } })));
-  assert.match(document.querySelector(".android-app-header")!.textContent!, /Microphone Muted/);
-  await act(async () => root.render(createElement(AndroidAppHeader, { ...headerProps, voice: { ...voice, voiceModeState: "thinking" } })));
-  assert.match(document.querySelector(".android-app-header")!.textContent!, /Alfred is thinking/);
-  await act(async () => root.render(createElement(AndroidAppHeader, { ...headerProps, voice: { ...voice, voiceModeState: "starting" } })));
-  assert.match(document.querySelector(".android-app-header")!.textContent!, /Initializing/);
-  assert.equal(document.querySelector('.chat-voice-header-spinner'), null, "The original logo stays unobstructed while initializing");
-  await act(async () => root.render(createElement(AndroidAppHeader, { ...headerProps, voice, assistantActive: false })));
+  await act(async () => root.render(createElement(AndroidAppHeader, { ...headerProps, assistantActive: true })));
+  assert.equal(document.querySelector(".android-app-header"),null,"Assistant owns its brand and controls without a duplicate global header");
+  const { VoiceModeHeaderIndicator } = await server.ssrLoadModule("/src/components/Chat.tsx");
+  const voice = { voiceModeState: "listening", modelLoadingText: "", voiceModeError: null, voiceModeAudioLevel: .5, isMuted: false, onRetry() {} };
+  for (const [props, label] of [[voice,"Listening"],[{ ...voice,isMuted:true },"Microphone Muted"],[{ ...voice,voiceModeState:"thinking" },"Alfred is thinking"],[{ ...voice,voiceModeState:"starting" },"Initializing"]] as const) {
+    await act(async () => root.render(createElement(VoiceModeHeaderIndicator, props)));
+    assert.match(document.querySelector(".chat-voice-header-indicator")!.textContent!, new RegExp(label));
+    assert.ok(document.querySelector(".voice-waveform"));
+    assert.equal(document.querySelector(".chat-voice-header-indicator img"),null);
+  }
+  await act(async () => root.render(createElement(AndroidAppHeader, headerProps)));
+
   assert.equal(document.querySelector(".chat-voice-header-indicator"), null, "Dashboard header does not show assistant state");
-  await act(async () => root.render(createElement(AndroidAppHeader, { ...headerProps, voice: { ...voice, voiceModeState: "off" } })));
-  assert.ok(document.querySelector(".android-header-home"), "Brand returns when voice mode ends");
+  assert.ok(document.querySelector(".android-header-home"), "Dashboard retains the centered home control");
   await act(async () => root.render(createElement("div")));
   const previousBridge = window.AlfredAndroid;
   let viewportRequests = 0;
@@ -182,7 +201,7 @@ try {
     assert.ok(document.querySelector(".dashboard-refresh-btn"));
     assert.equal(document.querySelector(".dashboard-menu-toggle"), null, "Android has no burger menu");
     assert.equal(document.querySelector(".desktop-dashboard-navigation"), null, "Android uses its existing navbar");
-    assert.equal(document.querySelector(".dashboard-refresh-btn")!.parentElement, document.querySelector(".content-header-title-row"), "Android sync shares the title row");
+    assert.equal(document.querySelector(".dashboard-refresh-btn")!.closest(".dashboard-title-row"), document.querySelector(".dashboard-section-title")!.parentElement, "Android sync aligns directly with the title");
     for (const view of ["home", "workspace", "settings"]) {
       await act(async () => root.render(createElement(DashboardHeader, { activeView: view, handleViewChange() {}, onRefresh() {} })));
       assert.equal(document.querySelector(".dashboard-back-btn"), null, "Navbar destinations do not need back buttons");
@@ -190,6 +209,18 @@ try {
     await act(async () => root.render(createElement(DashboardHeader, { activeView: "notes", handleViewChange() {}, onRefresh() {} })));
     assert.ok(document.querySelector(".dashboard-back-btn"), "Nested workspace pages retain back navigation");
     Object.defineProperty(navigator, "userAgent", { configurable: true, value: "Windows NT 10.0" });
+    for (const userAgent of ["Android", "Windows NT 10.0"]) {
+      Object.defineProperty(navigator, "userAgent", { configurable: true, value: userAgent });
+      for (const activeView of ["home", "workspace", "schedule", "tasks", "notes", "settings"]) {
+        let refreshes=0;
+        await act(async () => root.render(createElement(DashboardHeader, { activeView, handleViewChange() {}, onRefresh(){refreshes++;}, scheduleSelectedDate:new Date("2026-12-04T12:00:00"), activeTasks:[] })));
+        assert.equal(document.querySelectorAll(".dashboard-refresh-btn").length,1,"Each page has one sync button");
+        const sync=document.querySelector<HTMLButtonElement>(".dashboard-title-actions .dashboard-refresh-btn")!;
+        assert.ok(sync,`${userAgent} ${activeView} uses the shared title action position`);
+        await act(async () => sync.click());
+        assert.equal(refreshes,1,"Title sync preserves refresh behavior");
+      }
+    }
     await act(async () => root.render(createElement(RefreshButton)));
     assert.ok(document.querySelector(".mobile-account-refresh"), "PC refresh remains available");
   } finally {

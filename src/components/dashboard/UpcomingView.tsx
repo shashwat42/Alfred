@@ -5,17 +5,19 @@ import type { ScheduleItem, TaskItem, DashboardView } from "../../types/dashboar
 import type { NoteItem } from "../../types/notes.ts";
 import { getRelativeTimeBadge, parseTimeToMinutes } from "../../utils/scheduleUtils.ts";
 import { ErrorNotice } from "../reliability/Notifications.tsx";
+import { useFloatingInputHeight } from "../../hooks/useFloatingInputHeight.ts";
 
 const PRIORITY_WEIGHT: Record<string, number> = { urgent: 4, high: 3, medium: 2, low: 1, normal: 0 };
 
 function UpcomingViewComponent({
-    scheduleItems = [], priorityTasks = [], currentMinutes, recentNotes = [],
+    scheduleItems = [], priorityTasks = [], currentMinutes, recentNotes = [], hideEmptyCards = false,
     onOpenNote, onSaveQuickNote, onOpenFocusSession, focusTime, onAddTask, onAddSchedule, onNavigate,
 }: {
     scheduleItems?: ScheduleItem[];
     priorityTasks?: TaskItem[];
     currentMinutes?: number;
     recentNotes?: NoteItem[];
+    hideEmptyCards?: boolean;
     hasNotes?: boolean;
     showEmptyArt?: boolean;
     onOpenNote?: (note: NoteItem) => void;
@@ -29,6 +31,7 @@ function UpcomingViewComponent({
     const [noteText, setNoteText] = useState("");
     const [saving, setSaving] = useState(false);
     const [saveError, setSaveError] = useState("");
+    const floatingRef = useFloatingInputHeight(".upcoming-view-container");
     const saveQuickNote = async (event: FormEvent) => {
         event.preventDefault();
         const text = noteText.trim();
@@ -54,8 +57,8 @@ function UpcomingViewComponent({
     return <div className="upcoming-view-container">
         <div className="upcoming-scrollable-content">
             <div className="overview-section-heading"><h3>Your day</h3><span>{displaySchedule.length + filteredPriorityTasks.length === 0 ? "All clear" : `${displaySchedule.length} events · ${filteredPriorityTasks.length} priority tasks`}</span></div>
-            <div className="upcoming-columns-grid">
-                <section className="upcoming-col" aria-label="Upcoming schedule">
+            {(!hideEmptyCards || displaySchedule.length > 0 || filteredPriorityTasks.length > 0) && <div className="upcoming-columns-grid">
+                {(!hideEmptyCards || displaySchedule.length > 0) && <section className="upcoming-col" aria-label="Upcoming schedule">
                     <h3 className="upcoming-col-header"><CalendarDays size={17} aria-hidden="true" />Schedule<span>{displaySchedule.length}</span></h3>
                     <div className="upcoming-col-list">
                         {displaySchedule.length ? displaySchedule.map((item, index) => {
@@ -67,15 +70,15 @@ function UpcomingViewComponent({
                         }) : <p className="upcoming-empty-hint" role="status">No upcoming schedules</p>}
                     </div>
                     {onAddSchedule && <button type="button" className="overview-inline-action" onClick={onAddSchedule}>Add an event<Plus size={14} aria-hidden="true" /></button>}
-                </section>
-                <section className="upcoming-col" aria-label="Priority tasks">
+                </section>}
+                {(!hideEmptyCards || filteredPriorityTasks.length > 0) && <section className="upcoming-col" aria-label="Priority tasks">
                     <h3 className="upcoming-col-header"><SquareCheck size={17} aria-hidden="true" />Priority tasks<span>{filteredPriorityTasks.length}</span></h3>
                     <div className="upcoming-col-list">
                         {filteredPriorityTasks.length ? filteredPriorityTasks.map((task, index) => <div key={task._id || `${task.task}-${index}`} className="upcoming-task-card"><span className="upcoming-task-text">{task.task}</span><span className={`upcoming-priority-tag priority-${task.priority}`}>{task.priority}</span></div>) : <p className="upcoming-empty-hint" role="status">No priority tasks</p>}
                     </div>
                     {onAddTask && <button type="button" className="overview-inline-action" onClick={onAddTask}>Add a task<Plus size={14} aria-hidden="true" /></button>}
-                </section>
-            </div>
+                </section>}
+            </div>}
             <section className="upcoming-recent-notes-container" aria-label="Recent notes">
                 <div className="overview-section-heading"><h3>Pick up where you left off</h3>{onNavigate && <button type="button" className="overview-inline-action" onClick={() => onNavigate("notes")}>All notes<ArrowRight size={14} aria-hidden="true" /></button>}</div>
                 <div className="upcoming-recent-notes-grid">
@@ -92,10 +95,12 @@ function UpcomingViewComponent({
             </section>
             {onOpenFocusSession && <div className="overview-focus-row"><span><Timer size={17} aria-hidden="true" />Make room for one thing.</span><button type="button" className="focus-session-btn" onClick={onOpenFocusSession}>{focusTime ? `Focus Session (${focusTime})` : "Start focus"}<ArrowRight size={15} aria-hidden="true" /></button></div>}
         </div>
+        <div ref={floatingRef} className="upcoming-capture-dock">
         <ErrorNotice message={saveError || null} />
         <form className="upcoming-capture-row" onSubmit={event => void saveQuickNote(event)}>
             <div className="upcoming-notes-bar"><Plus size={17} aria-hidden="true" /><input id="upcoming-quick-note" type="text" aria-label="Capture an idea or reminder" className="upcoming-notes-input" placeholder="Capture an idea or reminder…" value={noteText} disabled={saving} onChange={e => setNoteText(e.target.value)} /><button type="submit" aria-label={saving ? "Saving note" : "Save note"} disabled={saving || !noteText.trim()}><ArrowUp size={17} aria-hidden="true" /></button></div>
         </form>
+        </div>
     </div>;
 }
 export const UpcomingView = memo(UpcomingViewComponent);

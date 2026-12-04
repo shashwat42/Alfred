@@ -1,17 +1,18 @@
-import { RefreshButton } from "./RefreshButton.tsx";
 import { useAccountProfile } from "../hooks/useAccountProfile.ts";
 import { ErrorNotice } from "./reliability/Notifications";
 import { useState, useRef, useEffect, useCallback } from "react";
 import { StateControl } from "./reliability/StateControl";
 import Logo from "../assets/Alfred_Logo.svg";
 import { useAuth } from "../auth/authContext.ts";
-import { PanelLeftClose, PanelLeftOpen, Plus, Radio, Mic, MicOff, X } from "lucide-react";
+import { PanelLeftClose, PanelLeftOpen, Plus, AudioLines, Mic, MicOff, X } from "lucide-react";
 import {
   type ChatMessage,
   boundVoiceResources,
   buildSafeChatContext,
   sendChatMessage,
 } from "../lib/aiChat.ts";
+import { VoiceWaveform } from "./VoiceWaveform.tsx";
+import { useFloatingInputHeight } from "../hooks/useFloatingInputHeight.ts";
 import { SafeMarkdown } from "./SafeMarkdown.tsx";
 import { audioRecorder } from "../lib/audioRecorder.ts";
 import { VoiceNote } from "./VoiceNote.tsx";
@@ -38,6 +39,7 @@ export interface ChatProps {
   isActiveView?: boolean;
   onVoiceStateChange?: (state: VoiceHeaderState) => void;
   onOpenSettings?: () => void;
+  onGoHome?: () => void;
 }
 
 function VoiceSpinner({ size = 15 }: { size?: number }) {
@@ -79,22 +81,12 @@ export function VoiceModeHeaderIndicator({
   return (
     <div
       className={`chat-voice-header-indicator state-${voiceModeState} ${isMuted ? "muted" : ""} ${isAnimatingIn ? "fade-in" : ""}`}
-      style={{
-        transform:
-          voiceModeState === "listening" && !isMuted
-            ? `scale(${1 + Math.min(0.06, voiceModeAudioLevel * 0.2)})`
-            : undefined,
-        boxShadow:
-          voiceModeState === "listening" && !isMuted
-            ? `0 0 ${14 + Math.round(voiceModeAudioLevel * 18)}px rgba(239, 68, 68, ${0.5 + Math.min(0.5, voiceModeAudioLevel * 0.5)})`
-            : undefined,
-      }}
       role="status"
       aria-live="polite"
     >
       <ErrorNotice message={voiceModeState === "error" ? voiceModeError || "Voice connection failed." : null} retry={onRetry} title="Voice unavailable" />
       <div className="chat-voice-header-logo-wrap" aria-hidden="true">
-        <img src={Logo} alt="Alfred Voice Indicator" className="chat-voice-header-logo" />
+        <VoiceWaveform level={voiceModeAudioLevel} active={voiceModeState === "listening" && !isMuted} />
       </div>
 
       <div className="chat-voice-header-text">
@@ -144,19 +136,9 @@ function VoiceModeHeroIndicator({
     >
       <div
         className={`chat-voice-hero-orb-wrap state-${voiceModeState} ${isMuted ? "muted" : ""}`}
-        style={{
-          transform:
-            voiceModeState === "listening" && !isMuted
-              ? `scale(${1 + Math.min(0.18, voiceModeAudioLevel * 0.45)})`
-              : undefined,
-          boxShadow:
-            voiceModeState === "listening" && !isMuted
-              ? `0 0 ${20 + Math.round(voiceModeAudioLevel * 24)}px rgba(239, 68, 68, ${0.5 + Math.min(0.5, voiceModeAudioLevel * 0.5)})`
-              : undefined,
-        }}
         aria-hidden="true"
       >
-        <img src={Logo} alt="Alfred Voice Indicator" className="chat-voice-hero-logo" />
+        <VoiceWaveform level={voiceModeAudioLevel} active={voiceModeState === "listening" && !isMuted} />
       </div>
 
       <ErrorNotice message={voiceModeState === "error" ? voiceModeError || "Voice connection failed." : null} retry={onRetry} title="Voice unavailable" />
@@ -198,8 +180,10 @@ export default function Chat({
   isActiveView = true,
   onVoiceStateChange,
   onOpenSettings,
+  onGoHome,
 }: ChatProps) {
   const navigationCollapsed = isCollapsed || isNavigationCollapsed;
+  const floatingRef = useFloatingInputHeight(".Chat");
   const { session } = useAuth();
   const profile = useAccountProfile(session);
   const displayName = profile.name;
@@ -765,7 +749,6 @@ export default function Chat({
           )}
 
           <StateControl />
-          <RefreshButton />
 
           <>
               <div className="chat-action-btn-wrapper">
@@ -782,7 +765,7 @@ export default function Chat({
                   aria-label="New chat"
                   title="New chat"
                 >
-                  <Plus size={17} strokeWidth={2} aria-hidden="true" /><span className="chat-action-label">New chat</span>
+                  <Plus size={24} strokeWidth={1.9} aria-hidden="true" /><span className="chat-action-label">New chat</span>
                 </button>
                 <div className="chat-btn-tooltip" role="tooltip">
                   New chat
@@ -796,12 +779,13 @@ export default function Chat({
                   onClick={handleToggleVoiceMode}
                   disabled={isLoading || isRecordingPushToTalk}
                   aria-label={voiceModeState !== "off" ? "Stop Voice Mode" : "Voice Mode"}
+                  aria-pressed={voiceModeState !== "off"}
                   title={voiceModeState !== "off" ? "Stop Voice Mode" : "Voice Mode"}
                 >
                   {voiceModeState === "starting" ? (
                     <VoiceSpinner size={16} />
                   ) : (
-                    <Radio size={17} strokeWidth={2} />
+                    <AudioLines size={24} strokeWidth={1.9} />
                   )}
                   <span className="chat-action-label">{voiceModeState !== "off" ? "Stop voice" : "Voice mode"}</span>
                 </button>
@@ -812,24 +796,9 @@ export default function Chat({
           </>
         </div>
 
-        <div className="chat-top-brand-title-wrap">
-          {voiceModeState !== "off" && !isLogoCentered ? (
-            <VoiceModeHeaderIndicator
-              voiceModeState={voiceModeState}
-              modelLoadingText={modelLoadingText}
-              voiceModeError={voiceModeError}
-              voiceModeAudioLevel={voiceModeAudioLevel}
-              isMuted={isVoiceMuted}
-              isAnimatingIn={isLogoAnimatingToHeader}
-              onRetry={handleRetryVoiceMode}
-            />
-          ) : (
-            <div className="chat-brand-normal-wrap">
-              <img src={Logo} alt="Alfred Logo" className="chat-brand-logo" />
-              <h1 className="chat-brand-title">ALFRED</h1>
-            </div>
-          )}
-        </div>
+        <button type="button" className="chat-android-brand" aria-label="Alfred dashboard" onClick={onGoHome}>
+          <img src={Logo} alt="" /><span>ALFRED</span>
+        </button>
 
         {/* Symmetry spacer to balance action buttons in expanded view */}
         <div className="chat-header-spacer" aria-hidden="true" />
@@ -837,6 +806,12 @@ export default function Chat({
 
       {/* Main Sidebar Content Area (Hidden via CSS when collapsed, preserving conversation state) */}
       <div className="chat-body-content">
+        {voiceModeState !== "off" && !isLogoCentered && <div className="chat-voice-status">
+          <VoiceModeHeaderIndicator voiceModeState={voiceModeState} modelLoadingText={modelLoadingText}
+            voiceModeError={voiceModeError} voiceModeAudioLevel={voiceModeAudioLevel} isMuted={isVoiceMuted}
+            isAnimatingIn={isLogoAnimatingToHeader} onRetry={handleRetryVoiceMode} />
+        </div>}
+
         {voiceModeState !== "off" && isLogoCentered ? (
           <div className="chat-main-content chat-start-screen chat-voice-start-screen">
             <VoiceModeHeroIndicator
@@ -848,7 +823,7 @@ export default function Chat({
               isAnimatingToHeader={isLogoAnimatingToHeader}
               onRetry={handleRetryVoiceMode}
             />
-            <div className="chat-active-composer" style={{ marginTop: "auto", width: "100%" }}>
+            <div ref={floatingRef} className="chat-active-composer" style={{ marginTop: "auto", width: "100%" }}>
               <div className="chat-composer-voice-row">
                 <form
                   className="chat-prompt-input-wrapper"
@@ -951,7 +926,7 @@ export default function Chat({
           <div className="chat-main-content chat-start-screen">
             <div className="chat-start-intro">
             <button type="button" className="chat-start-logo" aria-label="Start Voice Mode" onClick={handleToggleVoiceMode} disabled={isLoading || isTranscribingAudio || isRecordingPushToTalk}>
-              <img src={Logo} alt="" />
+              <img className="chat-start-brand-image" src={Logo} alt="" /><AudioLines className="chat-start-waveform" size={44} aria-hidden="true" />
               <span className="chat-start-logo-label" aria-hidden="true">Start Voice Mode</span>
             </button>
             <h2 className="chat-start-title">What’s on your mind?</h2>
@@ -964,6 +939,7 @@ export default function Chat({
             </p>
             </div>
             <form
+              ref={floatingRef}
               className="chat-prompt-input-wrapper"
               onSubmit={(e) => {
                 e.preventDefault();
@@ -1067,7 +1043,7 @@ export default function Chat({
             </div>
 
             {/* Anchored Composer within Sidebar */}
-            <div className="chat-active-composer">
+            <div ref={floatingRef} className="chat-active-composer">
               {voiceModeState !== "off" ? (
                 <div className="chat-composer-voice-row">
                   <form

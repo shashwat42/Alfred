@@ -475,7 +475,7 @@ html[data-android-keyboard="true"] .App.is-android :is(.Chat,.Dashboard) { paddi
 .App.is-android .Main.mobile-tab-assistant > .Chat,.App.is-android .Main.mobile-tab-dashboard > .Dashboard { pointer-events:auto; }
 
 /* Sync controls have identical dimensions on Assistant and every dashboard page. */
-.App { --sync-width:clamp(44px,4.4vw,76px); --sync-height:clamp(44px,5.5vh,60px); }
+.App { --sync-width:48px; --sync-height:48px; }
 .App .alfred-sync-button,
 .App .Dashboard .alfred-sync-button,
 .App .Chat .alfred-sync-button {
@@ -483,11 +483,13 @@ html[data-android-keyboard="true"] .App.is-android :is(.Chat,.Dashboard) { paddi
   flex:0 0 var(--sync-width) !important;
   width:var(--sync-width) !important; min-width:var(--sync-width) !important; max-width:var(--sync-width) !important;
   height:var(--sync-height) !important; min-height:var(--sync-height) !important; max-height:var(--sync-height) !important;
-  padding:0 !important; box-sizing:border-box; border:1px solid #404045; border-radius:10px; background:transparent; box-shadow:none;
+  padding:0 !important; box-sizing:border-box; border:1px solid #414144; border-radius:50%; background:#2c2c2e; color:var(--alfred-text); box-shadow:none;
 }
-.App .alfred-sync-button svg { width:clamp(17px,1.2vw,21px); height:clamp(17px,1.2vw,21px); }
+.App .alfred-sync-button:hover:not(:disabled) { background:#38383b; border-color:#626269; color:var(--alfred-text); box-shadow:none; }
+.App .alfred-sync-button:disabled { opacity:.45; cursor:not-allowed; }
+.App .alfred-sync-button svg { width:24px; height:24px; }
 .App .alfred-sync-button::after { content:none !important; }
-.App.is-android { --sync-width:44px; --sync-height:44px; }
+.App.is-android { --sync-width:48px; --sync-height:48px; }
 
 /* Both empty Assistant modes use the same hero grid and bottom composer anchor. */
 .App .Chat {
@@ -540,3 +542,181 @@ html[data-android-keyboard="true"] .App.is-android :is(.Chat,.Dashboard) { paddi
   width:100% !important; height:auto !important; min-height:44px !important;
   gap:8px !important; flex-wrap:wrap; margin:0 !important;
 }
+
+/* Final navigation and input treatment. Main-app scope preserves native overlays. */
+.App:not(.is-android) .desktop-app-nav .desktop-app-brand {
+  flex-direction:column; justify-content:center; align-items:center; gap:10px; padding:0;
+}
+.App:not(.is-android) .desktop-app-brand img { width:36px; height:44px; }
+.App .desktop-app-nav .desktop-profile {
+  display:flex; align-items:center; gap:10px; margin-top:auto; padding:18px 4px 0;
+  border-top:1px solid var(--alfred-line); min-height:62px; flex-shrink:0;
+}
+.App .desktop-profile > span { font-size:14px; }
+.App .desktop-app-nav .desktop-settings-button {
+  display:grid; place-items:center; flex:0 0 44px; width:44px; height:44px; padding:0;
+  border:1px solid #49494f; border-radius:11px; background:#262629; color:var(--alfred-text);
+}
+.App .desktop-app-nav .desktop-settings-button:hover { background:#323236; border-color:#77777f; }
+.App .desktop-app-nav .desktop-settings-button[aria-current="page"] { background:#343437; border-color:#9b9ba3; color:#fff; box-shadow:inset 0 -2px #ff8589; }
+.App .sidebar-collapsed .desktop-profile { justify-content:center; padding-inline:0; }
+.App .sidebar-collapsed .desktop-profile > :is(img,i,span) { display:none; }
+@media(max-width:900px) {
+  .App:not(.is-android) .desktop-profile { justify-content:center; padding-inline:0; }
+  .App:not(.is-android) .desktop-profile > :is(img,i,span) { display:none; }
+}
+
+/* Icon-only actions; Android keeps the brand centered between the two actions. */
+.App .Chat .chat-top-header { width:100%; min-height:64px !important; flex-wrap:nowrap; }
+.App .Chat .chat-actions-group { gap:12px; flex-wrap:nowrap; }
+.App .Chat .chat-action-label { display:none; }
+.App .Chat :is(.chat-new-conversation-btn,.chat-voice-mode-action-btn) {
+  display:grid; place-items:center; width:48px; min-width:48px; height:48px; min-height:48px;
+  padding:0; border:1px solid #414144; border-radius:50%; background:#2c2c2e; color:var(--alfred-text);
+}
+.App .Chat :is(.chat-new-conversation-btn,.chat-voice-mode-action-btn):hover:not(:disabled) { background:#38383b; border-color:#626269; }
+.App .Chat .chat-voice-mode-action-btn.active,
+.App .Chat .chat-voice-mode-action-btn.active:hover:not(:disabled) {
+  background:#32282c !important; border-color:#80515a !important; color:#ff8589 !important; box-shadow:none !important;
+}
+.App .Chat .chat-android-brand { display:none; }
+.App.is-android .Chat .chat-top-header { margin-bottom:16px !important; }
+.App.is-android .Chat .chat-actions-group { justify-content:space-between !important; }
+.App.is-android .Chat .alfred-sync-button { display:none !important; }
+.App.is-android .Chat .chat-android-brand {
+  position:absolute; left:50%; top:50%; transform:translate(-50%,-50%);
+  display:flex; flex-direction:column; align-items:center; gap:4px; padding:0 8px;
+  min-width:64px; min-height:56px; border:0; background:transparent; color:var(--alfred-text); font:inherit;
+}
+.App.is-android .chat-android-brand img { width:30px; height:35px; object-fit:contain; }
+.App.is-android .chat-android-brand span { font-size:10px; font-weight:600; letter-spacing:1px; }
+.App:not(.is-android) .Chat .chat-start-brand-image { display:none; }
+.App.is-android .Chat .chat-start-waveform { display:none; }
+.App .Chat .chat-start-waveform { color:var(--alfred-text); }
+
+/* The bars follow live microphone amplitude; no artificial listening loop. */
+.App .voice-waveform { width:40px; height:40px; flex-shrink:0; color:#ff8589; }
+.App .voice-waveform line { transition:transform 70ms linear; }
+.App .Chat .chat-voice-status { display:flex; flex:0 0 auto; justify-content:center; width:100%; padding-bottom:16px; }
+.App .Chat .chat-voice-header-indicator {
+  min-height:34px; height:auto; padding:4px 14px 4px 8px; max-width:100%;
+  background:#29292c; border:1px solid #464049; color:var(--alfred-text); gap:8px;
+  box-shadow:none !important; animation:none; transform:none;
+}
+.App .Chat .chat-voice-header-logo-wrap { width:24px; height:24px; min-width:24px; min-height:24px; background:transparent; }
+.App .Chat .chat-voice-header-logo-wrap .voice-waveform { width:24px; height:24px; }
+.App .Chat .chat-voice-header-title { font-size:12px; color:var(--alfred-text); }
+.App .Chat .chat-voice-header-sub { display:none; }
+.App .Chat .chat-voice-hero-orb-wrap {
+  background:#242426; border:1px solid #655158; box-shadow:0 0 0 10px var(--alfred-bg),0 0 0 11px #413034 !important;
+  animation:none; transform:none; overflow:visible; will-change:auto;
+}
+.App .Chat .chat-voice-hero-orb-wrap .voice-waveform { width:44%; height:44%; }
+.App .Chat :is(.chat-voice-hero-orb-wrap,.chat-voice-header-indicator).muted .voice-waveform { color:var(--alfred-muted); }
+
+/* A single neutral input surface across empty, active, and hands-free chat. */
+.App .Chat { --floating-input-height:56px; }
+.App .Chat .chat-body-content { position:relative; justify-content:flex-start; }
+.App .Chat :is(.chat-prompt-input-wrapper,.chat-composer-box) {
+  display:flex; align-items:center; gap:6px; min-height:56px; width:100%; max-width:none;
+  box-sizing:border-box; padding:5px 6px 5px 16px; border:1px solid #505055; border-radius:28px;
+  background:#303032; box-shadow:none;
+}
+.App .Chat :is(.chat-prompt-input-wrapper,.chat-composer-box):focus-within { border-color:#85858e; box-shadow:none; }
+.App .Chat :is(.chat-prompt-input,.chat-composer-textarea) { min-width:0; flex:1; font-size:15px; line-height:1.5; color:var(--alfred-text); }
+.App .Chat :is(.chat-prompt-input,.chat-composer-textarea)::placeholder { color:#b8b8be; }
+.App .Chat :is(.chat-composer-btn,.chat-prompt-send-btn,.chat-voice-mute-btn,.chat-voice-close-btn) {
+  width:44px !important; height:44px !important; min-width:44px; min-height:44px; border-radius:50%; padding:0;
+  color:var(--alfred-text); box-shadow:none; animation:none;
+}
+.App .Chat :is(.chat-composer-btn,.chat-prompt-send-btn) svg { width:20px; height:20px; }
+.App .Chat :is(.chat-prompt-send-btn,.chat-composer-send-btn) { background:#e4e4e7; color:#242426; }
+.App .Chat :is(.chat-prompt-send-btn,.chat-composer-send-btn):hover:not(:disabled) { background:#fff; color:#181819; }
+.App .Chat :is(.chat-prompt-send-btn,.chat-composer-send-btn):disabled { opacity:1; background:#414145; color:#9e9ea5; }
+.App .Chat :is(.chat-voice-mute-btn,.chat-voice-close-btn) { border:1px solid #505055; background:#303032; }
+.App .Chat .chat-voice-mute-btn.muted { color:#ff8589; border-color:#80515a; }
+.App .Chat .chat-composer-voice-row { padding:0; gap:8px; align-items:flex-end; }
+.App .Chat .chat-composer-voice-row .chat-prompt-input-wrapper { flex:1; width:0 !important; min-width:0; }
+.App .Chat .chat-conversation-area { position:relative; flex:1; width:100%; min-height:0; }
+.App .Chat .chat-messages-scroll {
+  box-sizing:border-box; padding-bottom:calc(var(--floating-input-height) + 20px);
+  scroll-padding-bottom:calc(var(--floating-input-height) + 20px);
+}
+.App .Chat .chat-active-composer {
+  position:absolute; bottom:0; left:0; right:0; z-index:2; width:100%; margin:0 !important; padding:0;
+  background:transparent; border:0; box-shadow:none; pointer-events:none;
+}
+.App .Chat .chat-active-composer > * { pointer-events:auto; }
+.App .Chat .chat-active-composer > .chat-composer-voice-row { pointer-events:none; }
+.App .Chat .chat-composer-voice-row > * { pointer-events:auto; }
+.App .Chat .chat-start-screen { position:relative; box-sizing:border-box; padding-bottom:calc(var(--floating-input-height) + 24px); }
+.App .Chat .chat-start-screen > .chat-prompt-input-wrapper { position:absolute; bottom:0; left:0; right:0; margin:0; }
+.App .Chat .chat-pending-recording { flex:1 1 100%; min-width:0; }
+.App .Chat :is(.chat-composer-box,.chat-prompt-input-wrapper):has(.chat-pending-recording) { flex-wrap:wrap; }
+
+/* Android dock, including the native gesture-safe area. */
+.App.is-android .mobile-navigation-shell {
+  background:var(--alfred-bg); border:0; padding:8px 0 max(6px,var(--android-safe-bottom,env(safe-area-inset-bottom,0px)));
+}
+.App.is-android:has(> .mobile-navigation-shell) { padding-bottom:0; }
+.App.is-android .mobile-bottom-nav-inner { padding:0 8px !important; }
+.App.is-android .is-icons-only .mobile-bottom-nav-btn { min-height:56px; padding:4px; color:#bcbcc1; }
+.App.is-android .mobile-bottom-nav .mobile-nav-pill { width:72px; min-width:0; max-width:100%; height:48px; border-radius:26px; background:transparent; }
+.App.is-android .mobile-bottom-nav .active .mobile-nav-pill { background:#2b2b2d; color:#fff; }
+.App.is-android .mobile-bottom-nav .mobile-nav-icon { width:24px; height:24px; color:inherit; }
+.App.is-android .mobile-bottom-nav-btn[aria-selected="true"] { color:#fff; }
+.App.is-android .Chat { border:0; padding:12px 20px calc(var(--android-nav-height,76px) + 12px) !important; }
+.App.is-android .Dashboard { padding-bottom:calc(var(--android-nav-height,76px) + 12px) !important; }
+.App.is-android .android-header-home { flex-direction:column; gap:2px; }
+.App.is-android .android-header-home img { width:30px; height:35px; }
+.App.is-android .android-header-home span { font-size:10px; }
+
+/* Quick capture floats above content on Android, rather than in an opaque footer. */
+.App .upcoming-capture-dock { flex-shrink:0; margin-top:auto; }
+.App.is-android .Dashboard :is(.upcoming-view-container,.dashboard-section-body) { position:relative; --floating-input-height:56px; }
+.App.is-android .Dashboard :is(.upcoming-capture-dock,.workspace-quick-capture) {
+  position:absolute; bottom:0; left:0; right:0; z-index:2; margin:0; padding:0;
+  background:transparent; border:0; box-shadow:none; pointer-events:none;
+}
+.App.is-android .Dashboard :is(.upcoming-capture-dock,.workspace-quick-capture) > * { pointer-events:auto; }
+.App.is-android .Dashboard .upcoming-capture-row { position:static; margin:0; background:transparent; }
+.App.is-android .Dashboard :is(.upcoming-capture-row > .upcoming-notes-bar,.workspace-quick-capture form) {
+  position:static; display:flex; align-items:center; min-height:56px; height:auto; width:100%; box-sizing:border-box;
+  gap:8px; padding:5px 6px 5px 16px; background:#432b32; border:1px solid #80545e; border-radius:28px;
+}
+.App.is-android .Dashboard :is(.upcoming-capture-row > .upcoming-notes-bar,.workspace-quick-capture form):focus-within { background:#432b32; border-color:#c6808b; }
+.App.is-android .Dashboard :is(.upcoming-notes-input,.workspace-quick-capture input) { flex:1; min-width:0; min-height:34px; padding:0; font-size:14px; color:#fff0f2; }
+.App.is-android .Dashboard :is(.upcoming-notes-input,.workspace-quick-capture input)::placeholder { color:#c9b7bd; }
+.App.is-android .Dashboard :is(.upcoming-notes-bar,.workspace-quick-capture form) > svg { flex-shrink:0; color:#ffe7ec; }
+.App.is-android .Dashboard :is(.upcoming-notes-bar,.workspace-quick-capture form) > button {
+  display:grid; place-items:center; flex:0 0 44px; width:44px; min-width:44px; height:44px; padding:0;
+  border:0; border-radius:50%; background:#ff8589; color:#2b151c;
+}
+.App.is-android .Dashboard :is(.upcoming-notes-bar,.workspace-quick-capture form) > button:disabled { opacity:1; background:#60434b; color:#bba1aa; }
+.App.is-android .Dashboard :is(.upcoming-scrollable-content,.notes-gallery-scroll-area) {
+  box-sizing:border-box; padding-bottom:calc(var(--floating-input-height) + 20px);
+  scroll-padding-bottom:calc(var(--floating-input-height) + 20px);
+}
+.App.is-android .Dashboard .notes-gallery-wrapper { flex:1; min-height:0; }
+.App .Dashboard .notes-gallery-actions .highlight-add-btn { width:auto; flex-shrink:0; white-space:nowrap; }
+html[data-android-keyboard="true"] .App.is-android { --android-nav-height:0px !important; }
+html[data-android-keyboard="true"] .App.is-android :is(.Chat,.Dashboard) { padding-bottom:12px !important; }
+.App.is-android.is-note-open .Dashboard { padding-bottom:12px !important; }
+html[data-android-keyboard="true"] .App.is-android .Chat :is(.chat-start-intro,.chat-voice-hero-container) {
+  overflow-y:auto; align-content:safe center;
+}
+@media(prefers-reduced-motion:reduce) {
+  .App .voice-waveform line { transition:none; transform:scaleY(.4) !important; }
+}
+
+/* A shared title row anchors sync at the same place on every dashboard page. */
+.App .Dashboard .dashboard-main-card .dashboard-content-header { padding-right:0; }
+.App .Dashboard .dashboard-main-card .dashboard-content-header .content-header-title-row { width:100%; padding:0; }
+.App .Dashboard .dashboard-title-group { display:flex; flex-direction:column; gap:6px; width:100%; }
+.App .Dashboard .dashboard-title-row { display:flex; align-items:flex-start; gap:12px; width:100%; min-height:48px; }
+.App .Dashboard .dashboard-title-row .dashboard-section-title { display:flex; align-items:center; flex:1; min-width:0; min-height:48px; margin:0; }
+.App .Dashboard .dashboard-title-actions { display:flex; align-items:center; align-self:flex-start; flex:0 0 auto; gap:8px; min-height:48px; }
+.App .Dashboard .dashboard-title-actions .dashboard-refresh-btn { position:static; margin:0; }
+.App .Dashboard .dashboard-title-actions .dashboard-back-btn { display:grid; place-items:center; flex:0 0 44px; width:44px; height:44px; margin:0; padding:0; border:1px solid #404045; border-radius:10px; background:transparent; }
+.App .Dashboard .dashboard-main-card .dashboard-content-header.has-workspace-actions { grid-template-columns:minmax(0,1fr); }
+.App .Dashboard .has-workspace-actions > .content-header-title-row { grid-column:1/-1; }

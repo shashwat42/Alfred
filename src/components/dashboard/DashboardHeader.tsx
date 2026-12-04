@@ -79,7 +79,7 @@ function DashboardHeaderComponent({
         disabled={isRefreshing}
         aria-label="Refresh dashboard data"
         title={isRefreshing ? "Refreshing..." : formattedLastRefresh}
-    ><RefreshCw size={15} className={isRefreshing ? "animate-spin text-red-500" : ""} /></button>;
+    ><RefreshCw size={24} className={isRefreshing ? "animate-spin" : ""} /></button>;
     const hasPageActions = ["schedule", "tasks", "todo"].includes(activeView);
 
     return (
@@ -88,6 +88,7 @@ function DashboardHeaderComponent({
                 <div className="dashboard-title-group">
                 {activeView !== "home" && <p className="overview-date">ALFRED</p>}
                 {activeView === "home" && <p className="overview-date">{now.toLocaleDateString(undefined, { weekday: "long", month: "long", day: "numeric" })}</p>}
+                <div className="dashboard-title-row">
                 <h2 className="dashboard-section-title">
                     {activeView === "home" && `${greeting}, ${homeName.split(" ")[0] || "there"}`}
                     {activeView === "workspace" && "Workspace"}
@@ -96,8 +97,7 @@ function DashboardHeaderComponent({
                     {(activeView === "notes" || activeView === "mails") && "Notes"}
                     {activeView === "settings" && "Settings"}
                 </h2>
-                <p className="overview-subtitle">{activeView === "home" ? "A little structure. A little breathing room." : activeView === "schedule" ? "A little structure for your day." : activeView === "notes" || activeView === "mails" ? "Your thoughts, kept together." : activeView === "tasks" || activeView === "todo" ? "Make room for what matters." : activeView === "settings" ? "Set up Alfred around your day." : "Everything you’re working on."}</p>
-                </div>
+                <div className="dashboard-title-actions">
                 {isAndroid && !["home", "workspace", "settings"].includes(activeView) && <button
                     type="button"
                     className="dashboard-back-btn"
@@ -105,11 +105,14 @@ function DashboardHeaderComponent({
                     aria-label="Back to previous screen"
                 ><ArrowLeft size={18} aria-hidden="true" /></button>}
 
-                {isAndroid && refreshButton}
+                {refreshButton}
+                </div>
+                </div>
+                <p className="overview-subtitle">{activeView === "home" ? "A little structure. A little breathing room." : activeView === "schedule" ? "A little structure for your day." : activeView === "notes" || activeView === "mails" ? "Your thoughts, kept together." : activeView === "tasks" || activeView === "todo" ? "Make room for what matters." : activeView === "settings" ? "Set up Alfred around your day." : "Everything you’re working on."}</p>
+                </div>
             </div>
 
-            {(!isAndroid || hasPageActions) && <div className="dashboard-header-controls">
-            {!isAndroid && refreshButton}
+            {hasPageActions && <div className="dashboard-header-controls">
             {activeView === "schedule" && <div className="schedule-header-bulk-actions">
                 <h3 className="workspace-list-heading">Upcoming schedule</h3>
                 <button className="section-add-trigger" type="button" aria-label="Add schedule item" disabled={isScheduleClearing} aria-haspopup="dialog" aria-expanded={isScheduleDialogOpen} onClick={() => {

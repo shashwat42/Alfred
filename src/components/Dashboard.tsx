@@ -352,6 +352,7 @@ export default function Dashboard({ currentView = "home", onViewChange }: Dashbo
                     {(tasksLoadError || scheduleLoadError || notesLoadError || refreshError) && <ErrorState message={tasksLoadError || scheduleLoadError || notesLoadError || refreshError || "Refresh failed"} retry={() => void refreshAll()} />}
                     {activeView === "home" && tasksLoaded && scheduleLoaded && notesLoaded && (!(tasksLoadError || scheduleLoadError || notesLoadError) || activeTasks.length + activeTodaySchedule.length + activeRecentNotes.length > 0) && (
                         <UpcomingView
+                            hideEmptyCards={isAndroid}
                             showEmptyArt={showEmptyArt}
                             scheduleItems={activeTodaySchedule}
                             priorityTasks={activeTasks}

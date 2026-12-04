@@ -1,13 +1,15 @@
 import { useRef, useState } from "react";
 import { ArrowUp, Plus } from "lucide-react";
 import { ErrorNotice } from "../reliability/Notifications.tsx";
+import { useFloatingInputHeight } from "../../hooks/useFloatingInputHeight.ts";
 
 export function QuickCapture({ onSave }: { onSave: (text: string) => Promise<void> }) {
   const [text, setText] = useState("");
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
   const busy = useRef(false);
-  return <div className="workspace-quick-capture">
+  const floatingRef = useFloatingInputHeight(".dashboard-section-body");
+  return <div ref={floatingRef} className="workspace-quick-capture">
     <ErrorNotice message={error || null} />
     <form className="upcoming-notes-bar" onSubmit={event => {
       event.preventDefault();

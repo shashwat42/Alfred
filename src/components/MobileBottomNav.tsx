@@ -57,7 +57,7 @@ function MobileBottomNavComponent({
             >
               <div className="mobile-nav-pill">
                 <Icon
-                  size={19}
+                  size={24}
                   className="mobile-nav-icon"
                   strokeWidth={isActive ? 2.3 : 1.9}
                   aria-hidden="true"
