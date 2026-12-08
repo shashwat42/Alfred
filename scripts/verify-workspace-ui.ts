@@ -95,35 +95,45 @@ try {
   await act(async () => root.render(createElement(NotFound))); assert.match(document.body.textContent!, /404/);
   const { UpcomingView } = await server.ssrLoadModule("/src/components/dashboard/UpcomingView.tsx");
   await act(async () => root.render(createElement(UpcomingView)));
-  assert.equal(document.querySelectorAll(".upcoming-col").length, 2, "Empty overview keeps both day cards available");
-  assert.match(document.body.textContent!, /All clear/);
-  assert.ok(document.querySelector("#upcoming-quick-note"), "Quick Note stays available on an empty dashboard");
-  await act(async () => root.render(createElement(UpcomingView, { hasNotes: true })));
-  assert.equal(document.querySelector(".upcoming-all-empty"), null, "Unopened notes still count as content");
-  assert.equal(document.querySelectorAll(".empty-text-art").length, 0, "Calm overview uses compact text empty states");
-  assert.match(document.body.textContent!, /No upcoming schedules/);
-  assert.match(document.body.textContent!, /No priority tasks/);
+  assert.equal(document.querySelectorAll(".overview-empty-card").length, 3, "Completely empty overview offers all three starting points");
+  assert.doesNotMatch(document.body.textContent!, /Your day|All clear/);
+  assert.match(document.body.textContent!, /No notes/);
+  assert.equal(document.querySelector("#upcoming-quick-note"), null, "Quick capture pill is replaced");
+  let focusStarts=0;
+  await act(async () => root.render(createElement(UpcomingView, { onOpenFocusSession:()=>{focusStarts++;} })));
+  await act(async()=>document.querySelector<HTMLButtonElement>('[aria-label="Start focus session"]')!.click());
+  assert.equal(focusStarts,1);assert.equal(document.querySelector('[aria-label="Quick add"]'),null);
   for (const props of [
     {},
     { priorityTasks: [{ task: "Normal task", priority: "normal" }, { task: "Done", priority: "high", completed: true }] },
     { scheduleItems: [{ time: "08:00", topic: "Earlier event", date: "2026-12-04" }], currentMinutes: 600 },
   ]) {
-    await act(async () => root.render(createElement(UpcomingView, { ...props, hideEmptyCards: true })));
-    assert.equal(document.querySelector(".upcoming-columns-grid"), null, "Android removes empty cards and their grid spacing");
-    assert.ok(document.querySelector("#upcoming-quick-note"), "Quick capture remains available");
+    await act(async () => root.render(createElement(UpcomingView, props)));
+    assert.equal(document.querySelectorAll(".overview-empty-card").length,Object.keys(props).length?0:3,"Existing data outside priority/upcoming filters does not produce empty starting cards");
+    if(Object.keys(props).length)assert.match(document.body.textContent!,/Nothing upcoming right now/);
   }
   const upcomingEvent = { time: "23:59", topic: "Upcoming event", date: "2026-12-04" };
   const priorityTask = { task: "Priority task", priority: "high" };
-  for (const [scheduleItems, priorityTasks, expectedCards] of [
-    [[upcomingEvent], [], ["Upcoming schedule"]],
-    [[], [priorityTask], ["Priority tasks"]],
-    [[upcomingEvent], [priorityTask], ["Upcoming schedule", "Priority tasks"]],
+  for (const [scheduleItems, priorityTasks, recentNotes, expectedSections] of [
+    [[upcomingEvent], [], [], ["Upcoming schedule"]],
+    [[], [priorityTask], [], ["Priority tasks"]],
+    [[], [], [note], ["Recent notes"]],
+    [[upcomingEvent], [priorityTask], [], ["Upcoming schedule", "Priority tasks"]],
+    [[upcomingEvent], [], [note], ["Upcoming schedule", "Recent notes"]],
+    [[], [priorityTask], [note], ["Priority tasks", "Recent notes"]],
+    [[upcomingEvent], [priorityTask], [note], ["Upcoming schedule", "Priority tasks", "Recent notes"]],
+    [[upcomingEvent], Array.from({length:5},(_,i)=>({...priorityTask,_id:`task-${i}`})), [note,{...note,_id:"two"},{...note,_id:"three"}], ["Upcoming schedule", "Priority tasks", "Recent notes"]],
   ] as const) {
-    await act(async () => root.render(createElement(UpcomingView, { hideEmptyCards: true, scheduleItems, priorityTasks })));
-    assert.deepEqual([...document.querySelectorAll(".upcoming-col")].map(card => card.getAttribute("aria-label")), expectedCards);
+    await act(async () => root.render(createElement(UpcomingView, { scheduleItems, priorityTasks, recentNotes })));
+    assert.deepEqual([...document.querySelectorAll(".overview-populated-section")].map(section => section.getAttribute("aria-label")), expectedSections);
+    assert.equal(document.querySelectorAll('.overview-empty-card').length,0);
+    assert.equal(document.querySelectorAll('.upcoming-schedule-card').length,scheduleItems.length);
+    assert.equal(document.querySelectorAll('.upcoming-task-card').length,priorityTasks.length);
+    assert.equal(document.querySelectorAll('.upcoming-recent-note-card').length,recentNotes.length);
+    assert.ok(document.querySelector(`.section-count-${expectedSections.length}`),'Section count controls the centered layout');
   }
   for (const props of [
-    { showEmptyArt: false },
+    { isEmpty: false },
     { priorityTasks: [{ _id: "normal", task: "Normal task", priority: "normal" }] },
     { priorityTasks: [{ _id: "done", task: "Done", priority: "high", completed: true }] },
     { scheduleItems: [{ time: "08:00", topic: "Earlier event", date: "2026-10-20" }], currentMinutes: 600 },
@@ -295,18 +305,39 @@ try {
 
   const { default: Dashboard } = await server.ssrLoadModule("/src/components/Dashboard.tsx");
   const { AuthContext } = await server.ssrLoadModule("/src/auth/authContext.ts");
-  let focusDestination = "";
+  let focusDestination = "home";
   const renderDashboard = (view: string) => root.render(createElement(AuthContext.Provider, { value: { session } }, createElement(Dashboard, { currentView: view, onViewChange: (next: string) => { focusDestination = next; } })));
   Object.defineProperty(navigator, "userAgent", { configurable: true, value: "Windows NT 10.0" });
   await act(async () => renderDashboard("home")); await settle();
-  assert.ok(document.querySelector(".focus-session-btn"), "Desktop keeps Focus Session available");
-  assert.ok(document.querySelector(".overview-focus-row .focus-session-btn"), "PC Focus Session is available beside its focus prompt");
+  assert.ok(document.querySelector('[aria-label="Quick add"]'), "Desktop exposes dashboard actions");
+  assert.equal(document.querySelector(".overview-focus-row"),null,"Focus prompt is replaced by the action menu");
+  await act(async()=>document.querySelector<HTMLButtonElement>('[aria-label="Quick add"]')!.click());
+  assert.match(document.querySelector('.overview-quick-actions')!.textContent!,/Focus session/);
+  await act(async()=>[...document.querySelectorAll<HTMLButtonElement>('.overview-quick-actions button')].find(button=>button.textContent==='New note')!.click());
+  assert.equal(focusDestination,'notes','Quick add opens the existing notes editor');
+  await act(async()=>renderDashboard('notes'));await settle();
+  const quickTitle=document.querySelector<HTMLInputElement>('.note-editor-title-input')!;
+  assert.ok(quickTitle,'Quick note opens an editable draft');assert.equal(quickTitle.value,'Quick note');
+  await act(async()=>{Object.getOwnPropertyDescriptor(dom.HTMLInputElement.prototype,'value')!.set!.call(quickTitle,'My renamed quick note');quickTitle.dispatchEvent(new dom.Event('input',{bubbles:true}));});
+  const quickEditor=document.querySelector<HTMLElement>('.note-editor-rich-canvas')!;
+  await act(async()=>{quickEditor.innerHTML='<p>Captured from the dashboard</p>';quickEditor.dispatchEvent(new dom.Event('input',{bubbles:true}));});
+  await act(async()=>window.dispatchEvent(new Event('alfred:back',{cancelable:true})));await settle();
+  const quickNotes=await(await apiFetch('/api/notes')).json();
+  assert.ok(quickNotes.some((item:{title:string;content:string})=>item.title==='My renamed quick note'&&item.content.includes('Captured from the dashboard')),'Renamed quick-note draft persists through the normal save flow');
+  await act(async()=>renderDashboard('home'));await settle();
   assert.equal(document.querySelector(".dashboard-date-banner"), null, "The day/date pill is removed");
   await act(async () => renderDashboard("workspace")); await settle();
   assert.equal(document.querySelector(".workspace-hub-focus"), null, "Desktop does not duplicate Focus Session in Workspace");
   Object.defineProperty(navigator, "userAgent", { configurable: true, value: "Android" });
   await act(async () => renderDashboard("home")); await settle();
-  assert.equal(document.querySelector(".focus-session-btn"), null, "Android home no longer shows Focus Session");
+  await act(async()=>document.querySelector<HTMLButtonElement>('[aria-label="Quick add"]')!.click());
+  await act(async()=>[...document.querySelectorAll<HTMLButtonElement>('.overview-quick-actions button')].find(button=>button.textContent?.startsWith('Focus session'))!.click());
+  await act(async()=>{await new Promise(resolve=>setTimeout(resolve,400));});
+  assert.ok(document.querySelector('.is-focus-mode'),'Android home opens Focus Session');
+  assert.ok(document.querySelector('[aria-label="Pause focus session"]'),'Dashboard play action starts the timer');
+  assert.equal(document.querySelector('.focus-dashboard-pill-btn')!.textContent,'Dashboard');
+  await act(async()=>document.querySelector<HTMLButtonElement>('.focus-dashboard-pill-btn')!.click());
+  assert.ok(document.querySelector('.overview-dashboard'),'Focus opened from home returns to the dashboard');
   await act(async () => renderDashboard("workspace")); await settle();
   assert.ok(document.querySelector(".workspace-hub-focus"), "Android Workspace has Focus Session");
   await act(async () => document.querySelector<HTMLButtonElement>(".workspace-hub-focus")!.click());
@@ -315,7 +346,7 @@ try {
   assert.equal(document.querySelector(".dashboard-date-banner"), null, "Focus Session has no day/date pill");
   assert.equal(document.querySelector(".focus-dashboard-pill-btn")!.textContent, "Workspace");
   await act(async () => document.querySelector<HTMLButtonElement>(".focus-dashboard-pill-btn")!.click());
-  assert.equal(focusDestination, "workspace", "Android returns to Workspace");
+  assert.equal(document.querySelector('.dashboard-section-title')!.textContent,'Workspace', "Focus opened from Workspace returns there");
   assert.equal(document.querySelector(".is-focus-mode"), null);
   const { deleteLocalWorkspace } = await server.ssrLoadModule("/src/lib/localWorkspace.ts");
   await deleteLocalWorkspace(accountId);

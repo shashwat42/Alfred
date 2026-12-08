@@ -4,7 +4,7 @@ import { Window } from "happy-dom";
 import { createServer } from "vite";
 
 const dom = new Window({ url: "http://localhost:5173/" });
-const names = ["window", "document", "navigator", "localStorage", "Event", "CustomEvent", "HTMLElement", "ResizeObserver", "IS_REACT_ACT_ENVIRONMENT"] as const;
+const names = ["window", "document", "navigator", "localStorage", "Event", "CustomEvent", "HTMLElement", "Element", "Node", "ResizeObserver", "IS_REACT_ACT_ENVIRONMENT"] as const;
 const previous = new Map(names.map(name => [name, Object.getOwnPropertyDescriptor(globalThis, name)]));
 for (const name of names) Object.defineProperty(globalThis, name, { configurable: true, writable: true, value: name === "IS_REACT_ACT_ENVIRONMENT" ? true : dom[name as keyof Window] });
 Object.defineProperty(navigator, "userAgent", { configurable: true, value: "Windows NT 10.0" });
@@ -68,19 +68,40 @@ try {
   assert.equal(document.querySelector('.desktop-settings-button')!.getAttribute("aria-current"),"page");
 
   const { UpcomingView } = await server.ssrLoadModule("/src/components/dashboard/UpcomingView.tsx");
-  let saves=0;let fail=true;
+  let fail=true;
   const long="A very long title that should remain readable when the Android cards stack, including several project details and action items";
-  const upcoming={scheduleItems:[{time:"23:59",topic:long,date:"2026-11-30"}],priorityTasks:[{_id:"one",task:long,priority:"high"}],onSaveQuickNote:async()=>{saves++;if(fail)throw Error("Unavailable");}};
+  let added="";
+  const upcoming={scheduleItems:[{time:"23:59",topic:long,date:"2026-11-30"}],priorityTasks:[{_id:"one",task:long,priority:"high"}],onAddNote:()=>{added="note";},onAddTask:()=>{added="task";},onAddSchedule:()=>{added="schedule";},onOpenFocusSession:()=>{added="focus";}};
   await render(UpcomingView,upcoming);
   assert.equal(document.querySelector(".upcoming-schedule-card-topic")!.textContent,long);
   assert.equal(document.querySelector(".upcoming-task-text")!.textContent,long);
-  const input=document.querySelector<HTMLInputElement>("#upcoming-quick-note")!;
-  await act(async()=>{Object.getOwnPropertyDescriptor(dom.HTMLInputElement.prototype,"value")!.set!.call(input,"Keep my draft");input.dispatchEvent(new dom.Event("input",{bubbles:true}));});
-  await act(async()=>document.querySelector("form")!.dispatchEvent(new dom.Event("submit",{bubbles:true,cancelable:true})));
-  assert.equal(input.value,"Keep my draft","Failed quick capture keeps its text");assert.equal(saves,1);
-  fail=false;
-  await act(async()=>document.querySelector("form")!.dispatchEvent(new dom.Event("submit",{bubbles:true,cancelable:true})));
-  assert.equal(input.value,"");assert.equal(saves,2);
+  assert.equal(document.querySelector("#upcoming-quick-note"),null,"Dashboard uses quick actions instead of the capture pill");
+  for(const [index,action] of ["note","schedule","task","focus"].entries()) {
+    await click('[aria-label="Quick add"]');
+    assert.equal(document.querySelector('[aria-label="Quick add"]')!.getAttribute("aria-expanded"),"true");
+    assert.equal(document.activeElement,document.querySelector('.overview-quick-actions button'));
+    await act(async()=>document.querySelectorAll<HTMLButtonElement>('.overview-quick-actions button')[index].click());
+    assert.equal(added,action);assert.equal(document.querySelector('[aria-label="Quick add"]')!.getAttribute("aria-expanded"),"false");
+  }
+  await click('[aria-label="Quick add"]');
+  await act(async()=>window.dispatchEvent(new dom.KeyboardEvent("keydown",{key:"Escape",bubbles:true,cancelable:true})));
+  assert.equal(document.activeElement,document.querySelector('[aria-label="Quick add"]'));
+  assert.equal(document.querySelector('[aria-label="Quick add"]')!.getAttribute("aria-expanded"),"false");
+  await click('[aria-label="Quick add"]');
+  const back=new dom.Event('alfred:back',{cancelable:true});await act(async()=>window.dispatchEvent(back));
+  assert.equal(back.defaultPrevented,true);assert.equal(document.querySelector('[aria-label="Quick add"]')!.getAttribute("aria-expanded"),"false");
+  await click('[aria-label="Quick add"]');
+  await act(async()=>document.body.dispatchEvent(new dom.PointerEvent('pointerdown',{bubbles:true})));
+  assert.equal(document.querySelector('[aria-label="Quick add"]')!.getAttribute("aria-expanded"),"false");
+
+  const { DashboardHeader } = await server.ssrLoadModule('/src/components/dashboard/DashboardHeader.tsx');
+  for(const name of ['Shashwat Singh','asdasdasdasdasdad','A'.repeat(180),'  asdasdasdasdasdad Singh','']) {
+    await render(DashboardHeader,{activeView:'home',homeName:name,onRefresh(){}});
+    const greeting=document.querySelector('.dashboard-greeting')!;
+    assert.ok(greeting.textContent!.endsWith(name.trim().split(/\s+/)[0]||'there'));
+    assert.equal(greeting.getAttribute('title'),greeting.textContent,'Full greeting remains available when visually clamped');
+    assert.ok(document.querySelector('.dashboard-title-actions .alfred-sync-button'),'Refresh stays in its own fixed action group');
+  }
   const { QuickCapture } = await server.ssrLoadModule("/src/components/dashboard/QuickCapture.tsx");
   fail=true;
   await render(QuickCapture, { onSave: async () => { if(fail)throw Error("Unavailable"); } });
@@ -139,7 +160,7 @@ try {
   assert.equal(document.querySelector(".Chat.has-active-conversation"),null);
   assert.ok(document.querySelector('button[aria-label="Start Voice Mode"]'));
 
-  console.log("PASS: Settings navigation, voice preferences, destinations, long titles, capture retry, logo-started voice mode, preserved drafts, and persistent Android conversation actions.");
+  console.log("PASS: Settings, dashboard quick actions and dismissal, long greetings, notes capture retry, and Android conversation actions.");
 } finally {
   await act(async()=>root.unmount());await server.close();await dom.happyDOM.abort();Reflect.deleteProperty(globalThis,"__calmChatHarness");
   for(const [name,descriptor] of previous) {if(descriptor)Object.defineProperty(globalThis,name,descriptor);else Reflect.deleteProperty(globalThis,name);}

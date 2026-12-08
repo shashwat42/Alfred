@@ -48,6 +48,7 @@ export default function Dashboard({ currentView = "home", onViewChange }: Dashbo
         if (focusTransitionRef.current) clearTimeout(focusTransitionRef.current);
     }, []);
     const focusSession = useFocusSession();
+    const { isRunning: isFocusTimerRunning, startTimer: startFocusTimer } = focusSession;
 
     // Keep 'now' updated regularly so current time and schedule filters advance in real-time
     const [now, setNow] = useState(() => new Date());
@@ -201,19 +202,21 @@ export default function Dashboard({ currentView = "home", onViewChange }: Dashbo
         }, 340);
     }, []);
 
+    const handleStartFocusSession = useCallback(() => {
+        if (!isFocusTimerRunning) startFocusTimer();
+        handleOpenFocusSession();
+    }, [isFocusTimerRunning, startFocusTimer, handleOpenFocusSession]);
+
     const handleReturnToDashboard = useCallback(() => {
         if (focusTransitionRef.current) clearTimeout(focusTransitionRef.current);
         setIsAbsorbing(false);
         setIsFocusSessionOpen(false);
-        if (isAndroid) {
-            if (onViewChange) onViewChange("workspace"); else setLocalView("workspace");
-        }
         setIsExpanding(true);
         focusTransitionRef.current = setTimeout(() => {
             focusTransitionRef.current = null;
             setIsExpanding(false);
         }, 380);
-    }, [isAndroid, onViewChange]);
+    }, []);
 
     useEffect(() => {
         const back = (event: Event) => {
@@ -248,6 +251,10 @@ export default function Dashboard({ currentView = "home", onViewChange }: Dashbo
             setLocalView("notes");
         }
     }, [openNote, onViewChange]);
+
+    const handleStartQuickNote = useCallback(() => {
+        handleOpenNoteFromUpcoming({ _id: "", title: "Quick note", content: "" });
+    }, [handleOpenNoteFromUpcoming]);
 
     const handleSaveQuickNote = useCallback(async (text: string) => {
         const quickNoteRegex = /^Quick Note(?:\s+(\d+))?$/i;
@@ -300,7 +307,7 @@ export default function Dashboard({ currentView = "home", onViewChange }: Dashbo
         <section className={`Dashboard ${isFocusSessionOpen ? "is-focus-mode" : ""} ${isAbsorbing ? "is-absorbing-mode" : ""}`}>
             {isFocusSessionOpen ? (
                 <FocusSession
-                    returnDestination={isAndroid ? "Workspace" : "Dashboard"}
+                    returnDestination={activeView === "workspace" ? "Workspace" : "Dashboard"}
                     onReturn={handleReturnToDashboard}
                     focusSession={focusSession}
                 />
@@ -352,19 +359,17 @@ export default function Dashboard({ currentView = "home", onViewChange }: Dashbo
                     {(tasksLoadError || scheduleLoadError || notesLoadError || refreshError) && <ErrorState message={tasksLoadError || scheduleLoadError || notesLoadError || refreshError || "Refresh failed"} retry={() => void refreshAll()} />}
                     {activeView === "home" && tasksLoaded && scheduleLoaded && notesLoaded && (!(tasksLoadError || scheduleLoadError || notesLoadError) || activeTasks.length + activeTodaySchedule.length + activeRecentNotes.length > 0) && (
                         <UpcomingView
-                            hideEmptyCards={isAndroid}
-                            showEmptyArt={showEmptyArt}
+                            isEmpty={showEmptyArt}
                             scheduleItems={activeTodaySchedule}
                             priorityTasks={activeTasks}
                             currentMinutes={currentMinutes}
-                            recentNotes={activeRecentNotes}
-                            hasNotes={activeNotes.length > 0}
+                            recentNotes={activeRecentNotes.length ? activeRecentNotes : activeNotes.slice(0, 4)}
                             onOpenNote={handleOpenNoteFromUpcoming}
-                            onSaveQuickNote={handleSaveQuickNote}
+                            onAddNote={handleStartQuickNote}
                             onAddTask={handleStartNewTask}
                             onAddSchedule={handleStartNewSchedule}
                             onNavigate={handleViewChange}
-                            onOpenFocusSession={isAndroid ? undefined : handleOpenFocusSession}
+                            onOpenFocusSession={handleStartFocusSession}
                             focusTime={focusSession.isRunning ? formatTimeMMSS(focusSession.remainingSeconds) : undefined}
                         />
                     )}

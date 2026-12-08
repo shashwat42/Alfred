@@ -69,6 +69,7 @@ function DashboardHeaderComponent({
     const isAndroid = useMobileLayout();
     const now = new Date();
     const greeting = now.getHours() < 12 ? "Good morning" : now.getHours() < 18 ? "Good afternoon" : "Good evening";
+    const homeGreeting = `${greeting}, ${homeName.trim().split(/\s+/)[0] || "there"}`;
     const formattedLastRefresh = lastRefreshedAt
         ? `Last updated: ${lastRefreshedAt.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}`
         : "Refresh dashboard";
@@ -90,7 +91,7 @@ function DashboardHeaderComponent({
                 {activeView === "home" && <p className="overview-date">{now.toLocaleDateString(undefined, { weekday: "long", month: "long", day: "numeric" })}</p>}
                 <div className="dashboard-title-row">
                 <h2 className="dashboard-section-title">
-                    {activeView === "home" && `${greeting}, ${homeName.split(" ")[0] || "there"}`}
+                    {activeView === "home" && <span className="dashboard-greeting" title={homeGreeting} aria-label={homeGreeting}>{homeGreeting}</span>}
                     {activeView === "workspace" && "Workspace"}
                     {activeView === "schedule" && "Schedule"}
                     {(activeView === "tasks" || activeView === "todo") && "Tasks"}
