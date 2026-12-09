@@ -15,6 +15,7 @@ import { DashboardHeader } from "./dashboard/DashboardHeader.tsx";
 import { WorkspaceView } from "./dashboard/WorkspaceView.tsx";
 import { UpcomingView } from "./dashboard/UpcomingView.tsx";
 import { ScheduleTimelineView } from "./dashboard/ScheduleTimelineView.tsx";
+import { ScheduleCalendarView } from "./dashboard/ScheduleCalendarView.tsx";
 import { TodoView } from "./dashboard/TodoView.tsx";
 import { NotesView } from "./dashboard/NotesView.tsx";
 import { SettingsView } from "./dashboard/SettingsView.tsx";
@@ -98,6 +99,7 @@ export default function Dashboard({ currentView = "home", onViewChange }: Dashbo
         scheduleDate,
         todaySchedule,
         timelineSchedule,
+        scheduleItems,
         hasSchedules,
         newScheduleTime,
         setNewScheduleTime,
@@ -158,6 +160,10 @@ export default function Dashboard({ currentView = "home", onViewChange }: Dashbo
         notesError,
         isLoading: notesLoading, loadError: notesLoadError, hasLoaded: notesLoaded,
     } = useNotes(accountId);
+    const noteParentView = useRef<"home" | "notes">("notes");
+    useEffect(() => {
+        if (activeView !== "notes" && activeView !== "mails") setActiveNote(null);
+    }, [activeView, setActiveNote]);
 
     const {
         isRefreshing,
@@ -238,6 +244,7 @@ export default function Dashboard({ currentView = "home", onViewChange }: Dashbo
     }, [onViewChange, setActiveNote]);
 
     const handleOpenNoteFromUpcoming = useCallback((note: NoteItem) => {
+        noteParentView.current = "home";
         void openNote(note);
         if (onViewChange) {
             onViewChange("notes");
@@ -292,10 +299,10 @@ export default function Dashboard({ currentView = "home", onViewChange }: Dashbo
     }, [isTaskDialogOpen, isScheduleDialogOpen, isCalendarOpen, setIsTaskDialogOpen, setIsScheduleDialogOpen, setIsCalendarOpen]);
 
     useEffect(() => {
-        if (activeView === "schedule" && scheduleDate === todayDateStr && currentHourRef.current) {
+        if (activeView === "schedule" && showScheduleTimeline && scheduleDate === todayDateStr && currentHourRef.current) {
             currentHourRef.current.scrollIntoView({ block: "center", behavior: "smooth" });
         }
-    }, [activeView, scheduleDate, todayDateStr, currentHourRef]);
+    }, [activeView, showScheduleTimeline, scheduleDate, todayDateStr, currentHourRef]);
 
     return (
         <section className={`Dashboard ${isFocusSessionOpen ? "is-focus-mode" : ""} ${isAbsorbing ? "is-absorbing-mode" : ""}`}>
@@ -369,7 +376,7 @@ export default function Dashboard({ currentView = "home", onViewChange }: Dashbo
                     )}
 
                     {activeView === "schedule" && scheduleLoaded && (!scheduleLoadError || activeTimelineSchedule.length > 0) && (
-                        <ScheduleTimelineView
+                        showScheduleTimeline ? <ScheduleTimelineView
                             showEmptyArt={showEmptyArt}
                             presentation={showScheduleTimeline ? "timeline" : "list"}
                             activeTimelineSchedule={activeTimelineSchedule}
@@ -379,7 +386,9 @@ export default function Dashboard({ currentView = "home", onViewChange }: Dashbo
                             currentHourRef={currentHourRef}
                             handleDeleteSchedule={handleDeleteSchedule}
                             onEditSchedule={handleEditSchedule}
-                        />
+                        /> : <ScheduleCalendarView selectedDate={scheduleSelectedDate} today={todayDateStr}
+                            items={accountId ? scheduleItems : EMPTY_ARRAY} onSelectDate={setScheduleSelectedDate}
+                            onEditSchedule={handleEditSchedule} onDeleteSchedule={handleDeleteSchedule} />
                     )}
 
                     {(activeView === "tasks" || activeView === "todo") && tasksLoaded && (!tasksLoadError || activeTasks.length > 0) && (
@@ -401,11 +410,18 @@ export default function Dashboard({ currentView = "home", onViewChange }: Dashbo
                             notes={activeNotes}
                             activeNote={activeNote}
                             onSelectNote={(note) => {
+                                noteParentView.current = "notes";
                                 void openNote(note);
                             }}
                             onSaveNote={saveNote}
                             onDeleteNote={deleteNote}
-                            onBackToList={() => setActiveNote(null)}
+                            onBackToList={() => {
+                                setActiveNote(null);
+                                if (noteParentView.current === "home") {
+                                    if (onViewChange) onViewChange("home"); else setLocalView("home");
+                                }
+                                noteParentView.current = "notes";
+                            }}
                         />
                     )}
 

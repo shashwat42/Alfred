@@ -329,6 +329,7 @@ export function useSchedule(accountId: string | undefined, todayDateStr: string)
         scheduleDate,
         todaySchedule,
         timelineSchedule,
+        scheduleItems: allSchedules?.accountId === accountId ? allSchedules?.items ?? [] : [],
         hasSchedules: allSchedules && allSchedules.accountId === accountId ? allSchedules.items.length > 0 : null,
         newScheduleTime,
         setNewScheduleTime,

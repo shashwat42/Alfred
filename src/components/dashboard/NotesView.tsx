@@ -20,6 +20,7 @@ import {
     Redo2,
     X,
     MoreVertical,
+    CircleCheck,
 } from "lucide-react";
 import type { NoteItem } from "../../types/notes.ts";
 
@@ -37,7 +38,7 @@ const PRESET_FONT_SIZES = [12, 14, 15, 16, 18, 20, 24];
 
 function sanitizeForPreview(htmlOrText: string): string[] {
     const plain = notePlainText(htmlOrText);
-    return plain ? plain.split("\n").map(line => line.trim()).slice(0, 3) : [];
+    return plain ? plain.split("\n").map(line => line.trim()).slice(0, 12) : [];
 }
 
 export function NotesView({
@@ -50,6 +51,25 @@ export function NotesView({
     operationError,
 }: NotesViewProps) {
     const [searchQuery, setSearchQuery] = useState("");
+    const [selectionMode, setSelectionMode] = useState(false);
+    const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
+    const [deletingSelection, setDeletingSelection] = useState(false);
+    const toggleSelection = (id: string) => setSelectedIds(previous => {
+        const next = new Set(previous);
+        if (next.has(id)) next.delete(id); else next.add(id);
+        return next;
+    });
+    useEffect(() => {
+        if (!selectionMode || activeNote) return;
+        const back = (event: Event) => {
+            if (event.defaultPrevented) return;
+            event.preventDefault(); setSelectionMode(false); setSelectedIds(new Set());
+        };
+        const escape = (event: KeyboardEvent) => { if (event.key === "Escape") back(event); };
+        window.addEventListener("alfred:back", back, true);
+        window.addEventListener("keydown", escape);
+        return () => { window.removeEventListener("alfred:back", back, true); window.removeEventListener("keydown", escape); };
+    }, [selectionMode, activeNote]);
 
     // Editor local state
     const [editId, setEditId] = useState<string | undefined>(activeNote?._id);
@@ -473,10 +493,11 @@ export function NotesView({
     // Group notes by month
     const groupedNotes = useMemo(() => {
         const groups: { [key: string]: NoteItem[] } = {};
-        for (const note of filteredNotes) {
+        const timestamp = (note: NoteItem) => new Date(note.updatedAt || note.createdAt || 0).getTime() || 0;
+        for (const note of [...filteredNotes].sort((a, b) => timestamp(b) - timestamp(a))) {
             const dateStr = note.updatedAt || note.createdAt;
             const date = dateStr ? new Date(dateStr) : new Date(0);
-            const monthLabel = dateStr ? date.toLocaleDateString("en-US", { month: "short" }) : "Recent";
+            const monthLabel = dateStr && !Number.isNaN(date.getTime()) ? date.toLocaleDateString(undefined, { month: "long", year: "numeric" }) : "Recent";
             if (!groups[monthLabel]) {
                 groups[monthLabel] = [];
             }
@@ -643,15 +664,23 @@ export function NotesView({
     // Notes Card Gallery View
     // ----------------------------------------------------
     return (
-        <div key="notes-gallery" className="notes-gallery-wrapper">
+        <div key="notes-gallery" className={`notes-gallery-wrapper ${selectionMode ? "is-selecting-notes" : ""}`}>
             {/* Gallery Top Action Bar */}
             <div className="notes-gallery-top-bar">
                 <div className="notes-gallery-title-wrap">
-                    <h3 className="notes-gallery-title">Your notes</h3>
+                    <h3 className="notes-gallery-title" aria-live="polite">{selectionMode ? `${notes.filter(note => selectedIds.has(note._id)).length} selected` : "Your notes"}</h3>
                     <span className="notes-count-badge">{filteredNotes.length}</span>
                 </div>
 
                 <div className="notes-gallery-actions">
+                    {selectionMode ? <>
+                        <button type="button" className="notes-gallery-icon-btn" disabled={deletingSelection || filteredNotes.length === 0} onClick={() => {
+                            const allSelected = filteredNotes.every(note => selectedIds.has(note._id));
+                            setSelectedIds(previous => { const next = new Set(previous); filteredNotes.forEach(note => { if (allSelected) next.delete(note._id); else next.add(note._id); }); return next; });
+                        }}>{filteredNotes.length > 0 && filteredNotes.every(note => selectedIds.has(note._id)) ? "Deselect all" : "Select all"}</button>
+                        <button type="button" className="notes-gallery-icon-btn" disabled={deletingSelection} onClick={() => { setSelectionMode(false); setSelectedIds(new Set()); }}>Cancel</button>
+                    </> : <>
+                    <button type="button" className="notes-gallery-icon-btn" aria-label="Select notes" onClick={() => setSelectionMode(true)}><CircleCheck size={20} /></button>
                     <button
                         type="button"
                         className="notes-gallery-icon-btn highlight-add-btn"
@@ -661,6 +690,7 @@ export function NotesView({
                         <Plus size={20} />
                         <span>New note</span>
                     </button>
+                    </>}
                 </div>
             </div>
 
@@ -690,17 +720,19 @@ export function NotesView({
                                             className="note-card-item"
                                             role="button"
                                             tabIndex={0}
-                                            aria-label={`Open note: ${displayTitle}`}
+                                            aria-label={`${selectionMode ? "Select" : "Open note:"} ${displayTitle}`}
+                                            aria-pressed={selectionMode ? selectedIds.has(note._id) : undefined}
                                             onKeyDown={(event) => {
                                                 if (event.target === event.currentTarget && (event.key === "Enter" || event.key === " ")) {
                                                     event.preventDefault();
-                                                    onSelectNote(note);
+                                                    if (selectionMode) toggleSelection(note._id); else onSelectNote(note);
                                                 }
                                             }}
-                                            onClick={() => onSelectNote(note)}
+                                            onClick={() => { if (selectionMode) toggleSelection(note._id); else onSelectNote(note); }}
                                         >
                                             {/* Preview Card Box */}
                                             <div className="note-card-box" data-details={`${displayTitle}\n${sanitizeForPreview(note.content || "").join("\n")}`}>
+                                                {selectionMode && <span className={`note-selection-circle ${selectedIds.has(note._id) ? "is-selected" : ""}`} aria-hidden="true">{selectedIds.has(note._id) && <Check size={17} />}</span>}
                                                 <div className="note-card-content-preview">
                                                     {previewLines.length > 0 ? (
                                                         previewLines.map((line, idx) => (
@@ -712,7 +744,7 @@ export function NotesView({
                                                         <span className="note-preview-empty">Empty note</span>
                                                     )}
                                                 </div>
-                                                <button
+                                                {!selectionMode && <button
                                                     type="button"
                                                     className="note-card-delete-quick-btn"
                                                     onClick={(e) => {
@@ -722,9 +754,10 @@ export function NotesView({
                                                         }
                                                     }}
                                                     title="Delete note"
+                                                    aria-label={`Delete note: ${displayTitle}`}
                                                 >
                                                     <Trash2 size={14} />
-                                                </button>
+                                                </button>}
                                             </div>
 
                                             {/* Note Info Underneath Card */}
@@ -733,7 +766,7 @@ export function NotesView({
                                                     {displayTitle}
                                                 </h4>
                                                 <span className="note-card-date">{displayDate}</span>
-                                                <button type="button" className="note-card-edit-btn" aria-label={`Edit note: ${displayTitle}`} title="Edit note" onClick={(event) => { event.stopPropagation(); onSelectNote(note); }}><SquarePen size={17} /></button>
+                                                {!selectionMode && <button type="button" className="note-card-edit-btn" aria-label={`Edit note: ${displayTitle}`} title="Edit note" onClick={(event) => { event.stopPropagation(); onSelectNote(note); }}><SquarePen size={17} /></button>}
                                             </div>
                                         </div>
                                     );
@@ -743,8 +776,17 @@ export function NotesView({
                     ))
                 )}
             </div>
-
-
+            {selectionMode && <div className="notes-selection-toolbar"><button type="button" className="notes-gallery-icon-btn" disabled={deletingSelection || !notes.some(note => selectedIds.has(note._id))} onClick={async () => {
+                const ids = notes.filter(note => selectedIds.has(note._id)).map(note => note._id);
+                if (!window.confirm(`Delete ${ids.length} ${ids.length === 1 ? "note" : "notes"}?`)) return;
+                setDeletingSelection(true);
+                try {
+                    const remaining = new Set(ids);
+                    for (const id of ids) if (await onDeleteNote(id)) remaining.delete(id);
+                    setSelectedIds(remaining);
+                    if (!remaining.size) setSelectionMode(false);
+                } finally { setDeletingSelection(false); }
+            }}><Trash2 size={20} />{deletingSelection ? "Deleting…" : "Delete selected"}</button></div>}
         </div>
     );
 }

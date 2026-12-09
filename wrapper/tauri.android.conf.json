@@ -1,10 +1,10 @@
 {
   "$schema": "../node_modules/@tauri-apps/cli/config.schema.json",
   "identifier": "com.alfred.app",
-  "version": "1.2.6",
+  "version": "1.2.7",
   "bundle": {
     "android": {
-      "versionCode": 1038
+      "versionCode": 1039
     }
   },
   "build": {

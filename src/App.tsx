@@ -30,13 +30,29 @@ const App = () => {
   const [currentView, setCurrentView] = useState<DashboardView>("home");
   const [mobileTab, setMobileTab] = useState<MobileTab>("assistant");
   const [voiceHeaderState, setVoiceHeaderState] = useState<VoiceHeaderState | null>(null);
+  const [assistantHeaderTarget, setAssistantHeaderTarget] = useState<HTMLDivElement | null>(null);
+  type Screen = { tab: MobileTab; view: DashboardView };
+  const navigation = useRef<Screen[]>([{ tab: "assistant", view: "home" }]);
+  const [noteOpen, setNoteOpen] = useState(false);
+  const navigateTo = useCallback((view: DashboardView | "assistant") => {
+    const target: Screen = { tab: view === "assistant" ? "assistant" : "dashboard", view: view === "assistant" ? "home" : view };
+    const isRoot = view === "assistant" || ["home", "workspace", "settings"].includes(view);
+    if (isRoot) navigation.current = [target];
+    else {
+      const parent = navigation.current[0];
+      // Child pages belong to their entry section, never to the last sibling visited.
+      const root: Screen = parent.tab === "dashboard" && ["home", "workspace"].includes(parent.view)
+        ? parent : { tab: "dashboard", view: "workspace" };
+      navigation.current = [root, target];
+    }
+    setMobileTab(target.tab); setCurrentView(target.view);
+  }, []);
   useEffect(() => {
-    const open = () => navigateSafely(() => { setMobileTab("dashboard"); setCurrentView("schedule"); });
+    const open = () => navigateSafely(() => { navigateTo("schedule"); });
     window.addEventListener(NOTIFICATION_OPEN_EVENT, open);
     return () => window.removeEventListener(NOTIFICATION_OPEN_EVENT, open);
-  }, []);
-  const [swipeDirection, setSwipeDirection] = useState<"next" | "previous" | null>(null);
-  const swipeAnimationTimerRef = useRef<number | null>(null);
+  }, [navigateTo]);
+  const mainRef = useRef<HTMLElement | null>(null);
 
   // Release microphone if user navigates away from assistant tab on mobile, but preserve active voice mode
   useEffect(() => {
@@ -55,27 +71,19 @@ const App = () => {
     const next = !isSidebarCollapsed;
     saveAccountPreferences({ sidebarCollapsed: next }); setIsSidebarCollapsed(next);
   }, [isSidebarCollapsed]);
-  const navigation = useRef<{ tab: MobileTab; view: DashboardView }[]>([]);
-  const lastScreen = useRef({ tab: mobileTab, view: currentView });
-  const returning = useRef(false);
-  const [noteOpen, setNoteOpen] = useState(false);
   useEffect(() => {
-    navigation.current = [];
-  }, [session?.account.id]);
-  useEffect(() => {
-    const last = lastScreen.current;
-    if (last.tab === mobileTab && last.view === currentView) return;
-    if (!returning.current) navigation.current.push(last);
-    returning.current = false; lastScreen.current = { tab: mobileTab, view: currentView };
-  }, [mobileTab, currentView]);
+    if (!isAndroidDevice || !mainRef.current || window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) return;
+    const content = mainRef.current.querySelector<HTMLElement>(mobileTab === "assistant" ? ":scope > .Chat" : ":scope > .Dashboard");
+    const animation = content?.animate?.([{ opacity: .4, transform: "translateY(8px)" }, { opacity: 1, transform: "translateY(0)" }], { duration: 220, easing: "cubic-bezier(.2,.8,.2,1)" });
+    return () => animation?.cancel();
+  }, [mobileTab, currentView, isAndroidDevice]);
   useEffect(() => {
     const back = (event: Event) => {
       if (event.defaultPrevented) return;
       const dialog = document.querySelector<HTMLDialogElement>("dialog[open]");
       if (dialog) { dialog.dispatchEvent(new Event("cancel", { cancelable: true })); event.preventDefault(); return; }
-      const previous = navigation.current.pop();
-      const target = previous ?? { tab: "dashboard", view: "home" };
-      returning.current = lastScreen.current.tab !== target.tab || lastScreen.current.view !== target.view;
+      if (navigation.current.length > 1) navigation.current.pop();
+      const target = navigation.current[navigation.current.length - 1];
       setMobileTab(target.tab); setCurrentView(target.view);
       event.preventDefault();
     };
@@ -88,13 +96,13 @@ const App = () => {
     const navigate = (event: Event) => {
       const view = (event as CustomEvent<string>).detail;
       navigateSafely(() => {
-        if (view === "assistant") { setMobileTab("assistant"); setIsSidebarCollapsed(false); }
-        else if (["home", "tasks", "notes", "schedule"].includes(view)) { setMobileTab("dashboard"); setCurrentView(view as DashboardView); }
+        if (view === "assistant") { navigateTo("assistant"); setIsSidebarCollapsed(false); }
+        else if (["home", "tasks", "notes", "schedule"].includes(view)) { navigateTo(view as DashboardView); }
       });
     };
     window.addEventListener("alfred:tour-navigate", navigate);
     return () => window.removeEventListener("alfred:tour-navigate", navigate);
-  }, []);
+  }, [navigateTo]);
 
   const [chatResetSignal, setChatResetSignal] = useState(0);
 
@@ -129,7 +137,7 @@ const App = () => {
         const { listen } = await import("@tauri-apps/api/event");
         unlisten = await listen<string>("alfred:navigate", (event) => {
           if (event.payload === "settings") {
-            navigateSafely(() => { setMobileTab("dashboard"); setCurrentView("settings"); });
+            navigateSafely(() => { navigateTo("settings"); });
           }
         });
       } catch {
@@ -139,7 +147,7 @@ const App = () => {
     void setupTauriListener();
 
     const handleLocalSettingsOpen = () => {
-      navigateSafely(() => { setMobileTab("dashboard"); setCurrentView("settings"); });
+      navigateSafely(() => { navigateTo("settings"); });
     };
     window.addEventListener("alfred:open_settings", handleLocalSettingsOpen);
 
@@ -147,31 +155,20 @@ const App = () => {
       if (unlisten) unlisten();
       window.removeEventListener("alfred:open_settings", handleLocalSettingsOpen);
     };
-  }, []);
+  }, [navigateTo]);
 
   const handleGoHome = () => {
-    navigateSafely(() => { setCurrentView("home"); setMobileTab("dashboard"); });
+    navigateSafely(() => { navigateTo("home"); });
   };
 
   const handleMobileNavigate = (destination: MobileNavDestination) => {
     navigateSafely(() => {
-      if (destination === "assistant") {
-        setIsSidebarCollapsed(false);
-        setMobileTab("assistant");
-      } else {
-        setMobileTab("dashboard");
-        setCurrentView(destination === "dashboard" ? "home" : destination);
-      }
+      if (destination === "assistant") setIsSidebarCollapsed(false);
+      navigateTo(destination === "dashboard" ? "home" : destination);
     });
   };
 
   const touchStartRef = useRef<{ x: number; y: number; time: number } | null>(null);
-
-  useEffect(() => () => {
-    if (swipeAnimationTimerRef.current !== null) {
-      window.clearTimeout(swipeAnimationTimerRef.current);
-    }
-  }, []);
 
   const isInteractiveOrScrollable = (target: HTMLElement | null): boolean => {
     if (!target) return false;
@@ -240,15 +237,6 @@ const App = () => {
       const nextDestination = mobileNavOrder[nextIndex];
 
       if (nextDestination !== activeDestination) {
-        const direction = deltaX < 0 ? "next" : "previous";
-        setSwipeDirection(direction);
-        if (swipeAnimationTimerRef.current !== null) {
-          window.clearTimeout(swipeAnimationTimerRef.current);
-        }
-        swipeAnimationTimerRef.current = window.setTimeout(() => {
-          setSwipeDirection(null);
-          swipeAnimationTimerRef.current = null;
-        }, 360);
         handleMobileNavigate(nextDestination);
       }
     }
@@ -266,7 +254,7 @@ const App = () => {
       onTouchCancel={handleTouchCancel}
     >
       {!isAndroidDevice && <Header onGoHome={handleGoHome} />}
-      {isAndroidDevice && <AndroidAppHeader assistantActive={mobileTab === "assistant"} onGoHome={handleGoHome} />}
+      {isAndroidDevice && <AndroidAppHeader assistantActive={mobileTab === "assistant"} onGoHome={handleGoHome} onAssistantHeaderMount={setAssistantHeaderTarget} />}
       <HoldDetails />
 
       {/* Top Black Header with Alfred Branding (Android/Mobile only, consistent across destinations) */}
@@ -306,12 +294,12 @@ const App = () => {
         </div>
       ) : (
         <>
-          <main className={`Main mobile-tab-${mobileTab} ${swipeDirection ? `mobile-swipe-${swipeDirection}` : ""} ${isSidebarCollapsed ? "sidebar-collapsed" : ""}`}>
+          <main ref={mainRef} className={`Main mobile-tab-${mobileTab} ${isSidebarCollapsed ? "sidebar-collapsed" : ""}`}>
             {!isAndroidDevice && <DesktopNav active={mobileTab === "assistant" ? "assistant" : currentView} onNavigate={view => navigateSafely(() => {
-              if (view === "assistant") setMobileTab("assistant");
-              else { setMobileTab("dashboard"); setCurrentView(view); }
+              navigateTo(view);
             })} />}
             <Chat
+              androidHeaderTarget={assistantHeaderTarget}
               key={`${session?.account.id}-${chatResetSignal}`}
               isCollapsed={false}
               isNavigationCollapsed={!isAndroidDevice && isSidebarCollapsed}
@@ -321,10 +309,10 @@ const App = () => {
               isActiveView={mobileTab === "assistant"}
               onVoiceStateChange={setVoiceHeaderState}
               onOpenSettings={() => {
-                navigateSafely(() => { setMobileTab("dashboard"); setCurrentView("settings"); });
+                navigateSafely(() => { navigateTo("settings"); });
               }}
             />
-            <Dashboard key={session?.account.id} currentView={currentView} onViewChange={setCurrentView} />
+            <Dashboard key={session?.account.id} currentView={currentView} onViewChange={navigateTo} />
           </main>
           {isAndroidDevice && !noteOpen && <MobileBottomNav
             activeDestination={mobileTab === "assistant" ? "assistant" : currentView === "home" ? "dashboard" : currentView === "settings" ? "settings" : "workspace"}

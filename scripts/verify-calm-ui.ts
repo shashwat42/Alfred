@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { act, createElement } from "react";
+import { act, createElement, Fragment, useState } from "react";
 import { Window } from "happy-dom";
 import { createServer } from "vite";
 
@@ -8,11 +8,11 @@ const names = ["window", "document", "navigator", "localStorage", "Event", "Cust
 const previous = new Map(names.map(name => [name, Object.getOwnPropertyDescriptor(globalThis, name)]));
 for (const name of names) Object.defineProperty(globalThis, name, { configurable: true, writable: true, value: name === "IS_REACT_ACT_ENVIRONMENT" ? true : dom[name as keyof Window] });
 Object.defineProperty(navigator, "userAgent", { configurable: true, value: "Windows NT 10.0" });
-const chatHarness = { turns:0, cancels:0, level:null as null | ((level:number) => void), reply:null as null | ((value: unknown) => void), reject:null as null | ((error: Error) => void) };
+const chatHarness = { turns:0, cancels:0, level:null as null | ((level:number) => void), reply:null as null | ((value: unknown) => void), reject:null as null | ((error: Error) => void), resolve:null as null | ((value: unknown) => void), ready:null as null | (()=>void), delayReady:false };
 Object.assign(globalThis, { __calmChatHarness:chatHarness });
 const mocks: Record<string, string> = {
   "/lib/aiChat.ts": 'export const boundVoiceResources=x=>x;export const buildSafeChatContext=x=>x;export const sendChatMessage=()=>new Promise(resolve=>{globalThis.__calmChatHarness.reply=resolve;});',
-  "/lib/audioRecorder.ts": 'const h=globalThis.__calmChatHarness;export const audioRecorder={addLevelListener:callback=>{h.level=callback;return()=>{h.level=null;};},recordTurn:()=>{h.turns++;return new Promise((resolve,reject)=>{h.reject=reject;});},cancel:()=>{h.cancels++;h.reject?.(new Error("Recording cancelled"));h.reject=null;}};',
+  "/lib/audioRecorder.ts": 'const h=globalThis.__calmChatHarness;export const audioRecorder={addLevelListener:callback=>{h.level=callback;return()=>{h.level=null;};},recordTurn:config=>{h.turns++;h.ready=config.onRecordingStarted;if(!h.delayReady)h.ready?.();return new Promise((resolve,reject)=>{h.resolve=resolve;h.reject=reject;});},cancel:()=>{h.cancels++;h.reject?.(new Error("Recording cancelled"));h.reject=null;}};',
 
   "/auth/authContext.ts": 'export const useAuth=()=>({session:null,loading:false,error:null,loginWithGoogle:async()=>{},logout(){}});',
   "/auth/auth.ts": 'export const isTauri=()=>true; export const getSession=()=>null; export const AUTH_CHANGE_EVENT="auth";',
@@ -123,9 +123,14 @@ try {
   await act(async()=>document.querySelector("form")!.dispatchEvent(new dom.Event("submit",{bubbles:true,cancelable:true})));
   assert.equal(capture.value,"");
   const { default: Chat } = await server.ssrLoadModule("/src/components/Chat.tsx");
+  const { AndroidAppHeader } = await server.ssrLoadModule("/src/components/AndroidAppHeader.tsx");
   let homeVisits=0;
-  await render(Chat,{onGoHome:()=>{homeVisits++;}});
-  await click('.chat-android-brand');
+  function SharedAssistant() {
+    const [target,setTarget]=useState<HTMLDivElement|null>(null);
+    return createElement(Fragment,null,createElement(AndroidAppHeader,{assistantActive:true,onGoHome:()=>{homeVisits++;},onAssistantHeaderMount:setTarget}),createElement(Chat,{androidHeaderTarget:target}));
+  }
+  await render(SharedAssistant);
+  await click('.android-header-home');
   assert.equal(homeVisits,1,"Centered Android brand opens the Dashboard");
   assert.equal(document.querySelector('.chat-start-logo img'),null,"Android starts with a waveform rather than a second logo");
   assert.ok(document.querySelector('.chat-start-logo .chat-start-waveform'));
@@ -181,6 +186,36 @@ try {
   await act(async()=>chatHarness.level?.(1));
   assert.equal(document.querySelector('.chat-top-header .voice-waveform'),null,'Microphone levels cannot activate the muted status');
   await click('[aria-label="Unmute microphone"]');
+  await act(async()=>{await new Promise(resolve=>setTimeout(resolve,300));});
+  for (const platform of ['Android','Windows NT 10.0']) {
+    Object.defineProperty(navigator,'userAgent',{configurable:true,value:platform});
+    for(let turn=0;turn<2;turn++) {
+      const turns=chatHarness.turns;
+      await act(async()=>chatHarness.resolve?.({audio:new Blob(['capture'],{type:'audio/wav'}),durationMs:700}));
+      assert.ok(document.querySelector('.state-thinking'),'Reply waits in Thinking');
+      chatHarness.delayReady=true;
+      await act(async()=>chatHarness.reply?.({message:{content:'Continuous reply '+turn}}));
+      await act(async()=>{await new Promise(resolve=>setTimeout(resolve,450));});
+      assert.equal(chatHarness.turns,turns+1,'Each reply automatically requests the next recording on '+platform);
+      assert.ok(document.querySelector('.state-starting'),'Microphone startup does not falsely show Listening');
+      await act(async()=>chatHarness.ready?.());
+      assert.ok(document.querySelector('.state-listening .voice-waveform[data-active="true"]'),'Listening appears after capture is ready');
+    }
+  }
+  chatHarness.delayReady=false;
+  const voiceDraft=document.querySelector<HTMLTextAreaElement>('textarea[aria-label="Ask Alfred while in Voice Mode"]')!;
+  await act(async()=>{
+    Object.getOwnPropertyDescriptor(dom.HTMLTextAreaElement.prototype,'value')!.set!.call(voiceDraft,'A typed voice-mode turn');
+    voiceDraft.dispatchEvent(new dom.Event('input',{bubbles:true}));
+  });
+  const beforeTypedReply=chatHarness.turns;
+  await act(async()=>document.querySelector('form')!.dispatchEvent(new dom.Event('submit',{bubbles:true,cancelable:true})));
+  await act(async()=>{await new Promise(resolve=>setTimeout(resolve,300));});
+  assert.equal(chatHarness.turns,beforeTypedReply,'Typing a turn does not restart capture while the response is pending');
+  await act(async()=>chatHarness.reply?.({message:{content:'Typed reply'}}));
+  await act(async()=>{await new Promise(resolve=>setTimeout(resolve,300));});
+  assert.equal(chatHarness.turns,beforeTypedReply+1,'Capture resumes after a typed reply as well');
+  assert.ok(document.querySelector('.state-listening .voice-waveform[data-active="true"]'));
   await click('button[aria-label="Stop Voice Mode"]');
   await click('button[aria-label="New chat"]');
   assert.equal(document.querySelector(".Chat.has-active-conversation"),null);

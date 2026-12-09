@@ -18,6 +18,7 @@ export class AudioRecorder {
   private stream: MediaStream | null = null;
   private mediaRecorder: MediaRecorder | null = null;
   private audioContext: AudioContext | null = null;
+  private sourceNode: MediaStreamAudioSourceNode | null = null;
   private analyserNode: AnalyserNode | null = null;
   private animationFrameId: number | null = null;
   private maxDurationTimer: ReturnType<typeof setTimeout> | null = null;
@@ -104,9 +105,14 @@ export class AudioRecorder {
     this.turnAutoStopping = false;
     this.recordedChunks = [];
     this.activeConfig = config;
-    this.cleanupAudioNodes();
+    this.cleanupAudioNodes(config.reuseAudioContext);
 
     try {
+      // Start activation in the original click, before permission/IPC awaits.
+      // Subsequent hands-free turns reuse this context instead of requiring
+      // activation again after the asynchronous assistant response.
+      const contextReady = config.reuseAudioContext ? this.resumeAudioContext() : null;
+      void contextReady?.catch(() => {});
       window.dispatchEvent(new Event("alfred:pause-playback"));
       // Desktop WebViews require explicit native consent before microphone capture.
       if ("__TAURI_INTERNALS__" in window && desktopPlatform(navigator.userAgent) !== null) {
@@ -135,26 +141,17 @@ export class AudioRecorder {
 
       // 2. Set up live volume metering with Web Audio AnalyserNode
       try {
-        const AudioContextClass =
-          window.AudioContext ||
-          (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
-
-        const ctx = new AudioContextClass();
-        this.audioContext = ctx;
-        // getUserMedia/model loading can outlast the original click. A suspended
-        // context reports only silence, so turn detection would never complete.
-        if (ctx.state === "suspended") await ctx.resume();
+        await (contextReady ?? this.resumeAudioContext());
         if (captureGeneration !== this.captureGeneration) {
           throw new AudioRecorderError("UNKNOWN", "Recording cancelled");
         }
-        const source = ctx.createMediaStreamSource(stream);
-        const analyser = ctx.createAnalyser();
+        const source = this.audioContext!.createMediaStreamSource(stream);
+        this.sourceNode = source;
+        const analyser = this.audioContext!.createAnalyser();
         analyser.fftSize = 256;
         analyser.smoothingTimeConstant = 0.3;
         source.connect(analyser);
         this.analyserNode = analyser;
-
-        this.startLevelMonitoring();
       } catch (analyserError) {
         if (captureGeneration !== this.captureGeneration || config.enableSilenceDetection) throw analyserError;
         console.warn("[AudioRecorder] Live volume visualizer setup warning:", analyserError);
@@ -207,6 +204,8 @@ export class AudioRecorder {
       this.startTime = performance.now();
       this.starting = false;
       this.setState("recording");
+      this.startLevelMonitoring();
+      config.onRecordingStarted?.();
 
       // 5. Enforce 60-second maximum duration limit
       const maxDuration = config.maxDurationMs || DEFAULT_MAX_DURATION_MS;
@@ -263,7 +262,7 @@ export class AudioRecorder {
    * and returns a promise that resolves when speech ceases or max duration is hit.
    */
   public recordTurn(config: AudioRecorderConfig = {}): Promise<RecordingResult> {
-    return this.record({ ...config, enableSilenceDetection: true });
+    return this.record({ reuseAudioContext: true, ...config, enableSilenceDetection: true });
   }
 
   public async record(config: AudioRecorderConfig = {}): Promise<RecordingResult> {
@@ -328,7 +327,7 @@ export class AudioRecorder {
           }
 
           if (durationMs < MIN_AUDIO_DURATION_MS || this.recordedChunks.length === 0) {
-            this.cleanup();
+            this.cleanup(this.activeConfig.reuseAudioContext);
             const err = new AudioRecorderError("EMPTY_AUDIO", "Recorded audio is too short.");
             this.setState("error", err);
             if (this.turnResolver) {
@@ -345,7 +344,7 @@ export class AudioRecorder {
           this.releaseTracks();
           const result = await prepareRecording(audioBlob, durationMs);
           if (this.isCancelled || generation !== this.captureGeneration) throw new Error("Recording cancelled");
-          this.cleanup();
+          this.cleanup(this.activeConfig.reuseAudioContext);
           this.setState("inactive");
 
           if (this.turnResolver) {
@@ -356,7 +355,7 @@ export class AudioRecorder {
           resolve(result);
         } catch (err) {
           if (generation !== this.captureGeneration) { reject(new Error("Recording cancelled")); return; }
-          this.cleanup();
+          this.cleanup(err instanceof AudioRecorderError && err.code === "EMPTY_AUDIO" && this.activeConfig.reuseAudioContext);
           const procError = err instanceof AudioRecorderError ? err : new AudioRecorderError(
             "UNKNOWN",
             `Failed to decode recorded audio: ${err instanceof Error ? err.message : String(err)}`
@@ -485,9 +484,29 @@ export class AudioRecorder {
     }
   }
 
-  private cleanupAudioNodes() {
+  private async resumeAudioContext(): Promise<void> {
+    if (!this.audioContext || this.audioContext.state === "closed") {
+      const Context = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
+      this.audioContext = new Context();
+    }
+    const context = this.audioContext;
+    if (context.state !== "suspended") return;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    try {
+      await Promise.race([
+        context.resume(),
+        new Promise<never>((_, reject) => { timer = setTimeout(() => reject(new AudioRecorderError("UNKNOWN", "Microphone audio could not resume. Please retry voice mode.")), 10000); }),
+      ]);
+      if (this.audioContext?.state !== "running") throw new AudioRecorderError("UNKNOWN", "Microphone audio is not running. Please retry voice mode.");
+    } finally { if (timer) clearTimeout(timer); }
+  }
+
+  private cleanupAudioNodes(preserveContext = false) {
     this.stopLevelMonitoring();
-    if (this.audioContext && this.audioContext.state !== "closed") {
+    this.sourceNode?.disconnect?.();
+    this.sourceNode = null;
+    this.analyserNode?.disconnect?.();
+    if (!preserveContext && this.audioContext && this.audioContext.state !== "closed") {
       try {
         void this.audioContext.close();
       } catch {
@@ -498,10 +517,10 @@ export class AudioRecorder {
     this.analyserNode = null;
   }
 
-  private cleanup() {
+  private cleanup(preserveContext = false) {
     this.stopTimers();
     this.releaseTracks();
-    this.cleanupAudioNodes();
+    this.cleanupAudioNodes(preserveContext);
     this.mediaRecorder = null;
     this.recordedChunks = [];
     this.turnAutoStopping = false;

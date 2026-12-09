@@ -92,10 +92,10 @@ function SettingsViewComponent() {
           <div ref={menuRef} className="settings-screen-menu">
           {sections.map(({ id, title, description, Icon }) => <button type="button" key={id} data-settings-screen={id} onClick={() => setScreen(id)}><Icon size={21} aria-hidden="true" /><span><strong>{title}</strong><span>{description}</span></span><span className="settings-open-action" aria-hidden="true"><ChevronRight size={18} /></span></button>)}
           </div></>}
-        <div className="settings-intro">
-          <p className="settings-save-feedback" role="status">{feedback}</p>
+        {(feedback || saveError || error) && <div className="settings-intro">
+          {feedback && <p className="settings-save-feedback" role="status">{feedback}</p>}
           <ErrorNotice message={saveError || error} />
-        </div>
+        </div>}
         {/* Account Section */}
         {screen === "account" && <><section className="settings-card-group">
           <h3 className="settings-group-header">

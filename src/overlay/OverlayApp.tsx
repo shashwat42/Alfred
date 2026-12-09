@@ -517,11 +517,14 @@ export function VoiceOverlay({
         }
 
         try {
-          setVoiceState("listening");
+          setVoiceState("starting");
           const recResult = await audioRecorder.recordTurn({
             enableSilenceDetection: true,
             silenceDurationMs: getSilenceTimeout(),
             maxDurationMs: 60000,
+            onRecordingStarted: () => {
+              if (isListeningRef.current && sessionIdRef.current === currentSession && !isMuted) setVoiceState("listening");
+            },
           });
 
           if (!isListeningRef.current || sessionIdRef.current !== currentSession) break;

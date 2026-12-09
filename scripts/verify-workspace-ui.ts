@@ -7,7 +7,7 @@ import type { useTasks as TasksHook } from "../src/hooks/useTasks.ts";
 import type { useSchedule as ScheduleHook } from "../src/hooks/useSchedule.ts";
 
 const dom = new Window({ url: "http://localhost:5173/" });
-const names = ["window", "document", "navigator", "localStorage", "indexedDB", "Event", "CustomEvent", "HTMLElement", "Element", "Node", "IS_REACT_ACT_ENVIRONMENT"] as const;
+const names = ["window", "document", "navigator", "localStorage", "indexedDB", "Event", "CustomEvent", "HTMLElement", "Element", "Node", "ResizeObserver", "IS_REACT_ACT_ENVIRONMENT"] as const;
 const saved = new Map(names.map(name => [name, Object.getOwnPropertyDescriptor(globalThis, name)]));
 const originalFetch = globalThis.fetch;
 for (const name of names) Object.defineProperty(globalThis, name, { configurable: true, writable: true, value: name === "IS_REACT_ACT_ENVIRONMENT" ? true : name === "indexedDB" ? indexedDB : dom[name as keyof Window] });
@@ -69,7 +69,24 @@ try {
   assert.equal(left, 1, "Back waits for a successful save");
   await act(async () => root.render(createElement(NotesView, { ...props, activeNote: null }))); await settle();
   const lines = [...document.querySelectorAll(".note-preview-line")].map(line => line.textContent);
-  assert.deepEqual(lines, ["Today I wanted", "Hello", "Third line"]);
+  assert.deepEqual(lines, ["Today I wanted", "Hello", "Third line", "Hidden line"], "Gallery previews retain enough lines to fill the restored cards");
+  let bulkDeleteCalls = 0, allowDelete = false;
+  const previousConfirm = window.confirm;
+  window.confirm = () => true;
+  await act(async () => root.render(createElement(NotesView, { ...props, activeNote: null,
+    notes: [{ ...note, updatedAt: "2026-12-09T12:00:00Z" }, { ...note, _id: "previous-year", updatedAt: "2025-12-09T12:00:00Z" }],
+    onDeleteNote: async () => { bulkDeleteCalls++; return allowDelete; },
+  })));
+  assert.equal(document.querySelectorAll(".notes-month-group").length, 2, "December notes from different years remain separate groups");
+  await act(async () => document.querySelector<HTMLButtonElement>('[aria-label="Select notes"]')!.click());
+  await act(async () => document.querySelector<HTMLElement>(".note-card-item")!.click());
+  await act(async () => document.querySelector<HTMLButtonElement>(".notes-selection-toolbar button")!.click());
+  assert.equal(bulkDeleteCalls, 1);
+  assert.match(document.querySelector(".notes-gallery-title")!.textContent!, /1 selected/, "A failed deletion retains the selection for retry");
+  allowDelete = true;
+  await act(async () => document.querySelector<HTMLButtonElement>(".notes-selection-toolbar button")!.click());
+  assert.equal(bulkDeleteCalls, 2); assert.equal(document.querySelector(".notes-selection-toolbar"), null);
+  window.confirm = previousConfirm;
   const { Onboarding } = await server.ssrLoadModule("/src/components/reliability/OnboardingTour.tsx");
   let destination = "", completed = 0;
   const navigate = (event: Event) => { destination = (event as CustomEvent<string>).detail; };
@@ -174,7 +191,8 @@ try {
   await act(async () => document.querySelector<HTMLButtonElement>(".android-header-home")!.click());
   assert.equal(homeVisits, 1);
   await act(async () => root.render(createElement(AndroidAppHeader, { ...headerProps, assistantActive: true })));
-  assert.equal(document.querySelector(".android-app-header"),null,"Assistant owns its brand and controls without a duplicate global header");
+  assert.equal(document.querySelectorAll(".android-app-header .android-header-home").length,1,"Assistant retains the same shared brand header");
+  assert.equal(document.querySelector<HTMLElement>("#android-assistant-header")!.hidden,false,"Assistant controls have a slot in the shared header");
   const { VoiceModeHeaderIndicator } = await server.ssrLoadModule("/src/components/Chat.tsx");
   const voice = { voiceModeState: "listening", modelLoadingText: "", voiceModeError: null, voiceModeAudioLevel: .5, isMuted: false, onRetry() {} };
   for (const [props, label] of [[voice,"Listening"],[{ ...voice,isMuted:true },"Microphone Muted"],[{ ...voice,voiceModeState:"thinking" },"Alfred is thinking"],[{ ...voice,voiceModeState:"starting" },"Initializing"]] as const) {
@@ -272,6 +290,28 @@ try {
   await act(async () => root.render(createElement(ScheduleTimelineView, { activeTimelineSchedule: moved, scheduleDate: "2026-10-21", todayDateStr: "2026-10-20", currentMinutes: 600, currentHourRef: { current: null }, handleDeleteSchedule() {}, onEditSchedule: (item: { _id: string }) => { editedEvent = item._id; } })));
   await act(async () => document.querySelector<HTMLButtonElement>(".schedule-edit-btn")!.click());
   assert.equal(editedEvent, event._id);
+  const { ScheduleCalendarView } = await server.ssrLoadModule("/src/components/dashboard/ScheduleCalendarView.tsx");
+  let selectedDate = new Date(2026, 11, 9, 12);
+  const calendarItems = [{ _id: "calendar-one", date: "2026-12-09", time: "10:30", topic: "Calendar review" }, { _id: "calendar-two", date: "2026-12-10", time: "09:00", topic: "Next day" }];
+  const renderCalendar = () => root.render(createElement(ScheduleCalendarView, { selectedDate, today: "2026-12-09", items: calendarItems, onSelectDate: (date: Date) => { selectedDate = date; renderCalendar(); }, onEditSchedule: (item: { _id: string }) => { editedEvent = item._id; }, onDeleteSchedule() {} }));
+  await act(async () => renderCalendar());
+  assert.equal(document.querySelectorAll(".schedule-month-day").length, 35);
+  assert.equal(document.querySelectorAll(".schedule-event-dot.has-events").length, 2);
+  assert.equal(document.querySelector('.schedule-month-day[aria-current="date"]')?.getAttribute("aria-pressed"), "true");
+  assert.match(document.querySelector(".schedule-selected-agenda")!.textContent!, /Calendar review/);
+  await act(async () => document.querySelector<HTMLButtonElement>('.schedule-month-day[aria-label*="December 10"]')!.click());
+  assert.match(document.querySelector(".schedule-selected-agenda")!.textContent!, /Next day/);
+  assert.doesNotMatch(document.querySelector(".schedule-selected-agenda")!.textContent!, /Calendar review/);
+  await act(async () => document.querySelector<HTMLButtonElement>(".schedule-edit-btn")!.click());
+  assert.equal(editedEvent, "calendar-two", "Calendar agenda edits the selected day's event");
+  selectedDate = new Date(2027, 0, 31, 12); await act(async () => renderCalendar());
+  await act(async () => document.querySelector<HTMLButtonElement>('[aria-label="Next month"]')!.click());
+  assert.equal(selectedDate.getMonth(), 1); assert.equal(selectedDate.getDate(), 28, "Month changes clamp to February rather than skipping it");
+  selectedDate = new Date(2028, 1, 29, 12); await act(async () => renderCalendar());
+  assert.ok(document.querySelector('.schedule-month-day[aria-pressed="true"]')?.textContent?.includes("29"), "Leap day remains selectable");
+  selectedDate = new Date(2026, 11, 9, 12); await act(async () => renderCalendar());
+  await act(async () => document.querySelector<HTMLButtonElement>('[aria-label="Next month"]')!.click());
+  assert.equal(selectedDate.getFullYear(), 2027); assert.equal(selectedDate.getMonth(), 0);
   const task = await (await apiFetch("/api/tasks", { method: "POST", body: JSON.stringify({ task: "Original task", priority: "high" }) })).json();
   await apiFetch(`/api/tasks/${task._id}/complete`, { method: "PATCH", body: JSON.stringify({ completed: true }) });
   let tasks!: ReturnType<typeof TasksHook>;
@@ -358,9 +398,48 @@ try {
   await act(async () => document.querySelector<HTMLButtonElement>(".focus-dashboard-pill-btn")!.click());
   assert.equal(document.querySelector('.dashboard-section-title')!.textContent,'Workspace', "Focus opened from Workspace returns there");
   assert.equal(document.querySelector(".is-focus-mode"), null);
+  const { default: App } = await server.ssrLoadModule("/src/App.tsx");
+  const animations: unknown[] = [];
+  Object.defineProperty(dom.HTMLElement.prototype, "animate", { configurable: true, value: (_frames: unknown, options: unknown) => { animations.push(options); return { cancel() {} }; } });
+  await act(async () => root.render(createElement(AuthContext.Provider, { value: { session, loading: false, error: null, retry() {} } }, createElement(App)))); await settle();
+  const brand = document.querySelector(".android-header-home");
+  const click = async (selector: string) => { await act(async () => { const button = document.querySelector<HTMLElement>(selector); assert.ok(button, selector); button.click(); }); await settle(); };
+  const back = async () => { await act(async () => window.dispatchEvent(new Event("alfred:back", { cancelable: true }))); await settle(); };
+  for (const label of ["Dashboard", "Workspace", "Settings", "Assistant"]) {
+    await click(`.mobile-bottom-nav [aria-label="${label}"]`);
+    assert.equal(document.querySelector(".android-header-home"), brand, "The shared logo node survives every tab switch");
+    assert.equal(document.querySelectorAll(".android-header-home").length, 1);
+  }
+  assert.ok(animations.length >= 4);
+  assert.ok(animations.every(options => JSON.stringify(options) === JSON.stringify(animations[0])), "All tab transitions use identical motion");
+  assert.ok(document.querySelector("#android-assistant-header .chat-top-header"), "Assistant actions use the persistent header");
+  assert.equal(document.querySelector(".Main > .Chat .chat-top-header"), null);
+  await back();
+  assert.equal(document.querySelector('.mobile-bottom-nav [aria-selected="true"]')?.getAttribute("aria-label"), "Assistant", "Back at a root does not replay visited tabs");
+  await click('.mobile-bottom-nav [aria-label="Workspace"]');
+  await click('.workspace-hub-schedule');
+  assert.ok(document.querySelector(".schedule-calendar-layout"), "Schedule defaults to the real calendar");
+  await back(); assert.match(document.querySelector(".dashboard-section-title")!.textContent!, /Workspace/);
+  await click('.workspace-hub-notes');
+  await click('.note-card-item');
+  assert.ok(document.querySelector(".note-editor-rich-canvas"));
+  await back(); assert.ok(document.querySelector(".notes-cards-grid"), "Workspace note returns to its gallery");
+  await back(); assert.match(document.querySelector(".dashboard-section-title")!.textContent!, /Workspace/);
+  await click('.mobile-bottom-nav [aria-label="Dashboard"]');
+  await click('.upcoming-recent-note-card');
+  assert.ok(document.querySelector(".note-editor-rich-canvas"));
+  await back(); assert.ok(document.querySelector(".overview-dashboard"), "A dashboard note returns directly to Dashboard");
+  assert.equal(document.querySelector(".note-editor-rich-canvas"), null);
+  await click('.mobile-bottom-nav [aria-label="Workspace"]');
+  await click('.workspace-hub-notes');
+  await click('[aria-label="Select notes"]');
+  await click('.note-card-item');
+  assert.match(document.querySelector('.notes-gallery-title')!.textContent!, /1 selected/);
+  await back(); assert.ok(document.querySelector('.notes-cards-grid'), "Back exits selection before leaving the gallery");
+  assert.equal(document.querySelector('.notes-selection-toolbar'), null);
   const { deleteLocalWorkspace } = await server.ssrLoadModule("/src/lib/localWorkspace.ts");
   await deleteLocalWorkspace(accountId);
-  console.log("PASS: Schedule editing/moving between dates, task editing, desktop navigation and section actions, note editing, Android Workspace focus navigation, formatting and workspace checks.");
+  console.log("PASS: Calendar dates, month boundaries and leap days; note gallery grouping and selection retry; shared Android header and tab motion; parent Back navigation; existing workspace editing and focus flows.");
 } finally {
   await act(async () => root.unmount()); await server.close(); await dom.happyDOM.abort();
   globalThis.fetch = originalFetch;

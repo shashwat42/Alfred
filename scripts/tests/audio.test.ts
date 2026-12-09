@@ -148,3 +148,95 @@ test("recording finalizes once at watchdog/stop, releases microphone, rejects du
     names.forEach((name, i) => { if (saved[i]) Object.defineProperty(globalThis, name, saved[i]!); else Reflect.deleteProperty(globalThis, name); });
   }
 });
+
+test("hands-free turns reuse the activated audio context and report readiness only after recording starts", async () => {
+  const names = ["navigator", "window", "AudioContext", "MediaRecorder", "requestAnimationFrame", "cancelAnimationFrame", "performance"];
+  const saved = names.map(name => Object.getOwnPropertyDescriptor(globalThis, name));
+  const contexts: Context[] = [];
+  const frames = new Map<number, () => void>();
+  let gesture = true, clock = 0, frameId = 0, streams = 0, stopped = 0, resumed = 0, ready = 0, sourcesDisconnected = 0;
+  class Context {
+    state = "suspended";
+    constructor() { contexts.push(this); }
+    async resume() {
+      assert.ok(gesture, "New microphone contexts cannot resume after the initiating gesture");
+      this.state = "running"; resumed++;
+    }
+    async close() { this.state = "closed"; }
+    createMediaStreamSource() { return { connect() {}, disconnect() { sourcesDisconnected++; } }; }
+    createAnalyser() { return { frequencyBinCount: 128, fftSize: 256, smoothingTimeConstant: 0, disconnect() {}, getByteTimeDomainData(data: Uint8Array) { data.fill(148); } }; }
+    async decodeAudioData() { return { duration: .7, numberOfChannels: 1, sampleRate: 16000, length: 11200, getChannelData: () => new Float32Array(11200).fill(.2) }; }
+  }
+  class Recorder {
+    static isTypeSupported() { return true; }
+    state = "inactive"; mimeType = "audio/webm";
+    ondataavailable?: (event: { data: Blob }) => void; onstop?: () => void;
+    start() { this.state = "recording"; }
+    stop() { this.state = "inactive"; this.ondataavailable?.({ data: new Blob(["recorded speech"]) }); queueMicrotask(() => this.onstop?.()); }
+  }
+  const fixtures = [
+    { mediaDevices: { getUserMedia: async () => { gesture = false; streams++; return { getTracks: () => [{ stop() { stopped++; } }] }; } } },
+    { AudioContext: Context, dispatchEvent() {} }, Context, Recorder,
+    (callback: () => void) => { frames.set(++frameId, callback); return frameId; },
+    (id: number) => { frames.delete(id); }, { now: () => clock },
+  ];
+  const recorder = new AudioRecorder();
+  const levels: number[] = [];
+  const unsubscribe = recorder.addLevelListener(level => levels.push(level));
+  try {
+    names.forEach((name, i) => Object.defineProperty(globalThis, name, { configurable: true, writable: true, value: fixtures[i] }));
+    for (let turn = 0; turn < 3; turn++) {
+      const before = ready;
+      const recording = recorder.recordTurn({ onRecordingStarted: () => { assert.equal(recorder.getState(), "recording"); ready++; } });
+      assert.equal(ready, before, "Permission/startup awaits must finish before reporting Listening");
+      await new Promise<void>(resolve => setImmediate(resolve));
+      assert.equal(ready, before + 1);
+      const frame = frames.entries().next().value!; frames.delete(frame[0]); frame[1]();
+      assert.ok(levels.at(-1)! > 0, "Microphone waveform remains live after each reply");
+      clock += 700;
+      await recorder.stop(); await recording;
+      assert.equal(contexts[0].state, "running", "The activated capture context survives reply generation");
+      assert.equal(frames.size, 0, "Reply generation does not leave a metering loop running");
+      assert.equal(stopped, turn + 1, "Microphone tracks are released between turns");
+    }
+    assert.equal(streams, 3); assert.equal(resumed, 1); assert.equal(ready, 3);
+    assert.equal(sourcesDisconnected, 3);
+    recorder.cancel();
+    assert.equal(contexts[0].state, "closed", "Exiting closes the retained context");
+    assert.equal(levels.at(-1), 0);
+  } finally {
+    recorder.cancel(); unsubscribe();
+    names.forEach((name, i) => { if (saved[i]) Object.defineProperty(globalThis, name, saved[i]!); else Reflect.deleteProperty(globalThis, name); });
+  }
+});
+
+test("a suspended microphone context times out without reporting that recording started", async () => {
+  const names = ["navigator", "window", "setTimeout", "clearTimeout"];
+  const saved = names.map(name => Object.getOwnPropertyDescriptor(globalThis, name));
+  let timeout: (() => void) | undefined, ready = false, closed = false, stopped = 0;
+  class Context {
+    state = "suspended";
+    resume() { return new Promise<void>(() => {}); }
+    async close() { this.state = "closed"; closed = true; }
+  }
+  const fixtures = [
+    { mediaDevices: { getUserMedia: async () => ({ getTracks: () => [{ stop() { stopped++; } }] }) } },
+    { AudioContext: Context, dispatchEvent() {} },
+    (callback: () => void, delay: number) => { assert.equal(delay, 10000); timeout = callback; return 1; },
+    () => {},
+  ];
+  const recorder = new AudioRecorder();
+  try {
+    names.forEach((name, i) => Object.defineProperty(globalThis, name, { configurable: true, writable: true, value: fixtures[i] }));
+    const capture = recorder.recordTurn({ onRecordingStarted: () => { ready = true; } });
+    const failed = assert.rejects(capture, /could not resume/);
+    await Promise.resolve();
+    assert.ok(timeout); timeout(); await failed;
+    assert.equal(ready, false);
+    assert.equal(recorder.getState(), "error");
+    assert.equal(stopped, 1); assert.equal(closed, true);
+  } finally {
+    recorder.cancel();
+    names.forEach((name, i) => { if (saved[i]) Object.defineProperty(globalThis, name, saved[i]!); else Reflect.deleteProperty(globalThis, name); });
+  }
+});

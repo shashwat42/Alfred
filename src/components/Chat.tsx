@@ -1,8 +1,8 @@
 import { useAccountProfile } from "../hooks/useAccountProfile.ts";
+import { AssistantHeaderContent } from "./AndroidAppHeader.tsx";
 import { ErrorNotice } from "./reliability/Notifications";
 import { useState, useRef, useEffect, useCallback } from "react";
 import { StateControl } from "./reliability/StateControl";
-import Logo from "../assets/Alfred_Logo.svg";
 import { useAuth } from "../auth/authContext.ts";
 import { PanelLeftClose, PanelLeftOpen, Plus, AudioLines, Mic, MicOff, Sparkles, CircleAlert, X } from "lucide-react";
 import {
@@ -32,6 +32,7 @@ export interface VoiceHeaderState {
 }
 
 export interface ChatProps {
+  androidHeaderTarget?: HTMLElement | null;
   isCollapsed?: boolean;
   isNavigationCollapsed?: boolean;
   onToggleCollapse?: () => void;
@@ -185,7 +186,7 @@ export default function Chat({
   isActiveView = true,
   onVoiceStateChange,
   onOpenSettings,
-  onGoHome,
+  androidHeaderTarget,
 }: ChatProps) {
   const navigationCollapsed = isCollapsed || isNavigationCollapsed;
   const floatingRef = useFloatingInputHeight(".Chat");
@@ -538,7 +539,7 @@ export default function Chat({
     // 2. Hands-free turn loop
     let nextText = retryText;
     while (voiceModeActiveRef.current && voiceSessionIdRef.current === sessionId) {
-      if (isVoiceMutedRef.current) {
+      if (isVoiceMutedRef.current || sendingRef.current) {
         await new Promise((resolve) => setTimeout(resolve, 250));
         continue;
       }
@@ -547,15 +548,18 @@ export default function Chat({
         let recognizedText = nextText;
         nextText = undefined;
         if (!recognizedText) {
-          setVoiceModeState("listening");
+          setVoiceModeState("starting");
           const recResult = await audioRecorder.recordTurn({
-          enableSilenceDetection: true,
-          silenceDurationMs: getSilenceTimeout(),
-          maxDurationMs: 60000,
-        });
+            enableSilenceDetection: true,
+            silenceDurationMs: getSilenceTimeout(),
+            maxDurationMs: 60000,
+            onRecordingStarted: () => {
+              if (voiceModeActiveRef.current && voiceSessionIdRef.current === sessionId && !isVoiceMutedRef.current) setVoiceModeState("listening");
+            },
+          });
 
-        if (!voiceModeActiveRef.current || voiceSessionIdRef.current !== sessionId) break;
-        if (isVoiceMutedRef.current) continue;
+          if (!voiceModeActiveRef.current || voiceSessionIdRef.current !== sessionId) break;
+          if (isVoiceMutedRef.current) continue;
 
           recording = recResult;
           recognizedText = "Voice message";
@@ -620,7 +624,7 @@ export default function Chat({
       voiceSessionIdRef.current === currentSessionId &&
       voiceModeState !== "off"
     ) {
-      setVoiceModeState("listening");
+      setVoiceModeState(isVoiceMutedRef.current ? "listening" : "starting");
     }
   };
 
@@ -730,7 +734,7 @@ export default function Chat({
   return (
     <section className={`Chat ${isCollapsed ? "is-collapsed" : ""} ${hasMessages ? "has-active-conversation" : ""}`}>
       {/* Top Sidebar Header: Controls & Alfred Branding */}
-      <div className="chat-top-header">
+      <AssistantHeaderContent target={androidHeaderTarget}><div className="chat-top-header">
         <div className="chat-actions-group">
           {onToggleCollapse && (
             <div className="chat-action-btn-wrapper chat-sidebar-collapse-wrapper chat-tooltip-start">
@@ -804,13 +808,9 @@ export default function Chat({
             isAnimatingIn={isLogoAnimatingToHeader} onRetry={handleRetryVoiceMode} />
         </div>}
 
-        <button type="button" className="chat-android-brand" aria-label="Alfred dashboard" onClick={onGoHome}>
-          <img src={Logo} alt="" /><span>ALFRED</span>
-        </button>
-
         {/* Symmetry spacer to balance action buttons in expanded view */}
         <div className="chat-header-spacer" aria-hidden="true" />
-      </div>
+      </div></AssistantHeaderContent>
 
       {/* Main Sidebar Content Area (Hidden via CSS when collapsed, preserving conversation state) */}
       <div className="chat-body-content">

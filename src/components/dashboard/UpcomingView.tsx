@@ -1,6 +1,6 @@
 import { notePlainText } from "../../lib/noteText.ts";
 import { useState, useMemo, useEffect, useId, useRef, memo } from "react";
-import { ArrowRight, CalendarDays, CalendarPlus, ChevronRight, Clock, FileText, ListPlus, NotebookPen, Play, Plus, SquareCheck } from "lucide-react";
+import { ArrowRight, CalendarDays, CalendarPlus, ChevronRight, Clock, FileText, ListPlus, NotebookPen, NotebookTabs, Play, Plus, SquareCheck } from "lucide-react";
 import type { ScheduleItem, TaskItem, DashboardView } from "../../types/dashboard.ts";
 import type { NoteItem } from "../../types/notes.ts";
 import { getRelativeTimeBadge, parseTimeToMinutes } from "../../utils/scheduleUtils.ts";
@@ -116,7 +116,7 @@ function UpcomingViewComponent({
         </div>
         <div className="overview-action-dock">
             {completelyEmpty ? onOpenFocusSession && <button type="button" className="overview-action-button" aria-label={focusTime ? `Return to focus session (${focusTime})` : "Open focus session"} onClick={onOpenFocusSession}><Play size={34} strokeWidth={2} aria-hidden="true" /></button> : !mobileLayout ? <div className="overview-desktop-actions" role="group" aria-label="Dashboard actions">
-                {onAddNote && <button type="button" className="overview-action-button" aria-label="New note" title="New note" onClick={onAddNote}><NotebookPen aria-hidden="true" /></button>}
+                {onAddNote && <button type="button" className="overview-action-button" aria-label="New note" title="New note" onClick={onAddNote}><NotebookTabs aria-hidden="true" /></button>}
                 {onAddSchedule && <button type="button" className="overview-action-button" aria-label="New schedule" title="New schedule" onClick={onAddSchedule}><CalendarPlus aria-hidden="true" /></button>}
                 {onAddTask && <button type="button" className="overview-action-button" aria-label="New task" title="New task" onClick={onAddTask}><ListPlus aria-hidden="true" /></button>}
                 {onOpenFocusSession && <button type="button" className="overview-action-button" aria-label={focusTime ? `Return to focus session (${focusTime})` : "Open focus session"} title="Focus session" onClick={onOpenFocusSession}><Play aria-hidden="true" /></button>}

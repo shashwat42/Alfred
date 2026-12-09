@@ -1,6 +1,6 @@
 import { useMobileLayout } from "../../hooks/useMobileLayout.ts";
 import { memo, type Dispatch, type SetStateAction } from "react";
-import { RefreshCw, Plus, ArrowLeft, CalendarClock, List } from "lucide-react";
+import { RefreshCw, Plus, ArrowLeft, CalendarClock, CalendarDays } from "lucide-react";
 import type { DashboardView, TaskItem } from "../../types/dashboard.ts";
 
 function DashboardHeaderComponent({
@@ -114,7 +114,7 @@ function DashboardHeaderComponent({
 
             {hasPageActions && <div className="dashboard-header-controls">
             {activeView === "schedule" && <div className="schedule-header-bulk-actions">
-                <h3 className="workspace-list-heading">Upcoming schedule</h3>
+                <h3 className="workspace-list-heading">Your schedule</h3>
                 <button className="section-add-trigger" type="button" aria-label="Add schedule item" disabled={isScheduleClearing} aria-haspopup="dialog" aria-expanded={isScheduleDialogOpen} onClick={() => {
                     if (onAddSchedule) { onAddSchedule(); return; }
                     setScheduleError(""); setNewScheduleDate(scheduleDate); setIsScheduleDialogOpen(true);
@@ -132,6 +132,7 @@ function DashboardHeaderComponent({
                 <div className="schedule-header-actions">
                     <div className="schedule-timeline-toolbar">
                         <div className="timeline-date-nav">
+                            {showScheduleTimeline && <>
                             <button
                                 type="button"
                                 className="timeline-nav-arrow"
@@ -179,6 +180,7 @@ function DashboardHeaderComponent({
                             >
                                 ›
                             </button>
+                            </>}
                             <button
                                 type="button"
                                 className={`timeline-today-btn ${scheduleDate === todayDateStr ? "active" : ""}`}
@@ -189,7 +191,7 @@ function DashboardHeaderComponent({
                         </div>
                         <div className="schedule-clear-actions">                <button className="section-clear-btn" type="button" disabled={isScheduleClearing || !hasScheduleForDate} onClick={onClearScheduleDay} title={`Clear schedule for ${scheduleDate}`}>Clear day</button>
                 <button className="section-clear-btn" type="button" disabled={isScheduleClearing} onClick={onClearScheduleAll}>Clear all dates</button>
-{onToggleScheduleTimeline && <button type="button" className="section-clear-btn schedule-view-toggle" onClick={onToggleScheduleTimeline} aria-label={showScheduleTimeline ? "Show schedule list" : "Show schedule timeline"} title={showScheduleTimeline ? "Show schedule list" : "Show schedule timeline"} aria-pressed={showScheduleTimeline}>{showScheduleTimeline ? <List size={18} /> : <CalendarClock size={18} />}</button>}</div>
+{onToggleScheduleTimeline && <button type="button" className="section-clear-btn schedule-view-toggle" onClick={onToggleScheduleTimeline} aria-label={showScheduleTimeline ? "Show schedule calendar" : "Show schedule timeline"} title={showScheduleTimeline ? "Show schedule calendar" : "Show schedule timeline"} aria-pressed={showScheduleTimeline}>{showScheduleTimeline ? <CalendarDays size={18} /> : <CalendarClock size={18} />}</button>}</div>
                     </div>
                 </div>
             )}
