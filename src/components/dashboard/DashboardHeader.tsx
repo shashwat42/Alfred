@@ -109,7 +109,6 @@ function DashboardHeaderComponent({
                 {refreshButton}
                 </div>
                 </div>
-                <p className="overview-subtitle">{activeView === "home" ? "A little structure. A little breathing room." : activeView === "schedule" ? "A little structure for your day." : activeView === "notes" || activeView === "mails" ? "Your thoughts, kept together." : activeView === "tasks" || activeView === "todo" ? "Make room for what matters." : activeView === "settings" ? "Set up Alfred around your day." : "Everything you’re working on."}</p>
                 </div>
             </div>
 

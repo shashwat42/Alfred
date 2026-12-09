@@ -17,7 +17,6 @@
 .App .Dashboard .dashboard-main-card .dashboard-content-header { margin-bottom:28px; gap:16px; }
 .App .dashboard-section-title { font-size:clamp(25px,2.441vw,40.0px); font-weight:600; letter-spacing:-.7px; text-transform:none; line-height:1.3; }
 .App .overview-date { grid-column:1; color:var(--alfred-muted); font-size:clamp(12px,1.172vw,19.2px); margin:0; }
-.App .overview-subtitle { grid-column:1; color:var(--alfred-muted); font-size:clamp(13px,1.270vw,20.8px); margin:3px 0 0; }
 .App .dashboard-section-body { animation:calm-section-enter 220ms ease-out; }
 @keyframes calm-section-enter { from { opacity:0; transform:translateY(8px); } to { opacity:1; transform:translateY(0); } }
 .desktop-app-nav { display:none; }
@@ -74,7 +73,6 @@
 .App .dashboard-title-group { display:grid; gap:6px; min-width:0; }
 .App .dashboard-title-group .overview-date { margin:0; font-size:clamp(12px,1.172vw,19.2px); }
 .App .dashboard-title-group .dashboard-section-title { margin:0; }
-.App .dashboard-title-group .overview-subtitle { margin:2px 0 0; font-size:clamp(13px,1.270vw,20.8px); }
 .App .Dashboard .dashboard-main-card.is-view-home .dashboard-content-area { max-width:1200px; width:100%; margin-inline:auto; }
 .App .Dashboard .dashboard-main-card.is-view-settings .dashboard-content-area { max-width:1280px; width:100%; margin-inline:auto; }
 .App .Dashboard .upcoming-view-container { gap:18px; padding:0; }
@@ -355,7 +353,7 @@
 .App .Dashboard :is(.task-edit-btn,.todo-item-del-btn,.schedule-edit-btn,.timeline-chip-del) { display:inline-flex; align-items:center; justify-content:center; flex-shrink:0; min-width:36px; min-height:36px; border:0; border-radius:8px; background:transparent; color:var(--alfred-muted); opacity:1; }
 .App .Dashboard .timeline-hour-row { background:transparent; }
 .App .Dashboard .timeline-event-chip { background:#202022; border-color:#343438; }
-.App .Dashboard .notes-gallery-top-bar { display:flex; align-items:center; justify-content:space-between; gap:16px; padding:0; margin:0; border:0; min-height:44px; }
+.App .Dashboard .notes-gallery-top-bar { display:flex; align-items:center; justify-content:space-between; gap:16px; padding:12px 0; margin:0; border:0; min-height:44px; box-sizing:border-box; }
 .App .Dashboard .notes-gallery-title { margin:0; font-size:clamp(16px,1.5vw,25px); font-weight:550; }
 .App .Dashboard .notes-gallery-title-wrap { gap:12px; }
 .App .Dashboard .notes-count-badge { font-size:12px; color:var(--alfred-muted); background:transparent; border:0; }
@@ -465,7 +463,7 @@ html[data-android-keyboard="true"] .App.is-android .mobile-navigation-shell { di
 @media(min-width:769px) {
   .desktop-app-nav button { font-size:clamp(16px,1.3vw,22px); }
   .desktop-app-nav .desktop-app-brand { font-size:clamp(19px,1.6vw,28px); }
-  .App .dashboard-title-group :is(.overview-date,.overview-subtitle) { font-size:clamp(14px,1.1vw,21px); }
+  .App .dashboard-title-group .overview-date { font-size:clamp(14px,1.1vw,21px); }
   .App .Dashboard .calm-notes-search .notes-search-input { font-size:clamp(16px,1.2vw,22px); }
 }
 .App .Dashboard .workspace-quick-capture .upcoming-notes-bar { position:static; width:100%; box-sizing:border-box; border-radius:16px; padding:8px 12px 8px 18px; min-height:54px; }
@@ -595,16 +593,27 @@ html[data-android-keyboard="true"] .App.is-android :is(.Chat,.Dashboard) { paddi
 /* The bars follow live microphone amplitude; no artificial listening loop. */
 .App .voice-waveform { width:40px; height:40px; flex-shrink:0; color:#ff8589; }
 .App .voice-waveform line { transition:none; }
-.App .Chat .chat-voice-status { display:flex; flex:0 0 auto; justify-content:center; width:100%; padding-bottom:16px; }
+.App .Chat .chat-voice-status { position:absolute; right:120px; top:50%; transform:translateY(-50%); display:flex; justify-content:center; width:auto; padding:0; z-index:3; }
 .App .Chat .chat-voice-header-indicator {
-  min-height:34px; height:auto; padding:4px 14px 4px 8px; max-width:100%;
-  background:#29292c; border:1px solid #464049; color:var(--alfred-text); gap:8px;
+  min-height:52px; height:52px; min-width:200px; padding:8px 22px 8px 16px; max-width:100%;
+  background:#2a191b; border:1px solid #80515a; border-radius:28px; color:var(--alfred-text); gap:12px;
   box-shadow:none !important; animation:none; transform:none;
 }
-.App .Chat .chat-voice-header-logo-wrap { width:24px; height:24px; min-width:24px; min-height:24px; background:transparent; }
-.App .Chat .chat-voice-header-logo-wrap .voice-waveform { width:24px; height:24px; }
-.App .Chat .chat-voice-header-title { font-size:12px; color:var(--alfred-text); }
+.App .Chat .chat-voice-header-logo-wrap { display:grid; place-items:center; width:30px; height:30px; min-width:30px; min-height:30px; background:transparent; color:#ff8589; }
+.App .Chat .chat-voice-header-logo-wrap .voice-waveform { width:30px; height:30px; }
+.App .Chat .chat-voice-header-title { font-size:18px; font-weight:500; white-space:nowrap; color:var(--alfred-text); }
 .App .Chat .chat-voice-header-sub { display:none; }
+.App .Chat .chat-voice-header-indicator.muted { background:#29292c; border-color:#464049; }
+.App .Chat .chat-voice-header-indicator.muted .chat-voice-header-logo-wrap { color:var(--alfred-muted); }
+.App .Chat .chat-top-header { height:64px !important; flex:0 0 64px !important; }
+.App.is-android .Chat .chat-top-header { min-height:56px !important; height:56px !important; flex:0 0 56px !important; }
+.App.is-android .Chat .chat-actions-group { width:auto !important; margin-left:auto !important; justify-content:flex-end !important; flex-wrap:nowrap !important; }
+.App.is-android .Chat :is(.chat-new-conversation-btn,.chat-voice-mode-action-btn) { width:44px; min-width:44px; height:44px; min-height:44px; }
+.App.is-android .Chat .chat-voice-status { left:0; right:auto; }
+.App.is-android .Chat .chat-voice-header-indicator { width:44px; min-width:44px; height:44px; min-height:44px; padding:0; justify-content:center; border-radius:50%; gap:0; }
+.App.is-android .Chat .chat-voice-header-text { position:absolute; width:1px; height:1px; padding:0; overflow:hidden; clip-path:inset(50%); white-space:nowrap; }
+.App.is-android .Chat .chat-voice-header-logo-wrap { width:28px; height:28px; min-width:28px; min-height:28px; }
+.App.is-android .Chat .chat-voice-header-logo-wrap .voice-waveform { width:28px; height:28px; }
 .App .Chat .chat-voice-hero-orb-wrap {
   background:#242426; border:1px solid #655158; box-shadow:0 0 0 10px var(--alfred-bg),0 0 0 11px #413034 !important;
   animation:none; transform:none; overflow:visible; will-change:auto;
@@ -739,7 +748,7 @@ html[data-android-keyboard="true"] .App.is-android .Chat :is(.chat-start-intro,.
 }
 .App .dashboard-title-actions { flex-shrink:0; }
 .App .Dashboard .overview-dashboard .upcoming-scrollable-content {
-  gap:0; padding:16px 4px 16px 0; scroll-padding-bottom:20px;
+  gap:0; padding:16px 4px 80px 0; scroll-padding-bottom:80px;
 }
 .App .Dashboard .overview-content-stage {
   flex:0 0 auto; width:100%; max-width:860px; box-sizing:border-box;
@@ -752,14 +761,15 @@ html[data-android-keyboard="true"] .App.is-android .Chat :is(.chat-start-intro,.
 .App .Dashboard .overview-empty-card {
   display:flex; flex-direction:column; gap:20px; min-width:0; min-height:184px; padding:22px 20px;
   box-sizing:border-box; border:2px dotted #555057; border-radius:14px; background:transparent;
+  font:inherit; color:var(--alfred-text); text-align:left; cursor:pointer;
   transition:transform 180ms ease,border-color 180ms ease,background 180ms ease;
   animation:calm-section-enter 220ms ease-out both;
 }
 .App .Dashboard .overview-empty-card:nth-child(2) { animation-delay:55ms; }
 .App .Dashboard .overview-empty-card:nth-child(3) { animation-delay:110ms; }
 .App .Dashboard .overview-empty-card:focus-within { border-color:#ff8589; }
-.App .Dashboard .overview-empty-card > p { margin:0; color:var(--alfred-muted); font-size:clamp(13px,1.27vw,20.8px); line-height:1.6; }
-.App .Dashboard .overview-empty-card > button { margin-top:auto; min-height:32px; }
+.App .Dashboard .overview-empty-message { color:var(--alfred-muted); font-size:clamp(13px,1.27vw,20.8px); line-height:1.6; }
+.App .Dashboard .overview-card-action { margin-top:auto; color:#ff8589; font-size:clamp(12px,1.172vw,19.2px); line-height:1.5; }
 .App .Dashboard .overview-purpose-heading {
   display:flex; align-items:center; gap:9px; margin:0; min-width:0;
   font-size:clamp(18px,1.465vw,24px); font-weight:650; letter-spacing:-.3px; line-height:1.4; color:var(--alfred-text);
@@ -774,56 +784,83 @@ html[data-android-keyboard="true"] .App.is-android .Chat :is(.chat-start-intro,.
 .App .Dashboard .overview-populated-section :is(.upcoming-schedule-card,.upcoming-task-card) { padding:16px 0; border-bottom:1px solid var(--alfred-line); }
 .App .Dashboard .overview-populated-section :is(.upcoming-schedule-card,.upcoming-task-card):first-child { padding-top:0; }
 .App .Dashboard .overview-populated-section :is(.upcoming-schedule-card,.upcoming-task-card):last-child { border-bottom:0; padding-bottom:0; }
-.App .Dashboard .overview-notes-heading { display:flex; align-items:center; flex-wrap:wrap; gap:14px; }
+.App .Dashboard .overview-notes-section { padding-top:8px; }
+.App .Dashboard .overview-notes-heading { display:flex; align-items:center; flex-wrap:wrap; gap:14px; min-height:44px; padding:8px 0; box-sizing:border-box; }
 .App .Dashboard .overview-notes-heading > h3 { flex:1; }
 .App .Dashboard .overview-populated-section .upcoming-recent-notes-grid { gap:0; }
 .App .Dashboard .overview-populated-section .upcoming-recent-note-card {
-  padding:14px 0; border:0; border-bottom:1px solid var(--alfred-line); border-radius:0; background:transparent;
+  min-height:0; padding:14px 0; border:0; border-bottom:1px solid var(--alfred-line); border-radius:0; background:transparent;
 }
 .App .Dashboard .overview-populated-section .upcoming-recent-note-card:first-child { padding-top:0; }
 .App .Dashboard .overview-populated-section .upcoming-recent-note-card:last-child { padding-bottom:0; border-bottom:0; }
 .App .Dashboard .overview-populated-section .recent-note-icon { width:24px; background:transparent; }
+.App .Dashboard .overview-populated-section .recent-note-card-meta { border:0; padding:8px 0; }
 .App .Dashboard .overview-populated-section .recent-note-title { overflow-wrap:anywhere; }
-.App .Dashboard .overview-no-upcoming { text-align:center; color:var(--alfred-muted); font-size:15px; margin:0; }
-.App .Dashboard .overview-action-dock { display:flex; justify-content:flex-end; flex:0 0 auto; padding-top:12px; }
+.App .Dashboard .overview-action-dock { position:absolute; bottom:0; left:0; right:0; z-index:5; display:flex; justify-content:flex-end; padding:0; background:transparent; border:0; box-shadow:none; pointer-events:none; }
+.App .Dashboard .overview-action-dock > * { pointer-events:auto; }
 .App .Dashboard .overview-action-disclosure { position:relative; }
 .App .Dashboard .overview-action-button {
   display:grid; place-items:center; flex-shrink:0; width:56px; height:56px; padding:0;
-  border:0; border-radius:19px; background:#ff8589; color:#2b151c; cursor:pointer;
+  border:0; border-radius:19px; background:#fff; color:#000; cursor:pointer;
   box-shadow:0 6px 20px #0002; transition:border-radius 220ms ease,background 160ms ease;
 }
-.App .Dashboard .overview-action-button:hover { background:#ff9c9f; }
+.App .Dashboard .overview-action-button:hover { background:#ededed; }
 .App .Dashboard .overview-action-button svg { transition:transform 260ms cubic-bezier(.2,.8,.2,1); }
 .App .Dashboard .overview-action-button[aria-expanded=true] { border-radius:50%; }
 .App .Dashboard .overview-action-button[aria-expanded=true] svg { transform:rotate(135deg); }
 .App .Dashboard .overview-quick-actions {
-  position:absolute; bottom:70px; right:0; z-index:5; display:flex; flex-direction:column; gap:9px;
+  position:absolute; bottom:72px; right:0; z-index:5; display:flex; flex-direction:column; align-items:center; gap:12px; width:56px;
   visibility:hidden; pointer-events:none;
 }
 .App .Dashboard .overview-quick-actions > button {
-  display:flex; align-items:center; justify-content:space-between; gap:22px;
-  min-height:46px; width:max-content; min-width:190px; max-width:min(320px,calc(100vw - 48px));
-  padding:12px 16px; box-sizing:border-box; border:1px solid var(--alfred-line); border-radius:11px;
-  background:var(--alfred-panel); color:var(--alfred-text); font:inherit; font-size:14px; text-align:left; cursor:pointer;
+  display:flex; align-items:center; justify-content:center; flex:0 0 52px;
+  width:52px; height:52px; min-height:52px;
+  padding:0; box-sizing:border-box; border:0; border-radius:17px;
+  background:#fff; color:#000; font:inherit; cursor:pointer;
   box-shadow:0 6px 18px #0002; opacity:0; transform:translateY(16px) scale(.94); transform-origin:bottom right;
   transition:transform 220ms ease,opacity 220ms ease;
 }
-.App .Dashboard .overview-quick-actions > button > svg { color:#ff8589; flex-shrink:0; }
-.App .Dashboard .overview-quick-actions > button:hover { border-color:#ff8589; }
+.App .Dashboard .overview-quick-actions > button > svg { width:28px; height:28px; color:inherit; flex-shrink:0; stroke-width:2; }
+.App .Dashboard .overview-quick-actions > button:hover { background:#ededed; }
 .App .Dashboard .is-open .overview-quick-actions { visibility:visible; pointer-events:auto; }
 .App .Dashboard .is-open .overview-quick-actions > button { opacity:1; transform:translateY(0) scale(1); }
 .App .Dashboard .is-open .overview-quick-actions > button:nth-child(1) { transition-delay:120ms; }
 .App .Dashboard .is-open .overview-quick-actions > button:nth-child(2) { transition-delay:80ms; }
 .App .Dashboard .is-open .overview-quick-actions > button:nth-child(3) { transition-delay:40ms; }
-.App.is-android .Dashboard .overview-dashboard .upcoming-scrollable-content { padding-bottom:16px; }
+.App .Dashboard .overview-action-button > svg { display:block; width:34px; height:34px; flex-shrink:0; stroke-width:2; }
+.App:not(.is-android) .Dashboard .dashboard-main-card.is-view-home .dashboard-content-area { max-width:none; }
+.App .Dashboard .overview-dashboard.is-desktop-actions {
+  display:grid; grid-template-columns:minmax(0,1fr) clamp(64px,5.5vw,88px); gap:40px; padding-right:24px; padding-bottom:24px; box-sizing:border-box;
+}
+.App .Dashboard .is-desktop-actions .upcoming-scrollable-content { padding-bottom:16px; }
+.App .Dashboard .is-desktop-actions .overview-content-stage { max-width:none; margin:0; }
+.App .Dashboard .is-desktop-actions .overview-action-dock {
+  position:static; align-items:center; justify-content:flex-end; min-width:0;
+}
+.App .Dashboard .is-desktop-actions.is-completely-empty .overview-action-dock { align-items:flex-end; }
+.App .Dashboard .overview-desktop-actions { display:flex; flex-direction:column; align-items:center; gap:24px; }
+.App .Dashboard .is-desktop-actions .overview-action-button {
+  width:clamp(64px,5.5vw,88px); height:clamp(64px,5.5vw,88px); border-radius:clamp(21px,1.75vw,28px);
+}
+.App .Dashboard .is-desktop-actions .overview-action-button > svg { width:clamp(34px,3vw,48px); height:clamp(34px,3vw,48px); }
+.App .Dashboard .is-desktop-actions .overview-populated-section .overview-purpose-heading { padding-bottom:16px; border-bottom:1px solid var(--alfred-line); }
+.App .Dashboard .is-desktop-actions .overview-notes-heading { padding-top:0; }
+.App .Dashboard .is-desktop-actions .overview-notes-heading > h3 { padding-block:8px 16px; }
+.App .Dashboard .has-single-event .upcoming-schedule-card { border-left:3px solid #ff8589; padding:20px 0 20px 20px !important; }
+.App .Dashboard .has-single-event .upcoming-schedule-card-topic { font-size:clamp(18px,1.5vw,24px); }
+.App .Dashboard .section-count-1 .recent-note-preview-text { display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:4; line-clamp:4; white-space:normal; line-height:1.6; }
+.App .Dashboard .overview-dashboard.is-mobile-actions .overview-content-stage { margin-top:0; }
+@media(max-height:640px) {
+  .App .Dashboard .overview-desktop-actions { gap:12px; }
+  .App .Dashboard .is-desktop-actions .overview-action-button { width:56px; height:56px; border-radius:19px; }
+  .App .Dashboard .is-desktop-actions .overview-action-button > svg { width:32px; height:32px; }
+}
+.App.is-android .Dashboard .overview-dashboard .upcoming-scrollable-content { padding-bottom:80px; }
 .App.is-android .Dashboard .overview-empty-grid { grid-template-columns:minmax(0,1fr); width:min(100%,280px); margin-inline:auto; gap:14px; }
-.App.is-android .Dashboard .overview-empty-card { position:relative; min-height:108px; padding:18px; gap:10px; }
-.App.is-android .Dashboard .overview-empty-card > p { padding-right:32px; }
+.App.is-android .Dashboard .overview-empty-card { min-height:120px; padding:18px; gap:10px; }
 .App.is-android .Dashboard .overview-purpose-heading { font-size:18px; }
 .App.is-android .Dashboard .overview-populated-grid { grid-template-columns:minmax(0,1fr); gap:30px; }
 .App.is-android .Dashboard .overview-notes-section { grid-column:auto; }
-.App.is-android .Dashboard .overview-empty-card > button { position:absolute; right:8px; bottom:10px; justify-content:center; width:44px; min-height:44px; font-size:0; }
-.App.is-android .Dashboard .overview-empty-card > button > svg { width:20px; height:20px; }
 @container (max-width:620px) {
   .App .Dashboard .overview-empty-grid { grid-template-columns:minmax(0,1fr); max-width:340px; margin-inline:auto; }
   .App .Dashboard .overview-populated-grid { grid-template-columns:minmax(0,1fr); }

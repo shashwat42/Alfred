@@ -101,7 +101,7 @@ try {
   assert.equal(document.querySelector("#upcoming-quick-note"), null, "Quick capture pill is replaced");
   let focusStarts=0;
   await act(async () => root.render(createElement(UpcomingView, { onOpenFocusSession:()=>{focusStarts++;} })));
-  await act(async()=>document.querySelector<HTMLButtonElement>('[aria-label="Start focus session"]')!.click());
+  await act(async()=>document.querySelector<HTMLButtonElement>('[aria-label="Open focus session"]')!.click());
   assert.equal(focusStarts,1);assert.equal(document.querySelector('[aria-label="Quick add"]'),null);
   for (const props of [
     {},
@@ -109,8 +109,8 @@ try {
     { scheduleItems: [{ time: "08:00", topic: "Earlier event", date: "2026-12-04" }], currentMinutes: 600 },
   ]) {
     await act(async () => root.render(createElement(UpcomingView, props)));
-    assert.equal(document.querySelectorAll(".overview-empty-card").length,Object.keys(props).length?0:3,"Existing data outside priority/upcoming filters does not produce empty starting cards");
-    if(Object.keys(props).length)assert.match(document.body.textContent!,/Nothing upcoming right now/);
+    assert.equal(document.querySelectorAll(".overview-empty-card").length,3,"No visible upcoming items shows the starting cards even with past events or non-priority/completed tasks");
+    assert.equal(document.querySelector('.overview-day-heading'),null);
   }
   const upcomingEvent = { time: "23:59", topic: "Upcoming event", date: "2026-12-04" };
   const priorityTask = { task: "Priority task", priority: "high" };
@@ -133,7 +133,7 @@ try {
     assert.ok(document.querySelector(`.section-count-${expectedSections.length}`),'Section count controls the centered layout');
   }
   for (const props of [
-    { isEmpty: false },
+    {},
     { priorityTasks: [{ _id: "normal", task: "Normal task", priority: "normal" }] },
     { priorityTasks: [{ _id: "done", task: "Done", priority: "high", completed: true }] },
     { scheduleItems: [{ time: "08:00", topic: "Earlier event", date: "2026-10-20" }], currentMinutes: 600 },
@@ -180,7 +180,7 @@ try {
   for (const [props, label] of [[voice,"Listening"],[{ ...voice,isMuted:true },"Microphone Muted"],[{ ...voice,voiceModeState:"thinking" },"Alfred is thinking"],[{ ...voice,voiceModeState:"starting" },"Initializing"]] as const) {
     await act(async () => root.render(createElement(VoiceModeHeaderIndicator, props)));
     assert.match(document.querySelector(".chat-voice-header-indicator")!.textContent!, new RegExp(label));
-    assert.ok(document.querySelector(".voice-waveform"));
+    assert.ok(document.querySelector(".chat-voice-header-logo-wrap svg"));
     assert.equal(document.querySelector(".chat-voice-header-indicator img"),null);
   }
   await act(async () => root.render(createElement(AndroidAppHeader, headerProps)));
@@ -225,6 +225,7 @@ try {
         let refreshes=0;
         await act(async () => root.render(createElement(DashboardHeader, { activeView, handleViewChange() {}, onRefresh(){refreshes++;}, scheduleSelectedDate:new Date("2026-12-04T12:00:00"), activeTasks:[] })));
         assert.equal(document.querySelectorAll(".dashboard-refresh-btn").length,1,"Each page has one sync button");
+        assert.equal(document.querySelector('.overview-subtitle'),null,'Dashboard headers omit taglines on every platform and view');
         const sync=document.querySelector<HTMLButtonElement>(".dashboard-title-actions .dashboard-refresh-btn")!;
         assert.ok(sync,`${userAgent} ${activeView} uses the shared title action position`);
         await act(async () => sync.click());
@@ -308,13 +309,19 @@ try {
   let focusDestination = "home";
   const renderDashboard = (view: string) => root.render(createElement(AuthContext.Provider, { value: { session } }, createElement(Dashboard, { currentView: view, onViewChange: (next: string) => { focusDestination = next; } })));
   Object.defineProperty(navigator, "userAgent", { configurable: true, value: "Windows NT 10.0" });
+  await apiFetch('/api/schedule',{method:'POST',body:JSON.stringify({schedule:{topic:'Future event',date:'2099-12-31',time:'10:00'}})});
   await act(async () => renderDashboard("home")); await settle();
-  assert.ok(document.querySelector('[aria-label="Quick add"]'), "Desktop exposes dashboard actions");
+  assert.equal(document.querySelectorAll('.overview-empty-card').length,3,'Schedules on past and future dates do not suppress empty dashboard cards');
+  assert.equal(document.querySelector('.overview-empty-card button'),null,'The whole card is the action, with no nested control');
+  assert.equal(document.querySelector('.overview-empty-card .lucide-plus'),null,'Empty cards have no separate plus icon');
+  for(const label of ['Add an event','Add a task']) {
+    await act(async()=>document.querySelector<HTMLButtonElement>(`.overview-empty-card[aria-label="${label}"]`)!.click());
+    assert.ok(document.querySelector('.task-dialog'),'Clicking the card opens its add form');
+    await act(async()=>document.querySelector<HTMLButtonElement>('[aria-label="Close dialog"]')!.click());
+  }
   assert.equal(document.querySelector(".overview-focus-row"),null,"Focus prompt is replaced by the action menu");
-  await act(async()=>document.querySelector<HTMLButtonElement>('[aria-label="Quick add"]')!.click());
-  assert.match(document.querySelector('.overview-quick-actions')!.textContent!,/Focus session/);
-  await act(async()=>[...document.querySelectorAll<HTMLButtonElement>('.overview-quick-actions button')].find(button=>button.textContent==='New note')!.click());
-  assert.equal(focusDestination,'notes','Quick add opens the existing notes editor');
+  await act(async()=>document.querySelector<HTMLButtonElement>('.overview-empty-card[aria-label="Write a note"]')!.click());
+  assert.equal(focusDestination,'notes','Clicking the notes card opens a new note in the existing editor');
   await act(async()=>renderDashboard('notes'));await settle();
   const quickTitle=document.querySelector<HTMLInputElement>('.note-editor-title-input')!;
   assert.ok(quickTitle,'Quick note opens an editable draft');assert.equal(quickTitle.value,'Quick note');
@@ -331,10 +338,13 @@ try {
   Object.defineProperty(navigator, "userAgent", { configurable: true, value: "Android" });
   await act(async () => renderDashboard("home")); await settle();
   await act(async()=>document.querySelector<HTMLButtonElement>('[aria-label="Quick add"]')!.click());
-  await act(async()=>[...document.querySelectorAll<HTMLButtonElement>('.overview-quick-actions button')].find(button=>button.textContent?.startsWith('Focus session'))!.click());
+  await act(async()=>document.querySelector<HTMLButtonElement>('.overview-quick-actions button[title="Focus session"]')!.click());
   await act(async()=>{await new Promise(resolve=>setTimeout(resolve,400));});
   assert.ok(document.querySelector('.is-focus-mode'),'Android home opens Focus Session');
-  assert.ok(document.querySelector('[aria-label="Pause focus session"]'),'Dashboard play action starts the timer');
+  assert.equal(document.querySelector('[aria-label="Pause focus session"]'),null,'Opening focus does not start the timer');
+  assert.ok(document.querySelector('[aria-label="Start focus session"]'),'User starts focus manually');
+  await act(async()=>document.querySelector<HTMLButtonElement>('[aria-label="Start focus session"]')!.click());
+  assert.ok(document.querySelector('[aria-label="Pause focus session"]'),'Explicit start runs the timer');
   assert.equal(document.querySelector('.focus-dashboard-pill-btn')!.textContent,'Dashboard');
   await act(async()=>document.querySelector<HTMLButtonElement>('.focus-dashboard-pill-btn')!.click());
   assert.ok(document.querySelector('.overview-dashboard'),'Focus opened from home returns to the dashboard');

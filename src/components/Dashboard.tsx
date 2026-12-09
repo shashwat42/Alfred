@@ -48,7 +48,6 @@ export default function Dashboard({ currentView = "home", onViewChange }: Dashbo
         if (focusTransitionRef.current) clearTimeout(focusTransitionRef.current);
     }, []);
     const focusSession = useFocusSession();
-    const { isRunning: isFocusTimerRunning, startTimer: startFocusTimer } = focusSession;
 
     // Keep 'now' updated regularly so current time and schedule filters advance in real-time
     const [now, setNow] = useState(() => new Date());
@@ -202,11 +201,6 @@ export default function Dashboard({ currentView = "home", onViewChange }: Dashbo
         }, 340);
     }, []);
 
-    const handleStartFocusSession = useCallback(() => {
-        if (!isFocusTimerRunning) startFocusTimer();
-        handleOpenFocusSession();
-    }, [isFocusTimerRunning, startFocusTimer, handleOpenFocusSession]);
-
     const handleReturnToDashboard = useCallback(() => {
         if (focusTransitionRef.current) clearTimeout(focusTransitionRef.current);
         setIsAbsorbing(false);
@@ -359,7 +353,7 @@ export default function Dashboard({ currentView = "home", onViewChange }: Dashbo
                     {(tasksLoadError || scheduleLoadError || notesLoadError || refreshError) && <ErrorState message={tasksLoadError || scheduleLoadError || notesLoadError || refreshError || "Refresh failed"} retry={() => void refreshAll()} />}
                     {activeView === "home" && tasksLoaded && scheduleLoaded && notesLoaded && (!(tasksLoadError || scheduleLoadError || notesLoadError) || activeTasks.length + activeTodaySchedule.length + activeRecentNotes.length > 0) && (
                         <UpcomingView
-                            isEmpty={showEmptyArt}
+                            mobileLayout={isAndroid}
                             scheduleItems={activeTodaySchedule}
                             priorityTasks={activeTasks}
                             currentMinutes={currentMinutes}
@@ -369,7 +363,7 @@ export default function Dashboard({ currentView = "home", onViewChange }: Dashbo
                             onAddTask={handleStartNewTask}
                             onAddSchedule={handleStartNewSchedule}
                             onNavigate={handleViewChange}
-                            onOpenFocusSession={handleStartFocusSession}
+                            onOpenFocusSession={handleOpenFocusSession}
                             focusTime={focusSession.isRunning ? formatTimeMMSS(focusSession.remainingSeconds) : undefined}
                         />
                     )}

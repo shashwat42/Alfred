@@ -4,7 +4,7 @@ import { useState, useRef, useEffect, useCallback } from "react";
 import { StateControl } from "./reliability/StateControl";
 import Logo from "../assets/Alfred_Logo.svg";
 import { useAuth } from "../auth/authContext.ts";
-import { PanelLeftClose, PanelLeftOpen, Plus, AudioLines, Mic, MicOff, X } from "lucide-react";
+import { PanelLeftClose, PanelLeftOpen, Plus, AudioLines, Mic, MicOff, Sparkles, CircleAlert, X } from "lucide-react";
 import {
   type ChatMessage,
   boundVoiceResources,
@@ -78,24 +78,29 @@ export function VoiceModeHeaderIndicator({
   isAnimatingIn?: boolean;
   onRetry: () => void;
 }) {
+  const statusLabel = voiceModeState === "starting" ? "Initializing…"
+    : voiceModeState === "listening" ? (isMuted ? "Microphone Muted" : "Listening…")
+    : voiceModeState === "transcribing" ? "Preparing audio…"
+    : voiceModeState === "thinking" ? "Alfred is thinking…"
+    : voiceModeState === "error" ? "Voice paused" : "Voice mode off";
   return (
     <div
       className={`chat-voice-header-indicator state-${voiceModeState} ${isMuted ? "muted" : ""} ${isAnimatingIn ? "fade-in" : ""}`}
       role="status"
       aria-live="polite"
+      aria-label={statusLabel}
     >
       <ErrorNotice message={voiceModeState === "error" ? voiceModeError || "Voice connection failed." : null} retry={onRetry} title="Voice unavailable" />
       <div className="chat-voice-header-logo-wrap" aria-hidden="true">
-        <VoiceWaveform level={voiceModeAudioLevel} active={voiceModeState === "listening" && !isMuted} />
+        {voiceModeState === "listening" ? (isMuted ? <MicOff size={28} /> : <VoiceWaveform level={voiceModeAudioLevel} active />)
+          : voiceModeState === "thinking" ? <Sparkles size={28} />
+          : voiceModeState === "error" ? <CircleAlert size={28} />
+          : <VoiceSpinner size={28} />}
       </div>
 
       <div className="chat-voice-header-text">
         <span className="chat-voice-header-title">
-          {voiceModeState === "starting" && "Initializing…"}
-          {voiceModeState === "listening" && (isMuted ? "Microphone Muted" : "Listening…")}
-          {voiceModeState === "transcribing" && "Preparing audio…"}
-          {voiceModeState === "thinking" && "Alfred is thinking…"}
-          {voiceModeState === "error" && "Voice paused"}
+          {statusLabel}
         </span>
         <span className="chat-voice-header-sub">
           {voiceModeState === "starting" && modelLoadingText}
@@ -793,6 +798,12 @@ export default function Chat({
           </>
         </div>
 
+        {voiceModeState !== "off" && !isLogoCentered && <div className="chat-voice-status">
+          <VoiceModeHeaderIndicator voiceModeState={voiceModeState} modelLoadingText={modelLoadingText}
+            voiceModeError={voiceModeError} voiceModeAudioLevel={voiceModeAudioLevel} isMuted={isVoiceMuted}
+            isAnimatingIn={isLogoAnimatingToHeader} onRetry={handleRetryVoiceMode} />
+        </div>}
+
         <button type="button" className="chat-android-brand" aria-label="Alfred dashboard" onClick={onGoHome}>
           <img src={Logo} alt="" /><span>ALFRED</span>
         </button>
@@ -803,11 +814,6 @@ export default function Chat({
 
       {/* Main Sidebar Content Area (Hidden via CSS when collapsed, preserving conversation state) */}
       <div className="chat-body-content">
-        {voiceModeState !== "off" && !isLogoCentered && <div className="chat-voice-status">
-          <VoiceModeHeaderIndicator voiceModeState={voiceModeState} modelLoadingText={modelLoadingText}
-            voiceModeError={voiceModeError} voiceModeAudioLevel={voiceModeAudioLevel} isMuted={isVoiceMuted}
-            isAnimatingIn={isLogoAnimatingToHeader} onRetry={handleRetryVoiceMode} />
-        </div>}
 
         {voiceModeState !== "off" && isLogoCentered ? (
           <div className="chat-main-content chat-start-screen chat-voice-start-screen">

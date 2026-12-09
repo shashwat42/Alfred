@@ -71,7 +71,15 @@ try {
   let fail=true;
   const long="A very long title that should remain readable when the Android cards stack, including several project details and action items";
   let added="";
-  const upcoming={scheduleItems:[{time:"23:59",topic:long,date:"2026-11-30"}],priorityTasks:[{_id:"one",task:long,priority:"high"}],onAddNote:()=>{added="note";},onAddTask:()=>{added="task";},onAddSchedule:()=>{added="schedule";},onOpenFocusSession:()=>{added="focus";}};
+  const upcoming={mobileLayout:false,scheduleItems:[{time:"23:59",topic:long,date:"2026-11-30"}],priorityTasks:[{_id:"one",task:long,priority:"high"}],onAddNote:()=>{added="note";},onAddTask:()=>{added="task";},onAddSchedule:()=>{added="schedule";},onOpenFocusSession:()=>{added="focus";}};
+  await render(UpcomingView,upcoming);
+  assert.equal(document.querySelector('[aria-label="Quick add"]'),null,"Desktop exposes direct actions");
+  assert.equal(document.querySelectorAll('.overview-desktop-actions button').length,4);
+  for (const [label, action] of [["New note","note"],["New schedule","schedule"],["New task","task"],["Open focus session","focus"]]) {
+    await click(`.overview-desktop-actions [aria-label="${label}"]`);
+    assert.equal(added,action,"Desktop actions open the matching feature directly");
+  }
+  upcoming.mobileLayout=true;
   await render(UpcomingView,upcoming);
   assert.equal(document.querySelector(".upcoming-schedule-card-topic")!.textContent,long);
   assert.equal(document.querySelector(".upcoming-task-text")!.textContent,long);
@@ -80,6 +88,7 @@ try {
     await click('[aria-label="Quick add"]');
     assert.equal(document.querySelector('[aria-label="Quick add"]')!.getAttribute("aria-expanded"),"true");
     assert.equal(document.activeElement,document.querySelector('.overview-quick-actions button'));
+    assert.ok([...document.querySelectorAll('.overview-quick-actions button')].every(button=>button.getAttribute('aria-label') && !button.textContent?.trim()),'Android actions are accessible icon-only controls');
     await act(async()=>document.querySelectorAll<HTMLButtonElement>('.overview-quick-actions button')[index].click());
     assert.equal(added,action);assert.equal(document.querySelector('[aria-label="Quick add"]')!.getAttribute("aria-expanded"),"false");
   }
@@ -101,6 +110,7 @@ try {
     assert.ok(greeting.textContent!.endsWith(name.trim().split(/\s+/)[0]||'there'));
     assert.equal(greeting.getAttribute('title'),greeting.textContent,'Full greeting remains available when visually clamped');
     assert.ok(document.querySelector('.dashboard-title-actions .alfred-sync-button'),'Refresh stays in its own fixed action group');
+    assert.equal(document.querySelector('.overview-subtitle'),null);
   }
   const { QuickCapture } = await server.ssrLoadModule("/src/components/dashboard/QuickCapture.tsx");
   fail=true;
@@ -154,7 +164,23 @@ try {
   assert.equal(chatHarness.turns,2);
   assert.ok(document.querySelector('.chat-top-header button[aria-label="New chat"]'));
   assert.ok(document.querySelector('.chat-top-header button[aria-label="Stop Voice Mode"]'),"Toolbar remains available during an active voice conversation");
-  assert.ok(document.querySelector('.chat-voice-status .voice-waveform'),"Chat uses compact waveform status");
+  assert.ok(document.querySelector('.chat-top-header .chat-voice-status .voice-waveform'),"Voice status lives in the fixed header");
+  assert.equal(document.querySelector('.chat-body-content .chat-voice-status'),null,"Voice status cannot add a row above the messages");
+  const headerWave=()=>document.querySelector('.chat-top-header .voice-waveform')!;
+  await act(async()=>chatHarness.level?.(0));
+  const headerRest=headerWave().querySelector('line')!.getAttribute('y1');
+  await act(async()=>chatHarness.level?.(0.15));
+  const quietSpeech=Number(headerWave().querySelector('line')!.getAttribute('y1'));
+  await act(async()=>chatHarness.level?.(0.9));
+  assert.ok(Number(headerWave().querySelector('line')!.getAttribute('y1'))<quietSpeech,'Louder microphone input increases header waveform amplitude');
+  await act(async()=>chatHarness.level?.(0));
+  assert.equal(headerWave().querySelector('line')!.getAttribute('y1'),headerRest,'Silence returns header bars to rest');
+  await click('[aria-label="Mute microphone"]');
+  assert.ok(document.querySelector('.chat-top-header .lucide-mic-off'),'Muted header uses the microphone-off icon');
+  assert.equal(document.querySelector('.chat-top-header .voice-waveform'),null,'Muted header has no listening animation');
+  await act(async()=>chatHarness.level?.(1));
+  assert.equal(document.querySelector('.chat-top-header .voice-waveform'),null,'Microphone levels cannot activate the muted status');
+  await click('[aria-label="Unmute microphone"]');
   await click('button[aria-label="Stop Voice Mode"]');
   await click('button[aria-label="New chat"]');
   assert.equal(document.querySelector(".Chat.has-active-conversation"),null);
