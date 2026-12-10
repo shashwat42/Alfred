@@ -164,31 +164,30 @@ try {
   assert.equal(focusStarts,1);assert.equal(document.querySelector('[aria-label="Quick add"]'),null);
   for (const props of [
     {},
-    { priorityTasks: [{ task: "Normal task", priority: "normal" }, { task: "Done", priority: "high", completed: true }] },
     { scheduleItems: [{ time: "08:00", topic: "Earlier event", date: "2026-12-04" }], currentMinutes: 600 },
   ]) {
     await act(async () => root.render(createElement(UpcomingView, props)));
-    assert.equal(document.querySelectorAll(".overview-empty-card").length,3,"No visible upcoming items shows the starting cards even with past events or non-priority/completed tasks");
+    assert.equal(document.querySelectorAll(".overview-empty-card").length,3,"No visible upcoming items shows the starting cards even with past events");
     assert.equal(document.querySelector('.overview-day-heading'),null);
   }
   const upcomingEvent = { time: "23:59", topic: "Upcoming event", date: "2026-12-04" };
-  const priorityTask = { task: "Priority task", priority: "high" };
+  const priorityTask = { _id: "priority", task: "Priority task", priority: "high" };
   for (const [scheduleItems, priorityTasks, recentNotes, expectedSections] of [
-    [[upcomingEvent], [], [], ["Upcoming schedule"]],
-    [[], [priorityTask], [], ["Priority tasks"]],
+    [[upcomingEvent], [], [], ["Next up"]],
+    [[], [priorityTask], [], ["To do"]],
     [[], [], [note], ["Recent notes"]],
-    [[upcomingEvent], [priorityTask], [], ["Upcoming schedule", "Priority tasks"]],
-    [[upcomingEvent], [], [note], ["Upcoming schedule", "Recent notes"]],
-    [[], [priorityTask], [note], ["Priority tasks", "Recent notes"]],
-    [[upcomingEvent], [priorityTask], [note], ["Upcoming schedule", "Priority tasks", "Recent notes"]],
-    [[upcomingEvent], Array.from({length:5},(_,i)=>({...priorityTask,_id:`task-${i}`})), [note,{...note,_id:"two"},{...note,_id:"three"}], ["Upcoming schedule", "Priority tasks", "Recent notes"]],
+    [[upcomingEvent], [priorityTask], [], ["Next up", "To do"]],
+    [[upcomingEvent], [], [note], ["Next up", "Recent notes"]],
+    [[], [priorityTask], [note], ["To do", "Recent notes"]],
+    [[upcomingEvent], [priorityTask], [note], ["Next up", "To do", "Recent notes"]],
+    [[upcomingEvent], Array.from({length:5},(_,i)=>({...priorityTask,_id:`task-${i}`})), [note,{...note,_id:"two"},{...note,_id:"three"}], ["Next up", "To do", "Recent notes"]],
   ] as const) {
     await act(async () => root.render(createElement(UpcomingView, { scheduleItems, priorityTasks, recentNotes })));
-    assert.deepEqual([...document.querySelectorAll(".overview-populated-section")].map(section => section.getAttribute("aria-label")), expectedSections);
+    assert.deepEqual([...document.querySelectorAll(".today-next-up,.today-tasks,.today-notes")].map(section => section.getAttribute("aria-label")), expectedSections);
     assert.equal(document.querySelectorAll('.overview-empty-card').length,0);
-    assert.equal(document.querySelectorAll('.upcoming-schedule-card').length,scheduleItems.length);
-    assert.equal(document.querySelectorAll('.upcoming-task-card').length,priorityTasks.length);
-    assert.equal(document.querySelectorAll('.upcoming-recent-note-card').length,recentNotes.length);
+    assert.equal(document.querySelectorAll('.today-next-up,.today-event-row').length,scheduleItems.length);
+    assert.equal(document.querySelectorAll('.today-task-row').length,Math.min(3,priorityTasks.length));
+    assert.equal(document.querySelectorAll('.today-note-card').length,Math.min(3,recentNotes.length));
     assert.ok(document.querySelector(`.section-count-${expectedSections.length}`),'Section count controls the centered layout');
   }
   for (const props of [
@@ -394,6 +393,8 @@ try {
   await act(async () => document.querySelector<HTMLButtonElement>('button[aria-label="Clear search"]')!.click());
   assert.ok(document.querySelector(".note-card-item"), "Clearing search restores the existing notes");
 
+  // Completed tasks remain on Today; remove this task to exercise a truly empty workspace.
+  await apiFetch(`/api/tasks/${task._id}`, { method: 'DELETE' });
   const { default: Dashboard } = await server.ssrLoadModule("/src/components/Dashboard.tsx");
   const { AuthContext } = await server.ssrLoadModule("/src/auth/authContext.ts");
   let focusDestination = "home";
@@ -476,7 +477,7 @@ try {
   await back(); assert.ok(document.querySelector(".notes-cards-grid"), "Workspace note returns to its gallery");
   await back(); assert.match(document.querySelector(".dashboard-section-title")!.textContent!, /Workspace/);
   await click('.mobile-bottom-nav [aria-label="Dashboard"]');
-  await click('.upcoming-recent-note-card');
+  await click('.today-note-card');
   assert.ok(document.querySelector(".note-editor-rich-canvas"));
   await back(); assert.ok(document.querySelector(".overview-dashboard"), "A dashboard note returns directly to Dashboard");
   assert.equal(document.querySelector(".note-editor-rich-canvas"), null);

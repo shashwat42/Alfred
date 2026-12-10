@@ -103,6 +103,50 @@ try {
   await act(async()=>document.body.dispatchEvent(new dom.PointerEvent('pointerdown',{bubbles:true})));
   assert.equal(document.querySelector('[aria-label="Quick add"]')!.getAttribute("aria-expanded"),"false");
 
+  // Today displays the three most urgent tasks, while preserving checked rows.
+  const todayTasks = Array.from({length:8},(_,i)=>({_id:`task-${i}`,task:`Task ${i}`,priority:["normal","low","high","urgent","medium","low","normal","urgent"][i],completed:i===7}));
+  const todayEvents = Array.from({length:7},(_,i)=>({_id:`event-${i}`,time:`${String(i+10).padStart(2,"0")}:00`,topic:`Event ${i}`,date:"2026-12-11"}));
+  const todayNotes = Array.from({length:4},(_,i)=>({_id:`note-${i}`,title:`Note ${i}`,content:"<p>A real saved note.</p>"}));
+  let completedTask=""; let openedNote=""; let navigated="";
+  const todayProps={...upcoming,mobileLayout:false,scheduleItems:todayEvents,priorityTasks:todayTasks,recentNotes:todayNotes,currentMinutes:600,
+    onToggleTaskComplete:(id:string)=>{completedTask=id;},onOpenNote:(note:{_id:string})=>{openedNote=note._id;},onNavigate:(view:string)=>{navigated=view;}};
+  await render(UpcomingView,todayProps);
+  assert.match(document.querySelector('.today-next-up')!.textContent!,/Next up at 10:00Event 0Starting now/);
+  assert.equal(document.querySelectorAll('.today-event-row').length,6,'Later today includes every remaining event');
+  assert.equal(document.querySelectorAll('.today-task-row').length,3,'Only the three most urgent tasks are shown');
+  assert.match(document.querySelector('.today-tasks')!.textContent!,/7 open/);
+  assert.deepEqual([...document.querySelectorAll('.today-task-row .upcoming-task-text')].map(el=>el.textContent),['Task 3','Task 7','Task 2'],'Urgent tasks precede high, medium, low and normal');
+  assert.equal(document.querySelector('.today-tasks h3')!.textContent,'To do');
+  assert.ok(document.querySelector('.today-task-row.is-completed input:checked'),'Completed task stays checked and styled');
+  await render(UpcomingView,{...todayProps,priorityTasks:todayTasks.map(task=>({...task,completed:true}))});
+  assert.equal(document.querySelectorAll('.today-task-row.is-completed').length,3,'Completing tasks keeps the same three rows visible');
+  assert.match(document.querySelector('.today-tasks')!.textContent!,/0 open/);
+  await click('[aria-label="Reopen task: Task 2"]');assert.equal(completedTask,'task-2');
+  await render(UpcomingView,todayProps);
+  await click('[aria-label="Complete task: Task 2"]');assert.equal(completedTask,'task-2');
+  assert.equal(document.querySelectorAll('.today-note-card').length,3);
+  await click('[aria-label="Open note: Note 0"]');assert.equal(openedNote,'note-0');
+  await click('.today-notes .overview-inline-action');assert.equal(navigated,'notes');
+  for(const mobileLayout of [false,true]) {
+    await render(UpcomingView,{...todayProps,mobileLayout,priorityTasks:[todayTasks[0],todayTasks[1]]});
+    assert.ok(document.querySelector('[aria-label="Complete task: Task 0"]'),'Normal priority tasks remain eligible');
+    assert.equal(document.querySelectorAll('.today-task-row').length,2,'Short lists show every task');
+    await render(UpcomingView,{...todayProps,mobileLayout,scheduleItems:[]});
+    assert.match(document.body.textContent!,/Nothing scheduled todayYour time is free. Pick a task below./);
+    assert.ok(document.querySelector('.today-tasks.is-full-width'));
+    await render(UpcomingView,{...todayProps,mobileLayout,priorityTasks:[]});
+    assert.match(document.querySelector('.today-tasks-done')!.textContent!,/All tasks doneAdd one with the new task button./);
+    await render(UpcomingView,{...todayProps,mobileLayout,priorityTasks:[],scheduleItems:[]});
+    assert.match(document.body.textContent!,/A clear dayNothing scheduled and no open tasks./);
+    await render(UpcomingView,{...todayProps,mobileLayout,recentNotes:[],scheduleItems:todayEvents.slice(0,1)});
+    assert.equal(document.querySelector('.today-later'),null);
+    assert.equal(document.querySelector('.today-notes'),null);
+    await render(UpcomingView,{...todayProps,mobileLayout,recentNotes:[],scheduleItems:[],priorityTasks:[]});
+    assert.equal(document.querySelectorAll('.overview-empty-card').length,3);
+    assert.equal(document.querySelectorAll('.overview-action-dock button').length,1);
+    assert.ok(document.querySelector('[aria-label="Open focus session"]'));
+  }
+
   const { DashboardHeader } = await server.ssrLoadModule('/src/components/dashboard/DashboardHeader.tsx');
   for(const name of ['Shashwat Singh','asdasdasdasdasdad','A'.repeat(180),'  asdasdasdasdasdad Singh','']) {
     await render(DashboardHeader,{activeView:'home',homeName:name,onRefresh(){}});
