@@ -1,0 +1,60 @@
+/* Structured forms and confirmation prompts share one surface, heading, and footer. */
+dialog.structured-dialog,
+dialog.alfred-dialog.overlay-shortcut-setup {
+  --dialog-bg:#202022; --dialog-field:#181819; --dialog-line:#343438;
+  --dialog-text:#f3f2f1; --dialog-muted:#a1a1a8; --dialog-accent:#ff8589;
+  box-sizing:border-box; width:min(440px,calc(100vw - 32px)); max-width:calc(100vw - 32px);
+  max-height:calc(100dvh - 32px); margin:auto; padding:0; overflow:auto;
+  border:1px solid var(--dialog-line); border-radius:14px; background:var(--dialog-bg); color:var(--dialog-text);
+  font-family:"Geist Variable",Inter,system-ui,sans-serif; font-size:14px; line-height:1.5;
+  box-shadow:0 18px 70px #0005; color-scheme:dark;
+}
+dialog.structured-dialog::backdrop,dialog.overlay-shortcut-setup::backdrop { background:#0009; backdrop-filter:blur(3px); }
+dialog.structured-dialog > .structured-dialog-heading {
+  display:flex; justify-content:space-between; align-items:flex-start; gap:16px;
+  padding:22px 24px; margin:0; background:#28282b; border-bottom:1px solid var(--dialog-line);
+}
+dialog.structured-dialog .structured-dialog-heading h2 { margin:0; font-size:19px; line-height:1.35; font-weight:600; letter-spacing:-.3px; }
+dialog.structured-dialog .structured-dialog-heading p { margin:7px 0 0; font-size:12px; color:var(--dialog-muted); }
+dialog.structured-dialog .structured-dialog-body { padding:24px; min-width:0; }
+dialog.structured-dialog .structured-dialog-body > p { color:var(--dialog-muted); font-size:13px; margin:0 0 18px; }
+dialog.structured-dialog button,dialog.overlay-shortcut-setup button {
+  display:inline-flex; align-items:center; justify-content:center; gap:8px; min-height:38px;
+  margin:0; padding:9px 13px; border:1px solid var(--dialog-line); border-radius:8px;
+  background:#262629; color:var(--dialog-text); font:inherit; font-size:13px; cursor:pointer;
+  box-shadow:none; text-transform:none; letter-spacing:normal; width:auto;
+}
+dialog.structured-dialog button:hover:not(:disabled) { background:#303034; }
+dialog.structured-dialog button:disabled { opacity:.4; cursor:default; }
+dialog.structured-dialog button:focus-visible,dialog.structured-dialog input:focus-visible,dialog.structured-dialog textarea:focus-visible { outline:2px solid var(--dialog-accent); outline-offset:3px; }
+dialog.structured-dialog .structured-dialog-close { width:36px; height:36px; min-height:36px; padding:0; flex-shrink:0; border:0; background:transparent; color:var(--dialog-muted); }
+dialog.structured-dialog :is(form,.task-priority-picker) { display:flex; flex-direction:column; gap:20px; margin:0; padding:0; border:0; min-width:0; }
+dialog.structured-dialog .structured-field { display:flex; flex-direction:column; gap:8px; margin:0; min-width:0; font-size:12px; color:var(--dialog-muted); }
+dialog.structured-dialog :is(input,textarea,select) { box-sizing:border-box; width:100%; min-width:0; min-height:42px; margin:0; padding:10px 12px; border:1px solid var(--dialog-line); border-radius:8px; background:var(--dialog-field); color:var(--dialog-text); font:inherit; font-size:14px; }
+dialog.structured-dialog textarea { min-height:82px; resize:vertical; }
+dialog.structured-dialog .structured-date-time { display:grid; grid-template-columns:1fr 1fr; gap:12px; min-width:0; }
+dialog.structured-dialog .task-priority-header { padding:0; margin:0 0 8px; color:var(--dialog-muted); font-size:12px; font-weight:400; }
+dialog.structured-dialog .task-priority-options { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:6px; }
+dialog.structured-dialog .task-priority-btn { min-width:0; padding:8px; background:var(--dialog-field); color:var(--dialog-muted); }
+dialog.structured-dialog .task-priority-btn[aria-pressed=true] { border-color:var(--dialog-accent); background:#342125; color:var(--dialog-accent); }
+dialog.structured-dialog :is(.structured-dialog-actions,.schedule-clear-confirm-actions) { display:flex; flex-direction:row; align-items:center; justify-content:flex-end; gap:8px; flex-wrap:wrap; padding-top:18px; margin-top:4px; border-top:1px solid var(--dialog-line); }
+dialog.structured-dialog :is(.structured-primary,.danger) { background:#db414b; border-color:transparent; color:#fff; }
+dialog.structured-dialog :is(.structured-primary,.danger):hover:not(:disabled) { background:#c83743; }
+dialog.structured-dialog .structured-dialog-symbol { display:grid; place-items:center; width:40px; height:40px; border-radius:11px; background:#342125; color:var(--dialog-accent); margin-bottom:16px; }
+dialog.structured-dialog .confirmation-description { color:var(--dialog-muted); font-size:13px; margin:0 0 18px; }
+dialog.structured-dialog .confirmation-item { display:flex; align-items:center; gap:10px; padding:12px; margin-bottom:22px; background:var(--dialog-field); border-radius:8px; font-size:13px; overflow-wrap:anywhere; }
+dialog.structured-dialog .confirmation-item svg { flex-shrink:0; }
+dialog.structured-dialog .alfred-panel { margin:0; padding:0; border:0; background:transparent; }
+dialog.structured-dialog .alfred-panel h2 { font-size:19px; }
+dialog.structured-dialog .alfred-panel p { color:var(--dialog-muted); font-size:13px; margin:12px 0; }
+dialog.structured-dialog:has(.alfred-legal) { width:min(760px,calc(100vw - 32px)); }
+dialog.structured-dialog.calendar-dialog { width:min(500px,calc(100vw - 32px)); }
+dialog.alfred-dialog.overlay-shortcut-setup h2 { font-size:19px; }
+@media(max-width:600px) {
+  dialog.structured-dialog > .structured-dialog-heading { padding:20px; }
+  dialog.structured-dialog .structured-dialog-body { padding:20px; }
+  dialog.structured-dialog .structured-date-time { grid-template-columns:minmax(0,1fr); }
+  dialog.structured-dialog button { min-height:44px; }
+  dialog.structured-dialog :is(input,textarea,select) { font-size:16px; }
+}
+@media(prefers-reduced-motion:reduce) { dialog.structured-dialog { animation:none; } }

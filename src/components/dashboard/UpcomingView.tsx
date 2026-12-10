@@ -1,4 +1,4 @@
-import { notePlainText } from "../../lib/noteText.ts";
+import { NotePreview } from "./NotePreview.tsx";
 import { useState, useMemo, useEffect, useId, useRef, memo } from "react";
 import { ArrowRight, CalendarDays, CalendarPlus, ChevronRight, Clock, FileText, ListPlus, NotebookPen, NotebookTabs, Play, Plus, SquareCheck } from "lucide-react";
 import type { ScheduleItem, TaskItem, DashboardView } from "../../types/dashboard.ts";
@@ -104,7 +104,7 @@ function UpcomingViewComponent({
                                     const date = note.lastOpenedAt || note.updatedAt || note.createdAt;
                                     return <button key={note._id} type="button" className="upcoming-recent-note-card" onClick={() => onOpenNote?.(note)} aria-label={`Open note: ${title}`}>
                                         <span className="recent-note-icon"><FileText size={19} aria-hidden="true" /></span>
-                                        <span className="recent-note-card-meta"><strong className="recent-note-title">{title}</strong><span className="recent-note-preview-text">{notePlainText(note.content || "") || "Empty note"}</span></span>
+                                        <div className="recent-note-card-meta"><strong className="recent-note-title">{title}</strong><NotePreview content={note.content || ""} className="recent-note-preview-text" /></div>
                                         <span className="recent-note-date">{date ? new Date(date).toLocaleDateString(undefined, { day: "numeric", month: "short" }) : ""}</span><ChevronRight size={15} aria-hidden="true" />
                                     </button>;
                                 })}

@@ -31,7 +31,7 @@ Object.assign(window, { __TAURI_INTERNALS__: {
   },
 } });
 
-const server = await createServer({ mode: "development", cacheDir: "node_modules/.vite-shortcut-ui", optimizeDeps: { noDiscovery: true, entries: [], include: [] }, server: { middlewareMode: true, hmr: false }, appType: "custom" });
+const server = await createServer({ mode: "development", cacheDir: "node_modules/.vite-shortcut-ui", optimizeDeps: { noDiscovery: true, entries: [], include: [] }, server: { middlewareMode: true, hmr: false, ws: false }, appType: "custom" });
 const { createRoot } = await import("react-dom/client");
 document.body.innerHTML = '<div id="root"></div>';
 const root = createRoot(document.getElementById("root")!);
@@ -50,7 +50,7 @@ try {
   assert.match(dialog().textContent!, /approval cancelled/);
   reject = false;
   await act(async () => button(dialog(), "Enable global shortcut").click()); await settle();
-  assert.equal(dialog().open, false);
+  assert.equal(dialog()?.open ?? false, false);
   assert.match(section().textContent!, /Active shortcut: Ctrl\+Alt\+K/);
   assert.ok(button(section(), "Change in desktop"));
   const recorder = section().querySelector<HTMLButtonElement>('[aria-label="Record overlay keybind"]')!;
@@ -64,7 +64,7 @@ try {
   assert.equal(settings, 1);
   await act(async () => button(section(), "Disable").click()); await settle();
   assert.equal(shortcut.status, "disabled");
-  assert.equal(dialog().open, false, "Disabling does not reopen first-run setup");
+  assert.equal(dialog()?.open ?? false, false, "Disabling does not reopen first-run setup");
   assert.equal(watchers, 1);
   console.log("PASS: Fedora setup, explicit system approval, cancellation/retry, key recording, authoritative desktop changes, fallback and disable.");
 } finally {

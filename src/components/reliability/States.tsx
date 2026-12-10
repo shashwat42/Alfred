@@ -1,4 +1,6 @@
-import { useContext, useEffect, useRef, type ReactNode } from "react";
+import { StructuredDialog } from "../dialogs/StructuredDialog.tsx";
+import { Trash2 } from "lucide-react";
+import { useContext, type ReactNode } from "react";
 import { AppStateContext } from "./appStateContext";
 import Logo from "../../assets/Alfred_Logo.svg";
 import { ErrorNotice } from "./Notifications";
@@ -29,10 +31,8 @@ export function NotFound({ goHome = () => { window.location.href = "/"; } }: { g
 export function ErrorState({ message, retry }: { message: string; retry?: () => void }) {
   return <ErrorNotice message={message} retry={retry} />;
 }
-export function Modal({ title, children, onClose }: { title: string; children: ReactNode; onClose: () => void }) {
+export function Modal({ title, children, onClose, destructive = false }: { title: string; children: ReactNode; onClose: () => void; destructive?: boolean }) {
   const selectedState = useContext(AppStateContext)?.selected;
-  const dialog = useRef<HTMLDialogElement>(null);
-  useEffect(() => { const element = dialog.current; if (!element || selectedState) return; element.showModal(); return () => element.close(); }, [selectedState]);
   if (selectedState) return null;
-  return <dialog ref={dialog} className="alfred-dialog" aria-label={title} onCancel={(event) => { event.preventDefault(); onClose(); }}><header><h2>{title}</h2><button type="button" onClick={onClose} aria-label="Close dialog">×</button></header>{children}</dialog>;
+  return <StructuredDialog title={title} onClose={onClose} symbol={destructive ? <Trash2 size={20} aria-hidden="true" /> : undefined}>{children}</StructuredDialog>;
 }

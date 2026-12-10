@@ -1,4 +1,4 @@
-import { createPortal } from "react-dom";
+import { StructuredDialog } from "../dialogs/StructuredDialog.tsx";
 import { CalendarWithPresets } from "../ui/CalendarWithPresets.tsx";
 
 export function CalendarDialog({
@@ -10,30 +10,7 @@ export function CalendarDialog({
     setScheduleSelectedDate: (date: Date) => void;
     setIsCalendarOpen: (open: boolean) => void;
 }) {
-    return createPortal(
-        <div
-            className="task-dialog-backdrop"
-            onClick={(event) => {
-                if (event.target === event.currentTarget) setIsCalendarOpen(false);
-            }}
-        >
-            <section
-                className="calendar-dialog"
-                role="dialog"
-                aria-modal="true"
-                aria-label="Calendar date selection"
-            >
-                <div className="task-dialog-heading">
-                    <h2>Select Date</h2>
-                    <button
-                        className="task-dialog-close"
-                        type="button"
-                        aria-label="Close dialog"
-                        onClick={() => setIsCalendarOpen(false)}
-                    >
-                        ×
-                    </button>
-                </div>
+    return <StructuredDialog title="Select date" onClose={() => setIsCalendarOpen(false)} className="calendar-dialog">
                 <CalendarWithPresets
                     selectedDate={scheduleSelectedDate}
                     onDateChange={(date) => {
@@ -41,8 +18,5 @@ export function CalendarDialog({
                         setIsCalendarOpen(false);
                     }}
                 />
-            </section>
-        </div>,
-        document.body
-    );
+    </StructuredDialog>;
 }

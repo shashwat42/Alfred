@@ -1,3 +1,4 @@
+import { isEmptyNoteDraft } from "../lib/noteText.ts";
 import { useState, useEffect, useCallback } from "react";
 import { useLoadState } from "./useLoadState";
 import { httpMessage } from "../lib/requestError";
@@ -80,11 +81,11 @@ export function useNotes(accountId: string | undefined) {
         setNotesError("");
 
         const cleanTitle = (payload.title ?? "").trim();
-        const cleanContent = (payload.content ?? "").trim();
-        const plainText = cleanContent.replace(/<[^>]*>/g, "").trim();
+
+
 
         // If it's a new draft and still completely blank, do not create an empty DB document
-        if (!payload.id && !cleanTitle && !plainText) {
+        if (!payload.id && isEmptyNoteDraft(cleanTitle, payload.content ?? "")) {
             return null;
         }
 

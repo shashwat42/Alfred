@@ -16,19 +16,19 @@
 .App .Dashboard { background:var(--alfred-bg); color:var(--alfred-text); }
 .App .dashboard-content-area { container-type:inline-size; }
 .App .Dashboard .dashboard-main-card .dashboard-content-header { margin-bottom:28px; gap:16px; }
-.App .dashboard-section-title { font-size:clamp(25px,2.441vw,40.0px); font-weight:600; letter-spacing:-.7px; text-transform:none; line-height:1.3; }
-.App .overview-date { grid-column:1; color:var(--alfred-muted); font-size:clamp(12px,1.172vw,19.2px); margin:0; }
+.App .dashboard-section-title { font-size:25px; font-weight:600; letter-spacing:-.7px; text-transform:none; line-height:1.3; }
+.App .overview-date { grid-column:1; color:var(--alfred-muted); font-size:12px; margin:0; }
 .App .dashboard-section-body { animation:calm-section-enter 220ms ease-out; }
 @keyframes calm-section-enter { from { opacity:0; transform:translateY(8px); } to { opacity:1; transform:translateY(0); } }
 .desktop-app-nav { display:none; }
 .App:not(.is-android) .Main { display:grid; grid-template-columns:220px minmax(0,1fr); width:100%; height:100%; max-height:100%; transform:none; padding-top:0; }
 .App:not(.is-android) .Main.sidebar-collapsed { grid-template-columns:64px minmax(0,1fr) !important; }
 .App:not(.is-android) .desktop-app-nav { display:flex; flex-direction:column; padding:36px 12px 18px; background:var(--alfred-sidebar); border-right:1px solid var(--alfred-line); min-width:0; height:100%; box-sizing:border-box; }
-.desktop-app-nav button { display:flex; align-items:center; gap:11px; width:100%; padding:11px 13px; border:0; border-radius:9px; background:transparent; color:var(--alfred-muted); font:inherit; font-size:clamp(13px,1.270vw,20.8px); text-align:left; cursor:pointer; min-width:0; }
+.desktop-app-nav button { display:flex; align-items:center; gap:11px; width:100%; padding:11px 13px; border:0; border-radius:9px; background:transparent; color:var(--alfred-muted); font:inherit; font-size:13px; text-align:left; cursor:pointer; min-width:0; }
 .desktop-app-nav button:hover { background:#ffffff08; color:var(--alfred-text); }
 .desktop-app-nav svg { flex-shrink:0; }
 .desktop-app-nav button[aria-current=page] { background:#f34b5017; color:#ff7578; }
-.desktop-app-nav .desktop-app-brand { color:var(--alfred-text); letter-spacing:2px; font-size:clamp(15px,1.465vw,24.0px); font-weight:600; padding:0 9px; }
+.desktop-app-nav .desktop-app-brand { color:var(--alfred-text); letter-spacing:2px; font-size:15px; font-weight:600; padding:0 9px; }
 .desktop-app-brand img { width:30px; height:38px; object-fit:contain; }
 .desktop-app-links { display:flex; flex-direction:column; gap:5px; margin-top:34px; flex:1; }
 .desktop-app-links > button:last-child { margin-top:auto; }
@@ -60,44 +60,44 @@
 .App .chat-mic-circle-btn { background:var(--alfred-red); box-shadow:0 0 22px #f34b5020; }
 .App .chat-voice-hero-orb-wrap { background:#141416; border-color:#414147; }
 .App .chat-voice-hero-sub { color:var(--alfred-muted); }
-.App .chat-voice-header-sub { font-size:clamp(11px,1.074vw,17.6px); }
-.App .Chat .chat-btn-tooltip { font-size:clamp(12px,1.172vw,19.2px); }
+.App .chat-voice-header-sub { font-size:11px; }
+.App .Chat .chat-btn-tooltip { font-size:12px; }
 .App .Chat .chat-start-screen { flex:1; height:100%; min-height:0; margin:0; align-items:stretch; gap:24px; }
 .App .Chat .chat-start-intro { display:flex; flex-direction:column; align-items:center; justify-content:center; gap:16px; flex:1; min-height:0; padding:24px 0; }
-.App .Chat .chat-start-title { font-size:clamp(28px,2.734vw,44.8px); line-height:1.3; letter-spacing:-.6px; font-weight:500; text-align:center; margin:4px 0 0; }
+.App .Chat .chat-start-title { font-size:28px; line-height:1.3; letter-spacing:-.6px; font-weight:500; text-align:center; margin:4px 0 0; }
 .App .Chat .chat-start-screen .chat-mic-circle-btn { width:96px; height:96px; flex-shrink:0; margin:0 0 8px; }
-.App .Chat .chat-start-screen .chat-prompt-label { font-size:clamp(14px,1.367vw,22.4px); line-height:1.5; font-weight:400; color:var(--alfred-muted); margin:0; }
+.App .Chat .chat-start-screen .chat-prompt-label { font-size:14px; line-height:1.5; font-weight:400; color:var(--alfred-muted); margin:0; }
 .App .Chat .chat-start-screen > .chat-prompt-input-wrapper { align-self:stretch; width:100%; max-width:none; margin:0 0 12px; min-height:52px; box-sizing:border-box; }
 .App:not(.is-android) .Chat .chat-prompt-input-wrapper { max-width:none; width:100%; }
 .App .Chat .chat-bottom-bar { padding-top:14px; }
 .App .Dashboard .dashboard-main-card .dashboard-content-header .content-header-title-row { display:flex; align-items:center; flex:1; gap:12px; min-width:0; }
 .App .dashboard-title-group { display:grid; gap:6px; min-width:0; }
-.App .dashboard-title-group .overview-date { margin:0; font-size:clamp(12px,1.172vw,19.2px); }
+.App .dashboard-title-group .overview-date { margin:0; font-size:12px; }
 .App .dashboard-title-group .dashboard-section-title { margin:0; }
 .App .Dashboard .dashboard-main-card.is-view-home .dashboard-content-area { max-width:1200px; width:100%; margin-inline:auto; }
 .App .Dashboard .dashboard-main-card.is-view-settings .dashboard-content-area { max-width:1280px; width:100%; margin-inline:auto; }
 .App .Dashboard .upcoming-view-container { gap:18px; padding:0; }
 .App .Dashboard .upcoming-scrollable-content { gap:24px; padding:0 4px 12px 0; scrollbar-gutter:stable; }
 .App .overview-section-heading { display:flex; justify-content:space-between; align-items:center; gap:12px; }
-.App .overview-section-heading h3 { font-size:clamp(15px,1.465vw,24.0px); font-weight:600; margin:0; }
-.App .overview-section-heading > span { color:var(--alfred-muted); font-size:clamp(12px,1.172vw,19.2px); }
+.App .overview-section-heading h3 { font-size:15px; font-weight:600; margin:0; }
+.App .overview-section-heading > span { color:var(--alfred-muted); font-size:12px; }
 .App .Dashboard .upcoming-scrollable-content > .overview-section-heading { margin-bottom:-12px; }
 .App .Dashboard .upcoming-columns-grid { grid-template-columns:repeat(2,minmax(0,1fr)); gap:16px; padding:0; }
 .App .Dashboard .upcoming-col { padding:20px; gap:18px; background:var(--alfred-panel); border:1px solid var(--alfred-line); border-radius:14px; box-sizing:border-box; min-width:0; }
-.App .Dashboard .upcoming-col-header { display:flex; align-items:center; gap:9px; color:var(--alfred-text); text-transform:none; font-size:clamp(14px,1.367vw,22.4px); line-height:1.4; font-weight:500; margin:0; }
+.App .Dashboard .upcoming-col-header { display:flex; align-items:center; gap:9px; color:var(--alfred-text); text-transform:none; font-size:14px; line-height:1.4; font-weight:500; margin:0; }
 .App .upcoming-col-header svg { color:var(--alfred-muted); flex-shrink:0; }
-.App .upcoming-col-header > span { margin-left:auto; color:var(--alfred-muted); font-size:clamp(12px,1.172vw,19.2px); }
+.App .upcoming-col-header > span { margin-left:auto; color:var(--alfred-muted); font-size:12px; }
 .App .Dashboard .upcoming-col-list { gap:16px; }
 .App .Dashboard .upcoming-schedule-card { align-items:flex-start; gap:12px; padding:0; border:0; background:none; box-shadow:none; backdrop-filter:none; border-radius:0; transform:none; }
-.App .Dashboard .upcoming-schedule-card-time { display:flex; align-items:center; gap:4px; flex-shrink:0; min-width:50px; font-size:clamp(12px,1.172vw,19.2px); color:#dedee3; }
+.App .Dashboard .upcoming-schedule-card-time { display:flex; align-items:center; gap:4px; flex-shrink:0; min-width:50px; font-size:12px; color:#dedee3; }
 .App .Dashboard .upcoming-schedule-card-left { display:flex; flex-direction:column; align-items:flex-start; gap:6px; border-left:2px solid #f36c72; padding-left:12px; min-width:0; flex:1; }
 .App .Dashboard .upcoming-schedule-card-topic,
-.App .Dashboard .upcoming-task-text { display:block; color:var(--alfred-text); white-space:normal; overflow:visible; overflow-wrap:anywhere; text-overflow:clip; -webkit-line-clamp:unset; line-clamp:unset; font-size:clamp(13px,1.270vw,20.8px); line-height:1.6; }
-.App .Dashboard .upcoming-schedule-rel-badge { font-size:clamp(11px,1.074vw,17.6px); color:var(--alfred-muted); background:none; border:0; padding:0; }
+.App .Dashboard .upcoming-task-text { display:block; color:var(--alfred-text); white-space:normal; overflow:visible; overflow-wrap:anywhere; text-overflow:clip; -webkit-line-clamp:unset; line-clamp:unset; font-size:13px; line-height:1.6; }
+.App .Dashboard .upcoming-schedule-rel-badge { font-size:11px; color:var(--alfred-muted); background:none; border:0; padding:0; }
 .App .Dashboard .upcoming-task-card { display:flex; flex-direction:column; align-items:flex-start; gap:5px; border:0; border-radius:0; background:none; padding:0; box-shadow:none; }
-.App .upcoming-priority-tag { font-size:clamp(11px,1.074vw,17.6px); }
-.App .Dashboard .upcoming-empty-hint { min-height:0; padding:6px 0; font-size:clamp(13px,1.270vw,20.8px); color:var(--alfred-muted); text-align:left; }
-.App .overview-inline-action { display:inline-flex; align-items:center; gap:7px; align-self:flex-start; color:#ff8589; font:inherit; font-size:clamp(12px,1.172vw,19.2px); border:0; background:transparent; padding:4px 0; cursor:pointer; }
+.App .upcoming-priority-tag { font-size:11px; }
+.App .Dashboard .upcoming-empty-hint { min-height:0; padding:6px 0; font-size:13px; color:var(--alfred-muted); text-align:left; }
+.App .overview-inline-action { display:inline-flex; align-items:center; gap:7px; align-self:flex-start; color:#ff8589; font:inherit; font-size:12px; border:0; background:transparent; padding:4px 0; cursor:pointer; }
 .App .upcoming-col > .overview-inline-action { margin-top:auto; }
 .App .Dashboard .upcoming-recent-notes-container { margin:0; display:grid; gap:13px; }
 .App .Dashboard .upcoming-recent-notes-grid { display:grid; grid-template-columns:minmax(0,1fr); gap:8px; }
@@ -105,17 +105,17 @@
 .App .upcoming-recent-note-card:hover { border-color:#4d4d55; }
 .App .recent-note-icon { width:36px; height:40px; background:#2d2c30; border-radius:9px; display:grid; place-items:center; flex-shrink:0; color:#cbc8ca; }
 .App .Dashboard .recent-note-card-meta { flex:1; padding:0; min-width:0; gap:3px; }
-.App .Dashboard .recent-note-preview-text { display:block; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-size:clamp(12px,1.172vw,19.2px); color:var(--alfred-muted); }
-.App .Dashboard .recent-note-title { font-size:clamp(14px,1.367vw,22.4px); }
-.App .Dashboard .recent-note-date { flex-shrink:0; color:var(--alfred-muted); font-size:clamp(12px,1.172vw,19.2px); }
+.App .Dashboard .recent-note-preview-text { display:block; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-size:12px; color:var(--alfred-muted); }
+.App .Dashboard .recent-note-title { font-size:14px; }
+.App .Dashboard .recent-note-date { flex-shrink:0; color:var(--alfred-muted); font-size:12px; }
 .App .upcoming-recent-note-card > svg { flex-shrink:0; }
-.App .Dashboard .upcoming-recent-notes-empty { padding:16px 0; text-align:left; color:var(--alfred-muted); margin:0; font-size:clamp(13px,1.270vw,20.8px); }
+.App .Dashboard .upcoming-recent-notes-empty { padding:16px 0; text-align:left; color:var(--alfred-muted); margin:0; font-size:13px; }
 .App .overview-focus-row { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:12px; }
-.App .overview-focus-row > span { display:flex; align-items:center; gap:10px; color:var(--alfred-muted); font-size:clamp(13px,1.270vw,20.8px); }
-.App .overview-focus-row .focus-session-btn { display:flex; align-items:center; gap:9px; min-height:38px; padding:8px 14px; border:0; border-radius:9px; background:#303033; color:var(--alfred-text); box-shadow:none; font-size:clamp(12px,1.172vw,19.2px); }
+.App .overview-focus-row > span { display:flex; align-items:center; gap:10px; color:var(--alfred-muted); font-size:13px; }
+.App .overview-focus-row .focus-session-btn { display:flex; align-items:center; gap:9px; min-height:38px; padding:8px 14px; border:0; border-radius:9px; background:#303033; color:var(--alfred-text); box-shadow:none; font-size:12px; }
 .App .Dashboard .upcoming-capture-row { position:static; margin-top:auto; flex-shrink:0; }
 .App .Dashboard .upcoming-capture-row > .upcoming-notes-bar { height:auto; min-height:48px; display:flex; align-items:center; gap:10px; padding:6px 8px 6px 14px; border-radius:12px; border:1px solid #3c3c41; background:#1e1e20; color:var(--alfred-muted); box-shadow:none; }
-.App .Dashboard .upcoming-capture-row .upcoming-notes-input { min-height:34px; width:100%; min-width:0; padding:5px 0; border:0; background:transparent; font-size:clamp(13px,1.270vw,20.8px); color:var(--alfred-text); }
+.App .Dashboard .upcoming-capture-row .upcoming-notes-input { min-height:34px; width:100%; min-width:0; padding:5px 0; border:0; background:transparent; font-size:13px; color:var(--alfred-text); }
 .App .upcoming-notes-bar > svg { flex-shrink:0; }
 .App .upcoming-notes-bar > button { display:grid; place-items:center; width:32px; height:32px; flex-shrink:0; border:0; border-radius:8px; background:#353539; color:var(--alfred-text); cursor:pointer; }
 .App .upcoming-notes-bar > button:disabled { opacity:.4; cursor:default; }
@@ -127,24 +127,24 @@
 .App .settings-screen-menu > button:last-child:nth-child(odd) { grid-column:1/-1; }
 .App .settings-screen-menu > button:hover { background:#29292c; }
 .App .settings-screen-menu > button > span { display:flex; flex-direction:column; gap:4px; flex:1; min-width:0; }
-.App .settings-screen-menu strong { font-size:clamp(14px,1.367vw,22.4px); font-weight:500; }
-.App .settings-screen-menu span > span { font-size:clamp(12px,1.172vw,19.2px); color:var(--alfred-muted); }
+.App .settings-screen-menu strong { font-size:14px; font-weight:500; }
+.App .settings-screen-menu span > span { font-size:12px; color:var(--alfred-muted); }
 .App .settings-screen-menu svg { flex-shrink:0; color:var(--alfred-muted); }
 .App .Dashboard .is-settings-overview .settings-view-scrollable > * { max-width:none; }
-.App .settings-overview-header h3 { font-size:clamp(24px,2.344vw,38.4px); line-height:1.3; font-weight:500; letter-spacing:-.5px; margin:0; }
-.App .settings-overview-header p { font-size:clamp(13px,1.270vw,20.8px); color:var(--alfred-muted); margin:8px 0 0; }
+.App .settings-overview-header h3 { font-size:24px; line-height:1.3; font-weight:500; letter-spacing:-.5px; margin:0; }
+.App .settings-overview-header p { font-size:13px; color:var(--alfred-muted); margin:8px 0 0; }
 .App .settings-account-summary { display:flex; align-items:center; gap:16px; min-height:100px; padding:22px 24px; background:#1d1d20; border:1px solid var(--alfred-line); border-radius:14px; text-align:left; color:var(--alfred-text); cursor:pointer; }
 .App .settings-account-summary > img,.App .settings-summary-avatar { width:48px; height:48px; border-radius:50%; flex-shrink:0; object-fit:cover; }
-.App .settings-summary-avatar { display:grid; place-items:center; background:#f34b501a; color:#ff8589; font-size:clamp(20px,1.953vw,32.0px); }
+.App .settings-summary-avatar { display:grid; place-items:center; background:#f34b501a; color:#ff8589; font-size:20px; }
 .App .settings-account-summary > span:not(.settings-summary-avatar) { display:grid; gap:5px; min-width:0; }
-.App .settings-account-summary strong { font-size:clamp(16px,1.562vw,25.6px); font-weight:500; }
-.App .settings-account-summary span > span { font-size:clamp(12px,1.172vw,19.2px); color:var(--alfred-muted); overflow-wrap:anywhere; }
-.App .settings-account-summary .settings-summary-action { display:flex !important; flex-direction:row; align-items:center; gap:8px; margin-left:auto; font-size:clamp(12px,1.172vw,19.2px); color:#ff8589; flex-shrink:0; }
+.App .settings-account-summary strong { font-size:16px; font-weight:500; }
+.App .settings-account-summary span > span { font-size:12px; color:var(--alfred-muted); overflow-wrap:anywhere; }
+.App .settings-account-summary .settings-summary-action { display:flex !important; flex-direction:row; align-items:center; gap:8px; margin-left:auto; font-size:12px; color:#ff8589; flex-shrink:0; }
 .App .settings-screen-header { display:flex; align-items:center; gap:12px; }
 .App .settings-screen-header button { display:grid; place-items:center; min-width:40px; height:40px; border:1px solid var(--alfred-line); border-radius:10px; background:var(--alfred-panel); color:var(--alfred-text); cursor:pointer; }
-.App .settings-screen-header h3 { font-size:clamp(19px,1.855vw,30.4px); font-weight:500; margin:0; }
+.App .settings-screen-header h3 { font-size:19px; font-weight:500; margin:0; }
 .App .settings-screen-header h3:focus { outline:none; }
-.App .settings-intro { margin:0; color:var(--alfred-muted); font-size:clamp(12px,1.172vw,19.2px); }
+.App .settings-intro { margin:0; color:var(--alfred-muted); font-size:12px; }
 .App .settings-card-group { margin:0; }
 .App .settings-feature-card, .App .settings-profile-card, .App .settings-info-card,
 .App .is-section-workspace .note-card-item, .App .is-section-workspace .todo-item-row { background:var(--alfred-panel); border-color:var(--alfred-line); box-shadow:none; }
@@ -156,14 +156,14 @@
 .App .note-format-sidebar-header .note-editor-icon-btn { color:#d1ced5; }
 .App .note-format-tools .note-format-btn.is-active { background:#f34b5020; color:#ff8589; }
 .App .note-editor-rich-canvas { color:var(--alfred-text); }
-.App .note-format-tools .note-format-size-label { font-size:clamp(13px,1.270vw,20.8px); font-weight:500; }
+.App .note-format-tools .note-format-size-label { font-size:13px; font-weight:500; }
 .App.is-android { background:var(--alfred-bg); }
 .App.is-android .android-app-header { background:var(--alfred-bg); min-height:56px; padding-top:4px; padding-bottom:4px; }
 .App.is-android .android-app-header .mobile-top-logo { width:30px; height:38px; }
-.App.is-android .android-app-header .mobile-top-title { font-size:clamp(16px,1.562vw,25.6px); }
+.App.is-android .android-app-header .mobile-top-title { font-size:16px; }
 .App.is-android .Dashboard { padding-inline:20px !important; padding-top:18px !important; }
 .App.is-android .Dashboard .dashboard-main-card .dashboard-content-header { margin-bottom:24px; }
-.App.is-android .dashboard-section-title { font-size:clamp(24px,2.344vw,38.4px); }
+.App.is-android .dashboard-section-title { font-size:24px; }
 .App.is-android .Dashboard .upcoming-columns-grid { grid-template-columns:minmax(0,1fr); gap:16px; }
 .App.is-android .Dashboard .upcoming-col { padding:18px; }
 .App.is-android .Dashboard .upcoming-scrollable-content { gap:24px; }
@@ -174,20 +174,20 @@
 .App.is-android .mobile-bottom-nav .mobile-nav-pill { background:transparent; box-shadow:none; }
 .App.is-android .mobile-bottom-nav .active .mobile-nav-pill,
 .App.is-android .mobile-bottom-nav .active .mobile-nav-label { background:transparent; color:#ff7578; box-shadow:none; }
-.App.is-android .mobile-nav-label { font-size:clamp(11px,1.074vw,17.6px); }
+.App.is-android .mobile-nav-label { font-size:11px; }
 .App.is-android .workspace-hub-card { background:var(--alfred-panel); border-color:var(--alfred-line); border-radius:14px; }
-.App.is-android .Chat .chat-voice-header-sub { font-size:clamp(11px,1.074vw,17.6px); }
+.App.is-android .Chat .chat-voice-header-sub { font-size:11px; }
 .App .Dashboard .schedule-timeline-container { padding-top:0; }
 .App .Dashboard .timeline-hour-row { border-bottom-color:#2d2d31; min-height:72px; grid-template-columns:64px minmax(0,1fr); }
-.App .Dashboard .timeline-hour-label { color:var(--alfred-muted); font-size:clamp(12px,1.172vw,19.2px); padding-top:12px; }
+.App .Dashboard .timeline-hour-label { color:var(--alfred-muted); font-size:12px; padding-top:12px; }
 .App .Dashboard .timeline-hour-slot { background:transparent; border-left-color:#303034; padding:10px 14px; }
 .App .Dashboard .timeline-event-chip { display:flex; flex-wrap:wrap; align-items:center; gap:9px; background:var(--alfred-panel); color:var(--alfred-text); border:1px solid var(--alfred-line); border-left:3px solid #f36c72; border-radius:10px; padding:12px 14px; box-shadow:none; }
-.App .Dashboard .timeline-chip-time { color:var(--alfred-muted); font-size:clamp(12px,1.172vw,19.2px); font-weight:400; flex-shrink:0; }
-.App .Dashboard .timeline-chip-topic { flex:1; min-width:120px; font-size:clamp(13px,1.270vw,20.8px); line-height:1.6; white-space:normal; overflow-wrap:anywhere; overflow:visible; text-overflow:clip; }
+.App .Dashboard .timeline-chip-time { color:var(--alfred-muted); font-size:12px; font-weight:400; flex-shrink:0; }
+.App .Dashboard .timeline-chip-topic { flex:1; min-width:120px; font-size:13px; line-height:1.6; white-space:normal; overflow-wrap:anywhere; overflow:visible; text-overflow:clip; }
 .App .Dashboard .timeline-now-line { height:2px; background:var(--alfred-red); box-shadow:none; pointer-events:none; }
 .App .Dashboard .timeline-now-dot { box-shadow:none; background:var(--alfred-red); width:7px; height:7px; }
-.App .Dashboard .schedule-header-bulk-actions .section-clear-btn { background:transparent; border-color:var(--alfred-line); color:var(--alfred-muted); border-radius:9px; min-height:36px; padding:7px 12px; font-size:clamp(12px,1.172vw,19.2px); }
-.App .Dashboard .schedule-header-bulk-actions .section-add-trigger { background:var(--alfred-red); border:0; border-radius:9px; box-shadow:none; min-height:36px; padding:8px 14px; font-size:clamp(12px,1.172vw,19.2px); }
+.App .Dashboard .schedule-header-bulk-actions .section-clear-btn { background:transparent; border-color:var(--alfred-line); color:var(--alfred-muted); border-radius:9px; min-height:36px; padding:7px 12px; font-size:12px; }
+.App .Dashboard .schedule-header-bulk-actions .section-add-trigger { background:var(--alfred-red); border:0; border-radius:9px; box-shadow:none; min-height:36px; padding:8px 14px; font-size:12px; }
 .App .Dashboard .timeline-date-nav { background:var(--alfred-panel); border-color:var(--alfred-line); border-radius:9px; padding:4px; }
 .App:not(.is-android) .Dashboard .dashboard-main-card .is-schedule-header { display:grid; grid-template-columns:minmax(0,1fr) auto; gap:20px 16px; padding-right:0; }
 .App:not(.is-android) .is-schedule-header > .content-header-title-row { grid-column:1; grid-row:1; }
@@ -199,7 +199,7 @@
 .App.is-android .settings-screen-menu > button { min-height:96px; padding:18px; }
 .App.is-android .settings-account-summary { padding:18px; flex-wrap:wrap; }
 .App.is-android .settings-account-summary .settings-summary-action { margin-left:64px; }
-.App.is-android .Chat .chat-start-title { font-size:clamp(24px,2.344vw,38.4px); }
+.App.is-android .Chat .chat-start-title { font-size:24px; }
 .App.is-android .Chat .chat-start-intro { gap:12px; padding:16px 0; }
 @container (max-width:600px) { .App .Dashboard .upcoming-columns-grid { grid-template-columns:minmax(0,1fr); } }
 @media(max-width:700px) {
@@ -211,7 +211,7 @@
   .App:not(.is-android) .desktop-app-nav span { display:none; }
   .App:not(.is-android) .Main > .Dashboard { padding:34px 16px 18px; }
   .App:not(.is-android) .Main > .Chat { padding:16px; }
-  .App .dashboard-section-title { font-size:clamp(22px,2.148vw,35.2px); }
+  .App .dashboard-section-title { font-size:22px; }
 }
 @media(max-width:1000px) {
   .App:not(.is-android) .is-schedule-header .schedule-header-bulk-actions { grid-column:1/-1; grid-row:3; justify-self:start; flex-wrap:wrap; }
@@ -225,32 +225,32 @@
 /* Responsive proportions shared by the full desktop pages. No canvas scaling:
    controls stay reachable on short screens and native text stays crisp. */
 @media (min-width:701px) {
-  .App:not(.is-android) .Main { grid-template-columns:clamp(220px,21.5vw,420px) minmax(0,1fr); }
-  .App:not(.is-android) .desktop-app-nav { padding:clamp(24px,5vh,54px) clamp(12px,1.7vw,32px) 24px; }
-  .desktop-app-nav button { min-height:48px; padding:clamp(11px,1.6vh,18px) 16px; gap:14px; }
-  .desktop-app-brand img { width:clamp(30px,3.1vw,54px); height:clamp(38px,4vw,68px); }
-  .desktop-app-links { gap:clamp(5px,1vh,12px); margin-top:clamp(28px,6vh,64px); }
-  .desktop-app-links svg { width:clamp(18px,1.6vw,28px); height:clamp(18px,1.6vw,28px); }
-  .App:not(.is-android) .Main > .Chat { max-width:none !important; padding:clamp(20px,4.5vh,48px) clamp(24px,3.8vw,72px) clamp(16px,3vh,32px); }
-  .App:not(.is-android) .Main > .Dashboard { padding:clamp(24px,5vh,54px) clamp(24px,3.8vw,72px) clamp(16px,3vh,32px); }
+  .App:not(.is-android) .Main { grid-template-columns:220px minmax(0,1fr); }
+  .App:not(.is-android) .desktop-app-nav { padding:24px 12px 24px; }
+  .desktop-app-nav button { min-height:48px; padding:11px 16px; gap:14px; }
+  .desktop-app-brand img { width:30px; height:38px; }
+  .desktop-app-links { gap:5px; margin-top:28px; }
+  .desktop-app-links svg { width:18px; height:18px; }
+  .App:not(.is-android) .Main > .Chat { max-width:none !important; padding:20px 24px 16px; }
+  .App:not(.is-android) .Main > .Dashboard { padding:24px 24px 16px; }
   .App .Chat .chat-bottom-bar { display:none; }
-  .App .Chat .chat-start-title { font-size:clamp(28px,2.7vw,48px); }
-  .App .Chat .chat-start-screen .chat-prompt-label { font-size:clamp(14px,1.3vw,24px); }
-  .App .Chat .chat-start-intro { gap:clamp(14px,2.5vh,28px); }
-  .App .Chat .chat-start-logo { width:clamp(96px,12vw,220px); height:clamp(96px,12vw,220px); }
+  .App .Chat .chat-start-title { font-size:28px; }
+  .App .Chat .chat-start-screen .chat-prompt-label { font-size:14px; }
+  .App .Chat .chat-start-intro { gap:14px; }
+  .App .Chat .chat-start-logo { width:96px; height:96px; }
   .App .Chat .chat-start-logo img { width:56%; height:70%; }
-  .App .Chat .chat-prompt-input-wrapper { min-height:clamp(56px,10vh,108px); padding:clamp(8px,1.5vh,16px) clamp(12px,1.6vw,30px); gap:clamp(8px,1vw,18px); }
-  .App .Chat .chat-prompt-input-wrapper .chat-prompt-input { font-size:clamp(15px,1.4vw,26px); max-height:min(120px,22vh); }
-  .App .Chat .chat-prompt-send-btn,.App .Chat .chat-composer-btn { width:clamp(40px,4vw,68px); height:clamp(40px,4vw,68px); }
-  .App .Chat .chat-prompt-send-btn svg,.App .Chat .chat-composer-btn svg { width:clamp(18px,1.6vw,28px); height:clamp(18px,1.6vw,28px); }
-  .App .Chat .chat-brand-logo { width:clamp(30px,3vw,52px); height:clamp(38px,4vw,64px); }
-  .App .Chat .chat-brand-title { font-size:clamp(18px,1.6vw,28px); }
-  .App .Chat .chat-action-btn { font-size:clamp(13px,1.15vw,21px); min-height:clamp(44px,5.5vh,60px); padding:10px clamp(12px,1.5vw,28px); }
-  .App .Dashboard .dashboard-section-title { font-size:clamp(28px,2.7vw,48px); }
-  .App .Dashboard .upcoming-col { padding:clamp(20px,2vw,38px); gap:clamp(18px,2.7vh,28px); }
-  .App .settings-screen-menu > button { min-height:clamp(100px,16vh,170px); padding:clamp(20px,2.2vw,40px); }
-  .App .Dashboard .timeline-hour-row { min-height:clamp(72px,10vh,108px); }
-  .App .Chat .chat-bubble-user,.App .Chat .chat-bubble-assistant { font-size:clamp(14px,1.15vw,21px); line-height:1.65; }
+  .App .Chat .chat-prompt-input-wrapper { min-height:56px; padding:8px 12px; gap:8px; }
+  .App .Chat .chat-prompt-input-wrapper .chat-prompt-input { font-size:15px; max-height:min(120px,22vh); }
+  .App .Chat .chat-prompt-send-btn,.App .Chat .chat-composer-btn { width:40px; height:40px; }
+  .App .Chat .chat-prompt-send-btn svg,.App .Chat .chat-composer-btn svg { width:18px; height:18px; }
+  .App .Chat .chat-brand-logo { width:30px; height:38px; }
+  .App .Chat .chat-brand-title { font-size:18px; }
+  .App .Chat .chat-action-btn { font-size:13px; min-height:44px; padding:10px 12px; }
+  .App .Dashboard .dashboard-section-title { font-size:28px; }
+  .App .Dashboard .upcoming-col { padding:20px; gap:18px; }
+  .App .settings-screen-menu > button { min-height:100px; padding:20px; }
+  .App .Dashboard .timeline-hour-row { min-height:72px; }
+  .App .Chat .chat-bubble-user,.App .Chat .chat-bubble-assistant { font-size:14px; line-height:1.65; }
 }
 .App .Chat .chat-top-header { display:flex !important; justify-content:space-between; align-items:center; min-height:60px; height:auto; padding:0; gap:18px; margin-bottom:16px; }
 .App .Chat .chat-top-brand-title-wrap { order:0; margin:0; height:auto; min-height:44px; justify-content:flex-start; min-width:0; }
@@ -287,7 +287,7 @@
   .App .Chat .chat-start-intro { padding:8px 0; gap:10px; }
   .App .Chat .chat-start-logo { width:80px; height:80px; }
   .App .Chat .chat-start-logo img { width:42px; height:54px; }
-  .App .Chat .chat-start-title { font-size:clamp(24px,4.5vh,32px); }
+  .App .Chat .chat-start-title { font-size:24px; }
   .App .Chat .chat-prompt-input-wrapper { min-height:54px; padding-block:7px; }
   .App .Chat .chat-prompt-send-btn,.App .Chat .chat-composer-btn { width:40px; height:40px; }
   .App .Dashboard .dashboard-main-card .dashboard-content-header { margin-bottom:18px; }
@@ -309,9 +309,9 @@
   .App:not(.is-android) .Chat .chat-action-btn { padding:12px clamp(14px,1.5vw,28px); }
 }
 @media(min-width:701px) {
-  .App .Dashboard :is(.todo-item-text,.timeline-chip-topic,.notes-card-title,.notes-card-preview,.settings-feature-title,.settings-select-input) { font-size:clamp(14px,1.15vw,21px); }
-  .App .Dashboard :is(.settings-feature-desc,.settings-info-label,.settings-info-value,.notes-month-header) { font-size:clamp(12px,1vw,18px); }
-  .App .notes-gallery-title { font-size:clamp(17px,1.6vw,28px); }
+  .App .Dashboard :is(.todo-item-text,.timeline-chip-topic,.notes-card-title,.notes-card-preview,.settings-feature-title,.settings-select-input) { font-size:14px; }
+  .App .Dashboard :is(.settings-feature-desc,.settings-info-label,.settings-info-value,.notes-month-header) { font-size:12px; }
+  .App .notes-gallery-title { font-size:17px; }
   .App .Chat .chat-prompt-input-wrapper:has(.chat-pending-recording) { flex-wrap:wrap; }
   .App .Chat .chat-pending-recording { flex-basis:100%; min-width:0; }
 }
@@ -328,20 +328,20 @@
 .App .Dashboard .has-workspace-actions > .dashboard-header-controls { display:contents; }
 .App .Dashboard .has-workspace-actions .dashboard-refresh-btn { grid-column:2; grid-row:1; position:static; justify-self:end; }
 .App .Dashboard .has-workspace-actions :is(.schedule-header-bulk-actions,.task-header-buttons) { grid-column:1/-1; grid-row:2; display:flex; align-items:center; flex-wrap:wrap; gap:12px; margin:6px 0 0; width:100%; justify-self:stretch; }
-.App .workspace-list-heading { font-size:clamp(16px,1.5vw,25px); font-weight:550; line-height:1.4; margin:0 auto 0 0; }
+.App .workspace-list-heading { font-size:16px; font-weight:550; line-height:1.4; margin:0 auto 0 0; }
 .App .Dashboard .has-workspace-actions .schedule-header-actions { grid-column:1/-1; grid-row:3; margin:0; width:100%; }
 .App .Dashboard .schedule-timeline-toolbar { display:flex; flex-wrap:wrap; align-items:center; justify-content:flex-start; gap:12px; width:100%; }
 .App .Dashboard .timeline-date-nav { display:flex; flex-wrap:wrap; gap:8px; background:none; border:0; padding:0; }
-.App .Dashboard .timeline-date-nav > button { min-height:44px; height:auto; padding:10px 16px; border:1px solid var(--alfred-line); border-radius:10px; background:transparent; color:var(--alfred-text); font-size:clamp(13px,1.1vw,19px); }
+.App .Dashboard .timeline-date-nav > button { min-height:44px; height:auto; padding:10px 16px; border:1px solid var(--alfred-line); border-radius:10px; background:transparent; color:var(--alfred-text); font-size:13px; }
 .App .Dashboard .timeline-date-nav > .timeline-nav-arrow { min-width:44px; padding-inline:12px; }
 .App .Dashboard .schedule-clear-actions { display:flex; flex-wrap:wrap; gap:8px; }
-.App .Dashboard .has-workspace-actions .section-clear-btn { min-height:44px; padding:10px 16px; border:1px solid var(--alfred-line); border-radius:10px; background:transparent; color:var(--alfred-muted); font-size:clamp(13px,1.1vw,19px); }
+.App .Dashboard .has-workspace-actions .section-clear-btn { min-height:44px; padding:10px 16px; border:1px solid var(--alfred-line); border-radius:10px; background:transparent; color:var(--alfred-muted); font-size:13px; }
 .App .Dashboard .has-workspace-actions .section-clear-btn:disabled { opacity:.4; }
-.App .Dashboard .has-workspace-actions .section-add-trigger,.App .Dashboard .notes-gallery-actions .highlight-add-btn { display:inline-flex; align-items:center; justify-content:center; gap:10px; min-height:44px; padding:8px 0 8px 14px; border:0; border-radius:8px; background:transparent; box-shadow:none; color:var(--alfred-text); font-size:clamp(14px,1.2vw,21px); }
+.App .Dashboard .has-workspace-actions .section-add-trigger,.App .Dashboard .notes-gallery-actions .highlight-add-btn { display:inline-flex; align-items:center; justify-content:center; gap:10px; min-height:44px; padding:8px 0 8px 14px; border:0; border-radius:8px; background:transparent; box-shadow:none; color:var(--alfred-text); font-size:14px; }
 .App .Dashboard .section-add-trigger svg,.App .Dashboard .highlight-add-btn svg { order:1; }
 .App .Dashboard .has-workspace-actions .section-header-actions { grid-column:1/-1; grid-row:3; margin:0; }
-.App .Dashboard .task-list-summary { color:var(--alfred-muted); font-size:clamp(12px,1vw,18px); }
-.App .workspace-empty { margin:24px 0; color:var(--alfred-muted); font-size:clamp(14px,1.2vw,21px); line-height:1.6; }
+.App .Dashboard .task-list-summary { color:var(--alfred-muted); font-size:12px; }
+.App .workspace-empty { margin:24px 0; color:var(--alfred-muted); font-size:14px; line-height:1.6; }
 .App .Dashboard .todo-items-list { display:flex; flex-direction:column; gap:0; padding:0; margin:0; }
 .App .Dashboard .todo-item-row { display:flex; align-items:flex-start; gap:16px; padding:22px 0; margin:0; background:transparent; border:0; border-bottom:1px solid var(--alfred-line); border-radius:0; box-shadow:none; transform:none; }
 .App .Dashboard .todo-item-row:hover { background:#ffffff03; transform:none; }
@@ -355,13 +355,13 @@
 .App .Dashboard .timeline-hour-row { background:transparent; }
 .App .Dashboard .timeline-event-chip { background:#202022; border-color:#343438; }
 .App .Dashboard .notes-gallery-top-bar { display:flex; align-items:center; justify-content:space-between; gap:16px; padding:12px 0; margin:0; border:0; min-height:44px; box-sizing:border-box; }
-.App .Dashboard .notes-gallery-title { margin:0; font-size:clamp(16px,1.5vw,25px); font-weight:550; }
+.App .Dashboard .notes-gallery-title { margin:0; font-size:16px; font-weight:550; }
 .App .Dashboard .notes-gallery-title-wrap { gap:12px; }
 .App .Dashboard .notes-count-badge { font-size:12px; color:var(--alfred-muted); background:transparent; border:0; }
 .App .Dashboard .notes-gallery-actions { gap:12px; }
 .App .Dashboard .calm-notes-search { display:flex; align-items:center; gap:12px; width:100%; min-height:52px; padding:8px 0; margin:16px 0 10px; border:0; border-bottom:1px solid var(--alfred-line); border-radius:0; background:transparent; box-shadow:none; flex-shrink:0; }
 .App .Dashboard .calm-notes-search > svg { position:static; color:var(--alfred-muted); flex-shrink:0; }
-.App .Dashboard .calm-notes-search .notes-search-input { flex:1; width:100%; min-width:0; padding:8px 0; border:0; background:transparent; font:inherit; font-size:clamp(14px,1.2vw,21px); color:var(--alfred-text); outline:none; }
+.App .Dashboard .calm-notes-search .notes-search-input { flex:1; width:100%; min-width:0; padding:8px 0; border:0; background:transparent; font:inherit; font-size:14px; color:var(--alfred-text); outline:none; }
 .App .Dashboard .calm-notes-search:focus-within { border-bottom-color:#ff8589; }
 .App .Dashboard .notes-search-clear { position:static; min-width:36px; min-height:36px; }
 .App .Dashboard .notes-month-header { color:var(--alfred-muted); letter-spacing:0; text-transform:none; margin:18px 0 10px; }
@@ -369,10 +369,10 @@
 .App .Dashboard .note-card-item { position:relative; display:flex; flex-direction:column; gap:8px; padding:20px 88px 20px 0; border:0; border-bottom:1px solid var(--alfred-line); border-radius:0; background:transparent; box-shadow:none; transform:none; min-height:0; }
 .App .Dashboard .note-card-item:hover { background:#ffffff03; transform:none; }
 .App .Dashboard .note-card-footer { order:0; display:flex; align-items:center; flex-wrap:wrap; gap:12px; padding:0; border:0; }
-.App .Dashboard .note-card-title { font-size:clamp(15px,1.3vw,23px); line-height:1.5; white-space:normal; overflow-wrap:anywhere; margin:0; }
-.App .Dashboard .note-card-date { margin-left:auto; color:var(--alfred-muted); font-size:clamp(12px,1vw,18px); }
+.App .Dashboard .note-card-title { font-size:15px; line-height:1.5; white-space:normal; overflow-wrap:anywhere; margin:0; }
+.App .Dashboard .note-card-date { margin-left:auto; color:var(--alfred-muted); font-size:12px; }
 .App .Dashboard .note-card-box { order:1; position:static; height:auto; min-height:0; padding:0; border:0; border-radius:0; background:transparent; box-shadow:none; }
-.App .Dashboard .note-card-content-preview { padding:0; color:var(--alfred-muted); font-size:clamp(13px,1.1vw,19px); line-height:1.6; max-height:3.2em; overflow:hidden; }
+.App .Dashboard .note-card-content-preview { padding:0; color:var(--alfred-muted); font-size:13px; line-height:1.6; max-height:3.2em; overflow:hidden; }
 .App .Dashboard .note-preview-line { white-space:nowrap; text-overflow:ellipsis; overflow:hidden; }
 .App .Dashboard .note-preview-line:nth-child(n+3) { display:none; }
 .App .Dashboard .note-card-edit-btn,.App .Dashboard .note-card-delete-quick-btn { position:absolute; top:18px; width:36px; height:36px; opacity:1; background:transparent; border:0; border-radius:8px; color:var(--alfred-muted); display:grid; place-items:center; transform:none; }
@@ -417,7 +417,7 @@
 /* Reference navigation: grouped destinations, with identity at the foot. */
 .desktop-app-links > button:last-child { margin-top:0; }
 .desktop-app-links { flex:1; justify-content:flex-start; }
-.desktop-app-nav .desktop-profile { margin-top:20px; min-height:44px; padding:8px 0; gap:10px; font-size:clamp(12px,1vw,18px); }
+.desktop-app-nav .desktop-profile { margin-top:20px; min-height:44px; padding:8px 0; gap:10px; font-size:12px; }
 .desktop-profile > img,.desktop-profile > i { width:32px; height:32px; border-radius:50%; object-fit:cover; flex-shrink:0; }
 .desktop-profile > i { display:grid; place-items:center; background:#303034; color:#fafafa; font-style:normal; }
 .desktop-profile > span { flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
@@ -425,7 +425,7 @@
 .App .Dashboard .task-list-summary { margin-left:auto; }
 .App .workspace-quick-capture { flex-shrink:0; margin-top:auto; padding-top:24px; }
 .App .workspace-quick-capture form { display:flex; align-items:center; gap:14px; min-height:54px; border:1px solid #3c3c41; border-radius:16px; background:#1e1e20; color:var(--alfred-muted); padding:8px 12px 8px 18px; }
-.App .workspace-quick-capture input { flex:1; min-width:0; border:0; background:transparent; color:var(--alfred-text); font:inherit; font-size:clamp(14px,1.2vw,21px); outline:none; }
+.App .workspace-quick-capture input { flex:1; min-width:0; border:0; background:transparent; color:var(--alfred-text); font:inherit; font-size:14px; outline:none; }
 .App .workspace-quick-capture form:focus-within { border-color:#ff8589; }
 .App .workspace-quick-capture button { width:38px; height:38px; flex-shrink:0; display:grid; place-items:center; border:0; border-radius:10px; background:#353539; color:var(--alfred-text); }
 .App .workspace-quick-capture button:disabled { opacity:.45; }
@@ -457,15 +457,15 @@ html[data-android-keyboard="true"] .App.is-android .mobile-navigation-shell { di
 @media(prefers-reduced-motion:reduce) { .App.is-android .Main { transition:none !important; } }
 .App .Dashboard .schedule-reference-list { flex:1; min-height:0; overflow-y:auto; }
 .App .Dashboard .schedule-reference-row { display:flex; align-items:flex-start; gap:18px; padding:22px 0; border-bottom:1px solid var(--alfred-line); }
-.App .Dashboard .schedule-reference-row > time { flex-shrink:0; color:var(--alfred-muted); font-size:clamp(13px,1.1vw,19px); line-height:1.65; }
-.App .Dashboard .schedule-reference-topic { flex:1; min-width:0; font-size:clamp(14px,1.2vw,21px); line-height:1.65; overflow-wrap:anywhere; }
+.App .Dashboard .schedule-reference-row > time { flex-shrink:0; color:var(--alfred-muted); font-size:13px; line-height:1.65; }
+.App .Dashboard .schedule-reference-topic { flex:1; min-width:0; font-size:14px; line-height:1.65; overflow-wrap:anywhere; }
 .App .Dashboard .schedule-view-toggle { display:grid; place-items:center; min-width:44px; }
 .App .Dashboard .schedule-view-toggle[aria-pressed="true"] { border-color:#a54c51; color:#ff8589; }
 @media(min-width:769px) {
-  .desktop-app-nav button { font-size:clamp(16px,1.3vw,22px); }
-  .desktop-app-nav .desktop-app-brand { font-size:clamp(19px,1.6vw,28px); }
-  .App .dashboard-title-group .overview-date { font-size:clamp(14px,1.1vw,21px); }
-  .App .Dashboard .calm-notes-search .notes-search-input { font-size:clamp(16px,1.2vw,22px); }
+  .desktop-app-nav button { font-size:16px; }
+  .desktop-app-nav .desktop-app-brand { font-size:19px; }
+  .App .dashboard-title-group .overview-date { font-size:14px; }
+  .App .Dashboard .calm-notes-search .notes-search-input { font-size:16px; }
 }
 .App .Dashboard .workspace-quick-capture .upcoming-notes-bar { position:static; width:100%; box-sizing:border-box; border-radius:16px; padding:8px 12px 8px 18px; min-height:54px; }
 .App.is-android.is-note-open .Dashboard { padding-bottom:12px !important; }
@@ -492,9 +492,9 @@ html[data-android-keyboard="true"] .App.is-android :is(.Chat,.Dashboard) { paddi
 
 /* Both empty Assistant modes use the same hero grid and bottom composer anchor. */
 .App .Chat {
-  --start-orb:clamp(120px,12vw,220px);
-  --start-title:clamp(28px,2.7vw,48px);
-  --start-sub:clamp(14px,1.3vw,24px);
+  --start-orb:120px;
+  --start-title:28px;
+  --start-sub:14px;
   --start-gap:clamp(14px,2.5vh,28px);
 }
 .App .Chat .chat-start-screen { display:flex; flex-direction:column; align-items:stretch; justify-content:flex-start; flex:1; width:100%; height:100%; min-height:0; gap:24px; margin:0; }
@@ -769,11 +769,11 @@ html[data-android-keyboard="true"] .App.is-android .Chat :is(.chat-start-intro,.
 .App .Dashboard .overview-empty-card:nth-child(2) { animation-delay:55ms; }
 .App .Dashboard .overview-empty-card:nth-child(3) { animation-delay:110ms; }
 .App .Dashboard .overview-empty-card:focus-within { border-color:#ff8589; }
-.App .Dashboard .overview-empty-message { color:var(--alfred-muted); font-size:clamp(13px,1.27vw,20.8px); line-height:1.6; }
-.App .Dashboard .overview-card-action { margin-top:auto; color:#ff8589; font-size:clamp(12px,1.172vw,19.2px); line-height:1.5; }
+.App .Dashboard .overview-empty-message { color:var(--alfred-muted); font-size:13px; line-height:1.6; }
+.App .Dashboard .overview-card-action { margin-top:auto; color:#ff8589; font-size:12px; line-height:1.5; }
 .App .Dashboard .overview-purpose-heading {
   display:flex; align-items:center; gap:9px; margin:0; min-width:0;
-  font-size:clamp(18px,1.465vw,24px); font-weight:650; letter-spacing:-.3px; line-height:1.4; color:var(--alfred-text);
+  font-size:18px; font-weight:650; letter-spacing:-.3px; line-height:1.4; color:var(--alfred-text);
 }
 .App .Dashboard .overview-purpose-heading > svg { flex-shrink:0; color:#ff8589; }
 .App .Dashboard .overview-purpose-heading > span { margin-left:auto; font-size:14px; font-weight:400; color:var(--alfred-muted); letter-spacing:0; }
@@ -853,7 +853,7 @@ html[data-android-keyboard="true"] .App.is-android .Chat :is(.chat-start-intro,.
 .App .Dashboard .is-desktop-actions .overview-notes-heading { padding-top:0; }
 .App .Dashboard .is-desktop-actions .overview-notes-heading > h3 { padding-block:8px 16px; }
 .App .Dashboard .has-single-event .upcoming-schedule-card { border-left:3px solid #ff8589; padding:20px 0 20px 20px !important; }
-.App .Dashboard .has-single-event .upcoming-schedule-card-topic { font-size:clamp(18px,1.5vw,24px); }
+.App .Dashboard .has-single-event .upcoming-schedule-card-topic { font-size:18px; }
 .App .Dashboard .section-count-1 .recent-note-preview-text { display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:4; line-clamp:4; white-space:normal; line-height:1.6; }
 .App .Dashboard .overview-dashboard.is-mobile-actions .overview-content-stage { margin-top:0; }
 @media(max-height:640px) {
@@ -956,3 +956,51 @@ html[data-android-keyboard="true"] .App.is-android .Chat :is(.chat-start-intro,.
 .App.is-android .Dashboard .note-card-content-preview { font-size:13px; line-height:1.6; }
 .App.is-android .Dashboard .note-card-title { font-size:14px; }
 @media(max-width:600px) { .App .Dashboard .notes-cards-grid { grid-template-columns:repeat(2,minmax(0,1fr)); gap:25px 14px; } }
+
+/* Normal desktop density stays stable when a window becomes fullscreen. */
+.App:not(.is-android) .Main:not(.sidebar-collapsed) { grid-template-columns:220px minmax(0,1fr); }
+.App .desktop-app-nav button { font-size:14px; }
+.App .desktop-app-nav .desktop-app-brand { font-size:17px; }
+.App .Dashboard .dashboard-section-title { font-size:26px; }
+.App .Dashboard .overview-purpose-heading { font-size:17px; }
+.App:not(.is-android) .Main > .Dashboard { padding:32px 36px 24px !important; }
+.App .settings-screen-menu > button { min-height:110px; padding:22px; }
+.App .settings-text-input { box-sizing:border-box; width:100%; max-width:420px; min-height:44px; padding:10px 12px; border:1px solid var(--alfred-line); border-radius:8px; background:var(--alfred-panel); background-image:none; color:var(--alfred-text); font:inherit; font-size:14px; cursor:text; }
+.App .settings-text-input:focus-visible { outline:2px solid #ff8589; outline-offset:3px; }
+
+/* Keep editor formatting in both the gallery and recent dashboard notes. */
+.App .Dashboard .recent-note-card-meta { display:flex; flex-direction:column; min-width:0; flex:1; gap:6px; }
+.App .Dashboard .recent-note-preview-text { white-space:normal; text-overflow:clip; display:block; max-height:8em; overflow:hidden; line-height:1.65; }
+.note-rich-preview { color:inherit; font-size:inherit; line-height:1.65; overflow-wrap:anywhere; white-space:pre-wrap; }
+.note-rich-preview :is(p,div) { margin:0; }
+.note-rich-preview :is(ul,ol) { margin:4px 0; padding-left:20px; }
+.note-rich-preview ul { list-style:disc; }
+.note-rich-preview ol { list-style:decimal; }
+.note-rich-preview strong,.note-rich-preview b { font-weight:700; }
+.note-rich-preview em,.note-rich-preview i { font-style:italic; }
+.note-rich-preview u { text-decoration:underline; }
+.note-rich-preview :is(s,strike) { text-decoration:line-through; }
+.note-rich-preview mark { color:#ff969a; background:#f34b5026; padding:0 2px; }
+.note-rich-preview :is(h1,h2,h3,h4,h5,h6) { font-weight:600; margin:0 0 4px; }
+.note-rich-preview blockquote { border-left:2px solid #ff8589; padding-left:10px; margin:4px 0; }
+.note-rich-preview pre { white-space:pre-wrap; }
+
+/* Structured schedule: a bounded month panel and individually readable events. */
+.App .Dashboard .schedule-calendar-layout { grid-template-columns:minmax(260px,.9fr) minmax(240px,1.1fr); gap:24px; }
+.App .Dashboard .schedule-month { border:1px solid var(--alfred-line); border-radius:12px; padding:18px; background:var(--alfred-panel); }
+.App .Dashboard .schedule-selected-agenda .schedule-reference-row { align-items:center; gap:10px; margin-top:12px; padding:16px 12px; border:1px solid var(--alfred-line); border-radius:9px; background:var(--alfred-panel); }
+.App .Dashboard .schedule-selected-agenda .schedule-reference-topic { font-size:14px; }
+.App .Dashboard .schedule-agenda-heading { padding-block:12px 16px; margin:0; }
+.App .Dashboard .schedule-month-toolbar h3 { font-size:17px; }
+.App .Dashboard .schedule-month-day { min-height:44px; }
+@container(max-width:650px) { .App .Dashboard .schedule-calendar-layout { grid-template-columns:minmax(0,1fr); } }
+@media(max-width:900px) {
+  .App:not(.is-android) .Main:not(.sidebar-collapsed) { grid-template-columns:64px minmax(0,1fr); }
+  .App:not(.is-android) .desktop-profile > :is(i,img) { display:none; }
+  .App:not(.is-android) .desktop-app-nav .desktop-profile { padding-inline:0; justify-content:center; }
+}
+.App.is-android .Dashboard .dashboard-section-title { font-size:24px; }
+.App.is-android .Dashboard .schedule-calendar-layout { grid-template-columns:minmax(0,1fr); }
+.App.is-android .settings-view-scrollable { padding-bottom:calc(var(--android-nav-height,94px) + max(24px,var(--android-safe-bottom,env(safe-area-inset-bottom,0px)))); scroll-padding-bottom:calc(var(--android-nav-height,94px) + 24px); }
+.App.is-android .settings-view-container { height:auto; flex:1 1 0; min-height:0; }
+.App.is-android .settings-text-input { font-size:16px; }

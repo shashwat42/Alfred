@@ -4974,7 +4974,7 @@ body.is-overlay .overlay-root {
 
 .schedule-add-form input[type="date"]::-webkit-calendar-picker-indicator,
 .schedule-add-form input[type="time"]::-webkit-calendar-picker-indicator {
-    filter: invert(1);
+    filter: none;
     cursor: pointer;
     opacity: 0.95;
 }

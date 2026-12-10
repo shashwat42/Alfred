@@ -1,4 +1,5 @@
-import { useEffect, useId, useRef, useState, useSyncExternalStore } from "react";
+import { StructuredDialog } from "../dialogs/StructuredDialog.tsx";
+import { useEffect, useId, useState, useSyncExternalStore } from "react";
 import { Keyboard } from "lucide-react";
 import { isTauri } from "../../auth/auth.ts";
 import { desktopPlatform } from "../../lib/desktopPlatform.ts";
@@ -69,20 +70,14 @@ export function OverlayShortcutSettings() {
 /** One first-run setup prompt, owned by the main WebView, never the overlay. */
 export function OverlayShortcutRuntime() {
   const { shortcut, busy } = useSyncExternalStore(overlayShortcut.subscribe, overlayShortcut.getSnapshot);
-  const dialog = useRef<HTMLDialogElement>(null);
   const supported = supportsOverlayShortcut();
   const showSetup = supported && desktopPlatform(navigator.userAgent) === "linux" && shortcut?.status === "unconfigured" && !shortcut.setupDismissed;
   useEffect(() => { if (supported) void overlayShortcut.start(); }, [supported]);
-  useEffect(() => {
-    if (showSetup && dialog.current && !dialog.current.open) dialog.current.showModal();
-    else if (!showSetup && dialog.current?.open) dialog.current.close();
-  }, [showSetup]);
-  if (!supported) return null;
-  return <dialog ref={dialog} className="alfred-dialog overlay-shortcut-setup" aria-labelledby="shortcut-setup-title"
-    onCancel={event => { event.preventDefault(); void overlayShortcut.dismiss(); }}>
-    <h2 id="shortcut-setup-title">Open Alfred from anywhere</h2>
-    <p>{shortcut?.backend === "portal" ? "Choose an overlay keybind, then approve it in your desktop’s shortcut dialog." : "Choose a keybind to open the floating assistant from any application."}</p>
+  if (!showSetup) return null;
+  const dismiss = () => { if (!busy) void overlayShortcut.dismiss(); };
+  return <StructuredDialog title="Open Alfred from anywhere" className="overlay-shortcut-setup" onClose={dismiss}
+    description={shortcut?.backend === "portal" ? "Choose an overlay keybind, then approve it in your desktop’s shortcut dialog." : "Choose a keybind to open the floating assistant from any application."}>
     <OverlayShortcutControls />
-    <button type="button" className="settings-action-btn" disabled={busy} onClick={() => void overlayShortcut.dismiss()}>Set up later</button>
-  </dialog>;
+    <div className="structured-dialog-actions"><button type="button" disabled={busy} onClick={dismiss}>Set up later</button></div>
+  </StructuredDialog>;
 }

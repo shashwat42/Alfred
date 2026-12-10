@@ -1,6 +1,6 @@
 import { ErrorNotice } from "../reliability/Notifications";
 import type { Dispatch, FormEvent, SetStateAction } from "react";
-import { createPortal } from "react-dom";
+import { StructuredDialog } from "../dialogs/StructuredDialog.tsx";
 import type { TaskPriority } from "../../types/dashboard.ts";
 
 const PRIORITIES: { value: TaskPriority; label: string }[] = [
@@ -32,68 +32,15 @@ export function TaskDialog({
     isSubmitting?: boolean;
     isEditing?: boolean;
 }) {
-    return createPortal(
-        <div
-            className="task-dialog-backdrop"
-            onClick={(event) => {
-                if (event.target === event.currentTarget) setIsTaskDialogOpen(false);
-            }}
-        >
-            <section
-                className="task-dialog"
-                role="dialog"
-                aria-modal="true"
-                aria-labelledby="task-dialog-title"
-            >
-                <div className="task-dialog-heading">
-                    <h2 id="task-dialog-title">{isEditing ? "Edit task" : "Add a task"}</h2>
-                    <button
-                        className="task-dialog-close"
-                        type="button"
-                        aria-label="Close dialog"
-                        onClick={() => setIsTaskDialogOpen(false)}
-                    >
-                        ×
-                    </button>
-                </div>
-                <form className="task-add-form" onSubmit={handleAddTask}>
-                    <input
-                        disabled={isSubmitting}
-                        autoFocus
-                        aria-label={isEditing ? "Task text" : "New task"}
-                        required
-                        maxLength={500}
-                        placeholder="Add a task..."
-                        value={newTask}
-                        onChange={(event) => setNewTask(event.target.value)}
-                    />
-                    
-                    <div className="task-priority-picker">
-                        <span className="task-priority-header">Priority:</span>
-                        <div className="task-priority-options">
-                            {PRIORITIES.map((p) => (
-                                <button
-                                    key={p.value}
-                                    disabled={isSubmitting}
-                                    type="button"
-                                    className={`task-priority-btn priority-${p.value} ${
-                                        newTaskPriority === p.value ? "selected" : ""
-                                    }`}
-                                    onClick={() => setNewTaskPriority(p.value)}
-                                >
-                                    {p.label}
-                                </button>
-                            ))}
-                        </div>
-                    </div>
-
-                    <button type="submit" className="task-submit-btn" disabled={isSubmitting || !newTask.trim()}>
-                        {isSubmitting ? "Saving task…" : isEditing ? "Save changes" : "Add Task"}
-                    </button>
-                </form>
-                <ErrorNotice message={taskError} />
-            </section>
-        </div>,
-        document.body
-    );
+    const close = () => { if (!isSubmitting) setIsTaskDialogOpen(false); };
+    return <StructuredDialog title={isEditing ? "Edit task" : "Add a task"} description="One thing you want to get done." onClose={close} className="task-dialog structured-task-dialog">
+        <form className="task-add-form" onSubmit={handleAddTask} aria-busy={isSubmitting}>
+            <label className="structured-field">Task<textarea disabled={isSubmitting} autoFocus data-dialog-autofocus aria-label={isEditing ? "Task text" : "New task"} required maxLength={500} placeholder="What needs to get done?" value={newTask} onChange={event => setNewTask(event.target.value)} /></label>
+            <fieldset className="task-priority-picker"><legend className="task-priority-header">Priority</legend><div className="task-priority-options">
+                {PRIORITIES.map(p => <button key={p.value} disabled={isSubmitting} type="button" aria-pressed={newTaskPriority === p.value} className={`task-priority-btn priority-${p.value} ${newTaskPriority === p.value ? "selected" : ""}`} onClick={() => setNewTaskPriority(p.value)}>{p.label}</button>)}
+            </div></fieldset>
+            <ErrorNotice message={taskError} />
+            <div className="structured-dialog-actions"><button type="button" disabled={isSubmitting} onClick={close}>Cancel</button><button type="submit" className="task-submit-btn structured-primary" disabled={isSubmitting || !newTask.trim()}>{isSubmitting ? "Saving task…" : isEditing ? "Save changes" : "Add Task"}</button></div>
+        </form>
+    </StructuredDialog>;
 }

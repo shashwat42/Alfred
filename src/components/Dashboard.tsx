@@ -284,20 +284,6 @@ export default function Dashboard({ currentView = "home", onViewChange }: Dashbo
     }, [notes, saveNote]);
 
 
-    /** Close dialogs on escape key */
-    useEffect(() => {
-        if (!isTaskDialogOpen && !isScheduleDialogOpen && !isCalendarOpen) return;
-        function closeOnEscape(event: KeyboardEvent) {
-            if (event.key === "Escape") {
-                setIsTaskDialogOpen(false);
-                setIsScheduleDialogOpen(false);
-                setIsCalendarOpen(false);
-            }
-        }
-        window.addEventListener("keydown", closeOnEscape);
-        return () => window.removeEventListener("keydown", closeOnEscape);
-    }, [isTaskDialogOpen, isScheduleDialogOpen, isCalendarOpen, setIsTaskDialogOpen, setIsScheduleDialogOpen, setIsCalendarOpen]);
-
     useEffect(() => {
         if (activeView === "schedule" && showScheduleTimeline && scheduleDate === todayDateStr && currentHourRef.current) {
             currentHourRef.current.scrollIntoView({ block: "center", behavior: "smooth" });
@@ -435,7 +421,7 @@ export default function Dashboard({ currentView = "home", onViewChange }: Dashbo
             </>
             )}
 
-            {clearScheduleScope && <Modal title={clearScheduleScope === "all" ? "Clear all schedule dates?" : "Clear this day’s schedule?"} onClose={() => { if (!scheduleClearing) setClearScheduleScope(null); }}>
+            {clearScheduleScope && <Modal destructive title={clearScheduleScope === "all" ? "Clear all schedule dates?" : "Clear this day’s schedule?"} onClose={() => { if (!scheduleClearing) setClearScheduleScope(null); }}>
                 <p>{clearScheduleScope === "all" ? "This permanently deletes every event in your schedule, across all dates." : `This permanently deletes all your events on ${clearScheduleScope}. Other dates are kept.`} This cannot be undone.</p>
                 <div className="schedule-clear-confirm-actions"><button type="button" disabled={scheduleClearing} onClick={() => setClearScheduleScope(null)}>Cancel</button><button type="button" className="danger" disabled={scheduleClearing} onClick={async () => { if (await handleClearSchedules(clearScheduleScope === "all" ? "all" : "date", clearScheduleScope === "all" ? undefined : clearScheduleScope)) setClearScheduleScope(null); }}>{scheduleClearing ? "Clearing…" : clearScheduleScope === "all" ? "Clear all dates" : "Clear day"}</button></div>
             </Modal>}

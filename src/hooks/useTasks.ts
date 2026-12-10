@@ -1,3 +1,5 @@
+import { confirmAction } from "../lib/confirmAction.ts";
+import { getSession } from "../auth/auth.ts";
 import { useState, useEffect, useCallback, useRef } from "react";
 import { useLoadState } from "./useLoadState";
 import { httpMessage } from "../lib/requestError";
@@ -152,13 +154,14 @@ export function useTasks(accountId: string | undefined) {
     }
 
     async function handleClearAllTasks() {
-        if (task.length === 0) return;
-        const confirmClear = window.confirm("Are you sure you want to clear all tasks?");
-        if (!confirmClear) return;
+        if (!accountId || task.length === 0) return;
+        const confirmClear = await confirmAction({ title: "Clear all tasks?", description: "All your tasks will be permanently deleted. You can’t undo this.", item: `${task.length} tasks`, confirmLabel: "Clear all tasks" });
+        if (!confirmClear || getSession()?.account.id !== accountId) return;
 
         try {
             const response = await apiFetch("/api/tasks/clear-all", {
                 method: "DELETE",
+                _expectedAccountId: accountId,
             });
             if (response.ok) {
                 setTask([]);

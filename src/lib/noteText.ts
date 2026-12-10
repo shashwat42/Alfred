@@ -10,5 +10,15 @@ export function notePlainText(content: string): string {
     return decoder.value.replace(/\u00a0/g, " ").trim();
   }
   const entities: Record<string, string> = { "&amp;": "&", "&lt;": "<", "&gt;": ">", "&quot;": '"', "&#39;": "'", "&nbsp;": " " };
-  return text.replace(/&amp;|&lt;|&gt;|&quot;|&#39;|&nbsp;/g, entity => entities[entity]!).trim();
+  return text.replace(/&amp;|&lt;|&gt;|&quot;|&#39;|&nbsp;|&#(?:x[0-9a-f]+|\d+);/gi, entity => {
+    if (entities[entity]) return entities[entity];
+    const code = entity[2].toLowerCase() === "x" ? parseInt(entity.slice(3, -1), 16) : Number(entity.slice(2, -1));
+    return code >= 0 && code <= 0x10ffff ? String.fromCodePoint(code) : entity;
+  }).trim();
+}
+
+/** Default quick-note titles are placeholders, not meaningful draft content. */
+export function isEmptyNoteDraft(title: string, content: string): boolean {
+  const text = notePlainText(content).replace(/[\u200b-\u200d\ufeff]/g, "").trim();
+  return !text && (!title.trim() || /^quick note(?:\s+\d+)?$/i.test(title.trim()));
 }

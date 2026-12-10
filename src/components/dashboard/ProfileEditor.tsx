@@ -26,7 +26,7 @@ function ProfileEditorForm() {
       void saveAccountProfile(session.account.id, name).then(() => { if (current === generation.current) { setDraft(null); setFeedback("Profile saved."); } }).catch((e: unknown) => { if (current === generation.current) setError(e instanceof Error ? e.message : "Could not save profile."); }).finally(() => { if (current === generation.current) setBusy(false); });
     }}>
       <label htmlFor="profile-name" className="settings-feature-title">Account name</label>
-      <input id="profile-name" className="settings-select-input" autoComplete="nickname" maxLength={100} required value={name} disabled={busy} onChange={event => { setDraft(event.target.value); setFeedback(""); }} />
+      <input id="profile-name" className="settings-text-input" type="text" autoComplete="nickname" maxLength={100} required value={name} disabled={busy} onChange={event => { setDraft(event.target.value); setFeedback(""); }} />
       <p className="settings-feature-desc">Name changes stay on this device unless Cloud Sync is enabled.</p>
       <button type="submit" className="settings-action-btn profile-save-btn" disabled={busy || !dirty || !name.trim()}>{busy ? "Saving…" : "Save profile"}</button>
       <p className="settings-save-feedback" role={error ? "alert" : "status"}>{error || feedback}</p>

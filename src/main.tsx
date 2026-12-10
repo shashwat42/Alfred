@@ -6,6 +6,8 @@ import { hasAndroidAssistantBridge, installAndroidAssistantSync } from './androi
 import { resolveWindowSurface } from './lib/windowSurface.ts'
 import { NotificationHost } from './components/reliability/Notifications.tsx'
 import WindowSurface from './WindowSurface.tsx'
+import { ConfirmationHost } from './components/dialogs/ConfirmationHost.tsx'
+import './components/dialogs/dialogs.css'
 
 const surface = resolveWindowSurface(window.location.search, window.location.hash,
   hasAndroidAssistantBridge() || /Android/i.test(navigator.userAgent))
@@ -24,6 +26,7 @@ if (isOverlayWindow && typeof document !== 'undefined') {
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <NotificationHost />
+    <ConfirmationHost />
     <WindowSurface surface={surface} />
   </StrictMode>,
 )

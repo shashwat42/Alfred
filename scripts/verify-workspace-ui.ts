@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { act, createElement } from "react";
+import { act, createElement, Fragment, type ReactNode } from "react";
 import { Window } from "happy-dom";
 import { createServer } from "vite";
 import { indexedDB } from "fake-indexeddb";
@@ -16,7 +16,17 @@ let copied = "";
 Object.defineProperty(navigator, "clipboard", { value: { writeText: async (text: string) => { copied = text; } } });
 const server = await createServer({ mode: "development", cacheDir: "node_modules/.vite-workspace-ui", optimizeDeps: { noDiscovery: true, entries: [], include: [] }, server: { middlewareMode: true, hmr: false, ws: false }, appType: "custom" });
 const { createRoot } = await import("react-dom/client");
-document.body.innerHTML = '<div id="root"></div>'; const root = createRoot(document.getElementById("root")!);
+document.body.innerHTML = '<div id="root"></div>'; const appRoot = createRoot(document.getElementById("root")!);
+const { ConfirmationHost } = await server.ssrLoadModule("/src/components/dialogs/ConfirmationHost.tsx");
+const root = {
+  render: (node: ReactNode) => appRoot.render(createElement(Fragment, null, createElement(ConfirmationHost), node)),
+  unmount: () => appRoot.unmount(),
+};
+const answerConfirmation = async (accept: boolean) => act(async () => {
+  const dialog = document.querySelector<HTMLDialogElement>(".confirmation-dialog");
+  assert.ok(dialog?.open, "A styled native confirmation opens before a destructive action");
+  dialog.querySelector<HTMLButtonElement>(accept ? ".danger" : ".structured-dialog-actions button")!.click();
+});
 const settle = () => act(async () => { await new Promise(resolve => setTimeout(resolve, 30)); });
 try {
   const { NotesView } = await server.ssrLoadModule("/src/components/dashboard/NotesView.tsx");
@@ -68,11 +78,39 @@ try {
   await act(async () => window.dispatchEvent(new Event("alfred:back", { cancelable: true }))); await settle();
   assert.equal(left, 1, "Back waits for a successful save");
   await act(async () => root.render(createElement(NotesView, { ...props, activeNote: null }))); await settle();
-  const lines = [...document.querySelectorAll(".note-preview-line")].map(line => line.textContent);
+  const lines = [...document.querySelectorAll(".note-rich-preview p")].map(line => line.textContent);
   assert.deepEqual(lines, ["Today I wanted", "Hello", "Third line", "Hidden line"], "Gallery previews retain enough lines to fill the restored cards");
+  const { sanitizedNotePreview } = await server.ssrLoadModule("/src/lib/notePreview.ts");
+  const rich = document.createElement("div");
+  rich.innerHTML = sanitizedNotePreview('<p><strong>Bold</strong> <em>Italic</em> <u>Underline</u></p><ul><li>List</li></ul><font size="5" color="#ff8589">Legacy style</font><span style="font-size:24px;color:rgb(1, 2, 3)">Sized</span><script>bad()</script><style>body{display:none}</style><img src=x onerror="bad()"><a href="javascript:bad()" onclick="bad()">Link</a>');
+  assert.ok(rich.querySelector("strong,em,u,ul li"));
+  assert.equal(rich.querySelector("font")!.style.fontSize,"24px");
+  assert.equal(rich.querySelector("span[style]")!.style.fontSize,"24px");
+  assert.equal(rich.querySelector("script,style,img,[onclick],[onerror],[href]"),null,"Note previews cannot execute scripts or load stored media/URLs");
+  assert.equal(sanitizedNotePreview("First\nSecond"),"First\nSecond","Plain note line breaks remain intact");
+  let blankSaves = 0, blankLeaves = 0;
+  for (const blank of ["", "<div><br></div>", "<p>&nbsp; &#8203;</p>"]) {
+    await act(async () => root.render(createElement(NotesView,{...props, activeNote:{_id:"",title:"Quick note",content:blank}, onSaveNote:async()=>{blankSaves++;return note;},onBackToList:()=>{blankLeaves++;}})));
+    await act(async () => window.dispatchEvent(new Event("alfred:back",{cancelable:true})));
+    await act(async () => root.render(createElement(NotesView,{...props,activeNote:null})));
+  }
+  assert.equal(blankSaves,0,"Default Quick note title and blank editor HTML never persist a new note");
+  assert.equal(blankLeaves,3,"Blank quick notes can always be closed");
+  let raceSaves=0, raceDeletes=0;
+  await act(async()=>root.render(createElement(NotesView,{...props,activeNote:note,onSaveNote:async(value:{content:string})=>{raceSaves++;return {...note,...value};},onDeleteNote:async()=>{raceDeletes++;return false;}})));
+  const raceEditor=document.querySelector<HTMLElement>(".note-editor-rich-canvas")!;
+  await act(async()=>{raceEditor.innerHTML="<p>A pending change</p>";raceEditor.dispatchEvent(new dom.Event("input",{bubbles:true}));});
+  await act(async()=>document.querySelector<HTMLButtonElement>('.delete-icon-btn')!.click());
+  await act(async()=>new Promise(resolve=>setTimeout(resolve,850)));
+  assert.equal(raceSaves,0,"Autosave pauses for an open deletion confirmation");
+  await answerConfirmation(false);
+  await act(async()=>new Promise(resolve=>setTimeout(resolve,850)));
+  assert.equal(raceSaves,1,"Keeping the note resumes the pending autosave");
+  await act(async()=>document.querySelector<HTMLButtonElement>('.delete-icon-btn')!.click());
+  await answerConfirmation(true);
+  assert.equal(raceDeletes,1);
+  assert.equal(document.querySelector('.note-editor-rich-canvas')!.textContent,"A pending change","Failed deletion preserves editor content");
   let bulkDeleteCalls = 0, allowDelete = false;
-  const previousConfirm = window.confirm;
-  window.confirm = () => true;
   await act(async () => root.render(createElement(NotesView, { ...props, activeNote: null,
     notes: [{ ...note, updatedAt: "2026-12-09T12:00:00Z" }, { ...note, _id: "previous-year", updatedAt: "2025-12-09T12:00:00Z" }],
     onDeleteNote: async () => { bulkDeleteCalls++; return allowDelete; },
@@ -81,12 +119,16 @@ try {
   await act(async () => document.querySelector<HTMLButtonElement>('[aria-label="Select notes"]')!.click());
   await act(async () => document.querySelector<HTMLElement>(".note-card-item")!.click());
   await act(async () => document.querySelector<HTMLButtonElement>(".notes-selection-toolbar button")!.click());
+  await answerConfirmation(false);
+  assert.equal(bulkDeleteCalls,0,"Cancel keeps the selected note");
+  await act(async () => document.querySelector<HTMLButtonElement>(".notes-selection-toolbar button")!.click());
+  await answerConfirmation(true);
   assert.equal(bulkDeleteCalls, 1);
   assert.match(document.querySelector(".notes-gallery-title")!.textContent!, /1 selected/, "A failed deletion retains the selection for retry");
   allowDelete = true;
   await act(async () => document.querySelector<HTMLButtonElement>(".notes-selection-toolbar button")!.click());
+  await answerConfirmation(true);
   assert.equal(bulkDeleteCalls, 2); assert.equal(document.querySelector(".notes-selection-toolbar"), null);
-  window.confirm = previousConfirm;
   const { Onboarding } = await server.ssrLoadModule("/src/components/reliability/OnboardingTour.tsx");
   let destination = "", completed = 0;
   const navigate = (event: Event) => { destination = (event as CustomEvent<string>).detail; };
@@ -327,6 +369,14 @@ try {
   assert.equal(persisted[0].completed, true, "Editing preserves completion status");
   await act(async () => tasks.handleStartNewTask());
   assert.equal(tasks.editingTaskId, null); assert.equal(tasks.newTask, ""); assert.equal(tasks.newTaskPriority, "normal");
+  await act(async()=>{void tasks.handleClearAllTasks();});
+  await answerConfirmation(false);
+  assert.equal((await (await apiFetch("/api/tasks")).json()).length,1,"Cancel keeps all tasks");
+  await act(async()=>{void tasks.handleClearAllTasks();});
+  localStorage.setItem("alfred_session",JSON.stringify({...session,account:{...session.account,id:"another-local-account"}}));
+  await answerConfirmation(true);
+  localStorage.setItem("alfred_session",JSON.stringify(session));
+  assert.equal((await (await apiFetch("/api/tasks")).json()).length,1,"Switching accounts while confirming cannot clear either workspace");
   const { TodoView } = await server.ssrLoadModule("/src/components/dashboard/TodoView.tsx");
   let editedId = "";
   await act(async () => root.render(createElement(TodoView, { visibleTasks: persisted, taskPage: 0, taskPageCount: 1, setTaskPage() {}, handleToggleTaskComplete() {}, handleDeleteTask() {}, onEditTask: (item: { _id: string }) => { editedId = item._id; } })));

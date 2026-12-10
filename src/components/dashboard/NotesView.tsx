@@ -1,5 +1,7 @@
 import { ErrorNotice } from "../reliability/Notifications";
-import { notePlainText } from "../../lib/noteText.ts";
+import { confirmAction } from "../../lib/confirmAction.ts";
+import { NotePreview } from "./NotePreview.tsx";
+import { isEmptyNoteDraft, notePlainText } from "../../lib/noteText.ts";
 import { useState, useMemo, useEffect, useRef, useCallback, type ReactNode } from "react";
 import {
     Copy,
@@ -232,9 +234,8 @@ export function NotesView({
             return;
         }
 
-        const plainText = content.replace(/<[^>]*>/g, "").trim();
         // Do not auto-save completely empty draft note
-        if (!editId && !title.trim() && !plainText) {
+        if (!editId && isEmptyNoteDraft(title, content)) {
             return;
         }
 
@@ -383,8 +384,7 @@ export function NotesView({
             clearTimeout(saveTimeoutRef.current);
         }
 
-        const plainText = content.replace(/<[^>]*>/g, "").trim();
-        if (!editId && !title.trim() && !plainText) {
+        if (!editId && isEmptyNoteDraft(title, content)) {
             setSaveStatus("saved");
             return;
         }
@@ -417,6 +417,11 @@ export function NotesView({
 
     const leaveEditor = async (after?: () => void) => {
         if (savingRef.current) return;
+        if (!editId && isEmptyNoteDraft(title, content)) {
+            if (saveTimeoutRef.current) clearTimeout(saveTimeoutRef.current);
+            if (after) after(); else onBackToList();
+            return;
+        }
         await handleManualSave();
         const latest = latestEditRef.current, saved = lastSavedRef.current;
         if (latest.title.trim() === saved.title && latest.content === saved.content) { if (after) after(); else onBackToList(); }
@@ -432,30 +437,22 @@ export function NotesView({
     }, [isEditorOpen]);
 
     const handleDeleteCurrentNote = async () => {
-        if (editId) {
-            const confirmed = window.confirm("Delete this note?");
-            if (confirmed) {
-                isDeletingRef.current = true;
-                if (saveTimeoutRef.current) {
-                    clearTimeout(saveTimeoutRef.current);
-                }
-                if (editorRef.current) {
-                    editorRef.current.innerHTML = "";
-                }
-                await onDeleteNote(editId);
-                onBackToList();
-                setTimeout(() => {
-                    isDeletingRef.current = false;
-                }, 100);
+        if (savingRef.current || isDeletingRef.current) return;
+        // An async prompt must suspend autosave before it opens. A late save
+        // must never recreate a note after its deletion has been accepted.
+        isDeletingRef.current = true;
+        if (saveTimeoutRef.current) clearTimeout(saveTimeoutRef.current);
+        try {
+            if (editId) {
+                const confirmed = await confirmAction({ title: "Delete this note?", description: "This note will be permanently deleted. You can’t undo this.", item: title.trim() || "Untitled note", confirmLabel: "Delete note", cancelLabel: "Keep note" });
+                if (!confirmed) return;
+                if (!await onDeleteNote(editId)) return;
             }
-        } else {
-            if (saveTimeoutRef.current) {
-                clearTimeout(saveTimeoutRef.current);
-            }
-            if (editorRef.current) {
-                editorRef.current.innerHTML = "";
-            }
+            if (editorRef.current) editorRef.current.innerHTML = "";
             onBackToList();
+        } finally {
+            isDeletingRef.current = false;
+            setSaveRevision(value => value + 1);
         }
     };
 
@@ -516,6 +513,7 @@ export function NotesView({
     // Note Editor View (Visual WYSIWYG)
     // ----------------------------------------------------
     if (isEditorOpen) {
+        const emptyDraft = !editId && isEmptyNoteDraft(title, content);
         const formattingActions: { id: string; label: string; icon: ReactNode; active?: boolean }[] = [
             { id: "copy", label: "Copy content", icon: <Copy size={17} /> },
             { id: "bold", label: "Bold", icon: <Bold size={17} />, active: activeFormats.bold },
@@ -593,12 +591,12 @@ export function NotesView({
                             type="button"
                             className={`note-save-action-btn status-${saveStatus}`}
                             onClick={handleManualSave}
-                            disabled={saveStatus !== "unsaved"}
-                            title={saveStatus === "saved" ? "All changes saved" : "Click to save"}
+                            disabled={emptyDraft || saveStatus !== "unsaved"}
+                            title={emptyDraft ? "Empty drafts are not saved" : saveStatus === "saved" ? "All changes saved" : "Click to save"}
                         >
                             <Check size={16} />
                             <span>
-                                {saveStatus === "saving"
+                                {emptyDraft ? "Draft" : saveStatus === "saving"
                                     ? "Saving..."
                                     : saveStatus === "unsaved"
                                       ? "Save"
@@ -609,6 +607,8 @@ export function NotesView({
                         <button
                             type="button"
                             className="note-editor-icon-btn delete-icon-btn"
+                            disabled={saveStatus === "saving"}
+                            aria-label="Delete note"
                             onClick={handleDeleteCurrentNote}
                             title="Delete note"
                         >
@@ -712,7 +712,6 @@ export function NotesView({
                                 {monthNotes.map((note) => {
                                     const displayTitle = note.title.trim() || "No title";
                                     const displayDate = formatCardDate(note.updatedAt || note.createdAt);
-                                    const previewLines = sanitizeForPreview(note.content);
 
                                     return (
                                         <div
@@ -734,22 +733,14 @@ export function NotesView({
                                             <div className="note-card-box" data-details={`${displayTitle}\n${sanitizeForPreview(note.content || "").join("\n")}`}>
                                                 {selectionMode && <span className={`note-selection-circle ${selectedIds.has(note._id) ? "is-selected" : ""}`} aria-hidden="true">{selectedIds.has(note._id) && <Check size={17} />}</span>}
                                                 <div className="note-card-content-preview">
-                                                    {previewLines.length > 0 ? (
-                                                        previewLines.map((line, idx) => (
-                                                            <div key={idx} className="note-preview-line">
-                                                                {line}
-                                                            </div>
-                                                        ))
-                                                    ) : (
-                                                        <span className="note-preview-empty">Empty note</span>
-                                                    )}
+                                                    {notePlainText(note.content) ? <NotePreview content={note.content} /> : <span className="note-preview-empty">Empty note</span>}
                                                 </div>
                                                 {!selectionMode && <button
                                                     type="button"
                                                     className="note-card-delete-quick-btn"
-                                                    onClick={(e) => {
+                                                    onClick={async (e) => {
                                                         e.stopPropagation();
-                                                        if (window.confirm("Delete note?")) {
+                                                        if (await confirmAction({ title: "Delete this note?", description: "This note will be permanently deleted. You can’t undo this.", item: displayTitle, confirmLabel: "Delete note", cancelLabel: "Keep note" })) {
                                                             void onDeleteNote(note._id);
                                                         }
                                                     }}
@@ -778,7 +769,7 @@ export function NotesView({
             </div>
             {selectionMode && <div className="notes-selection-toolbar"><button type="button" className="notes-gallery-icon-btn" disabled={deletingSelection || !notes.some(note => selectedIds.has(note._id))} onClick={async () => {
                 const ids = notes.filter(note => selectedIds.has(note._id)).map(note => note._id);
-                if (!window.confirm(`Delete ${ids.length} ${ids.length === 1 ? "note" : "notes"}?`)) return;
+                if (!await confirmAction({ title: `Delete ${ids.length} ${ids.length === 1 ? "note" : "notes"}?`, description: "Selected notes will be permanently deleted. You can’t undo this.", item: `${ids.length} selected ${ids.length === 1 ? "note" : "notes"}`, confirmLabel: "Delete selected", cancelLabel: "Keep notes" })) return;
                 setDeletingSelection(true);
                 try {
                     const remaining = new Set(ids);
