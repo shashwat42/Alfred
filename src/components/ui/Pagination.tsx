@@ -1,4 +1,6 @@
 
+import { ChevronLeft, ChevronRight } from "lucide-react";
+
 const PAGE_WINDOW_SIZE = 5;
 
 function getVisiblePages(pageCount: number, currentPage: number) {
@@ -27,11 +29,13 @@ export function Pagination({
     currentPage,
     onPageChange,
     label,
+    compact = false,
 }: {
     pageCount: number;
     currentPage: number;
     onPageChange: (page: number) => void;
     label: string;
+    compact?: boolean;
 }) {
     if (pageCount <= 1) return null;
 
@@ -45,9 +49,9 @@ export function Pagination({
                     disabled={currentPage === 0}
                     onClick={() => onPageChange(currentPage - 1)}
                 >
-                    ‹
+                    {compact ? <ChevronLeft size={16} aria-hidden="true" /> : "‹"}
                 </button>
-                <div className="pagination-pages">
+                {compact ? <span className="pagination-position" aria-live="polite" aria-label={`Page ${currentPage + 1} of ${pageCount}`}>{currentPage + 1} / {pageCount}</span> : <div className="pagination-pages">
                     {getVisiblePages(pageCount, currentPage).map((page) =>
                         typeof page === "number" ? (
                             <button
@@ -64,7 +68,7 @@ export function Pagination({
                             <span key={page} className="pagination-ellipsis" aria-hidden="true">…</span>
                         )
                     )}
-                </div>
+                </div>}
                 <button
                     className="pagination-arrow"
                     type="button"
@@ -72,7 +76,7 @@ export function Pagination({
                     disabled={currentPage === pageCount - 1}
                     onClick={() => onPageChange(currentPage + 1)}
                 >
-                    ›
+                    {compact ? <ChevronRight size={16} aria-hidden="true" /> : "›"}
                 </button>
             </nav>
         </section>

@@ -239,7 +239,7 @@ try {
   for (const [props, label] of [[voice,"Listening"],[{ ...voice,isMuted:true },"Microphone Muted"],[{ ...voice,voiceModeState:"thinking" },"Alfred is thinking"],[{ ...voice,voiceModeState:"starting" },"Initializing"]] as const) {
     await act(async () => root.render(createElement(VoiceModeHeaderIndicator, props)));
     assert.match(document.querySelector(".chat-voice-header-indicator")!.textContent!, new RegExp(label));
-    assert.ok(document.querySelector(".chat-voice-header-logo-wrap svg"));
+    assert.ok(document.querySelector(props.voiceModeState === "thinking" ? ".chat-voice-header-logo-wrap .chat-thinking-dots" : ".chat-voice-header-logo-wrap svg"));
     assert.equal(document.querySelector(".chat-voice-header-indicator img"),null);
   }
   await act(async () => root.render(createElement(AndroidAppHeader, headerProps)));
@@ -412,16 +412,37 @@ try {
   }
   assert.equal(document.querySelector(".overview-focus-row"),null,"Focus prompt is replaced by the action menu");
   await act(async()=>document.querySelector<HTMLButtonElement>('.overview-empty-card[aria-label="Write a note"]')!.click());
-  assert.equal(focusDestination,'notes','Clicking the notes card opens a new note in the existing editor');
-  await act(async()=>renderDashboard('notes'));await settle();
-  const quickTitle=document.querySelector<HTMLInputElement>('.note-editor-title-input')!;
-  assert.ok(quickTitle,'Quick note opens an editable draft');assert.equal(quickTitle.value,'Quick note');
-  await act(async()=>{Object.getOwnPropertyDescriptor(dom.HTMLInputElement.prototype,'value')!.set!.call(quickTitle,'My renamed quick note');quickTitle.dispatchEvent(new dom.Event('input',{bubbles:true}));});
-  const quickEditor=document.querySelector<HTMLElement>('.note-editor-rich-canvas')!;
-  await act(async()=>{quickEditor.innerHTML='<p>Captured from the dashboard</p>';quickEditor.dispatchEvent(new dom.Event('input',{bubbles:true}));});
-  await act(async()=>window.dispatchEvent(new Event('alfred:back',{cancelable:true})));await settle();
+  assert.equal(focusDestination,'home','Quick capture stays over Today');
+  assert.ok(document.querySelector('dialog.capture-drawer[open]'),'Quick note opens a native side form');
+  const editField=async(selector:string,value:string)=>act(async()=>{
+    const field=document.querySelector<HTMLInputElement|HTMLTextAreaElement>(selector)!;
+    assert.ok(field,selector);
+    const proto=field.tagName==='TEXTAREA'?dom.HTMLTextAreaElement.prototype:dom.HTMLInputElement.prototype;
+    Object.getOwnPropertyDescriptor(proto,'value')!.set!.call(field,value);
+    field.dispatchEvent(new dom.Event('input',{bubbles:true}));
+  });
+  const captureTab=async(label:string)=>act(async()=>{
+    const tab=[...document.querySelectorAll<HTMLButtonElement>('.capture-type-tabs button')].find(button=>button.textContent===label)!;
+    assert.ok(tab);tab.click();
+  });
+  await editField('dialog input[data-dialog-autofocus]','My renamed quick note');
+  await editField('dialog textarea','Captured from the dashboard');
+  await captureTab('Task');
+  await editField('dialog textarea','Keep the task draft');
+  await captureTab('Schedule');
+  await editField('dialog input[data-dialog-autofocus]','Keep the event draft');
+  await captureTab('Note');
+  assert.equal(document.querySelector<HTMLInputElement>('dialog input[data-dialog-autofocus]')!.value,'My renamed quick note','Tab changes retain note title');
+  assert.equal(document.querySelector<HTMLTextAreaElement>('dialog textarea')!.value,'Captured from the dashboard','Tab changes retain note content');
+  await captureTab('Task');
+  assert.equal(document.querySelector<HTMLTextAreaElement>('dialog textarea')!.value,'Keep the task draft','Tab changes retain task content');
+  await captureTab('Schedule');
+  assert.equal(document.querySelector<HTMLInputElement>('dialog input[data-dialog-autofocus]')!.value,'Keep the event draft','Tab changes retain event content');
+  await captureTab('Note');
+  await act(async()=>document.querySelector('dialog form')!.dispatchEvent(new dom.Event('submit',{bubbles:true,cancelable:true})));await settle();
+  assert.equal(document.querySelector('dialog.capture-drawer'),null,'Successful save closes quick capture');
   const quickNotes=await(await apiFetch('/api/notes')).json();
-  assert.ok(quickNotes.some((item:{title:string;content:string})=>item.title==='My renamed quick note'&&item.content.includes('Captured from the dashboard')),'Renamed quick-note draft persists through the normal save flow');
+  assert.ok(quickNotes.some((item:{title:string;content:string})=>item.title==='My renamed quick note'&&item.content.includes('Captured from the dashboard')),'Quick-note saves through the normal persistence flow');
   await act(async()=>renderDashboard('home'));await settle();
   assert.equal(document.querySelector(".dashboard-date-banner"), null, "The day/date pill is removed");
   await act(async () => renderDashboard("workspace")); await settle();

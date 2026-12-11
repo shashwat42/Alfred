@@ -22,6 +22,7 @@ import { SettingsView } from "./dashboard/SettingsView.tsx";
 import { CalendarDialog } from "./dashboard/CalendarDialog.tsx";
 import { TaskDialog } from "./dashboard/TaskDialog.tsx";
 import { ScheduleDialog } from "./dashboard/ScheduleDialog.tsx";
+import { QuickNoteDialog } from "./dashboard/QuickNoteDialog.tsx";
 import { FocusSession } from "./focus/FocusSession.tsx";
 import { useFocusSession, formatTimeMMSS } from "../hooks/useFocusSession.ts";
 import { NOTIFICATION_OPEN_EVENT } from "../lib/scheduleNotifications.ts";
@@ -41,6 +42,8 @@ export default function Dashboard({ currentView = "home", onViewChange }: Dashbo
     const activeView = onViewChange ? currentView : localView;
     const isAndroid = useMobileLayout();
     const [showScheduleTimeline, setShowScheduleTimeline] = useState(false);
+    const [quickNoteOpen, setQuickNoteOpen] = useState(false);
+    const [quickNoteDraft, setQuickNoteDraft] = useState({ title: "", content: "" });
     const [isFocusSessionOpen, setIsFocusSessionOpen] = useState(false);
     const [isAbsorbing, setIsAbsorbing] = useState(false);
     const [isExpanding, setIsExpanding] = useState(false);
@@ -253,9 +256,37 @@ export default function Dashboard({ currentView = "home", onViewChange }: Dashbo
         }
     }, [openNote, onViewChange]);
 
-    const handleStartQuickNote = useCallback(() => {
-        handleOpenNoteFromUpcoming({ _id: "", title: "Quick note", content: "" });
-    }, [handleOpenNoteFromUpcoming]);
+    const [captureDrafts, setCaptureDrafts] = useState<{
+        task?: { text: string; priority: typeof newTaskPriority };
+        schedule?: { date: string; time: string; topic: string };
+    }>({});
+    const startCapture = (type: "note" | "task" | "schedule") => {
+        setCaptureDrafts({});
+        setQuickNoteDraft({ title: "", content: "" });
+        if (type === "note") setQuickNoteOpen(true);
+        else if (type === "task") handleStartNewTask();
+        else handleStartNewSchedule();
+    };
+
+    const captureBusy = taskSubmitting || scheduleSubmitting;
+    const captureTabs = (kind: "note" | "task" | "schedule") => <div className="capture-type-tabs" role="group" aria-label="Quick add type">
+        {(["note", "task", "schedule"] as const).map(type => <button key={type} type="button" aria-pressed={kind === type} disabled={captureBusy} onClick={() => {
+            if (type === kind) return;
+            if (kind === "task") setCaptureDrafts(previous => ({ ...previous, task: { text: newTask, priority: newTaskPriority } }));
+            if (kind === "schedule") setCaptureDrafts(previous => ({ ...previous, schedule: { date: newScheduleDate, time: newScheduleTime, topic: newScheduleTopic } }));
+            setQuickNoteOpen(false); setIsTaskDialogOpen(false); setIsScheduleDialogOpen(false);
+            if (type === "note") setQuickNoteOpen(true);
+            else if (type === "task") {
+                handleStartNewTask();
+                const draft = captureDrafts.task;
+                if (draft) { setNewTask(draft.text); setNewTaskPriority(draft.priority); }
+            } else {
+                handleStartNewSchedule();
+                const draft = captureDrafts.schedule;
+                if (draft) { setNewScheduleDate(draft.date); setNewScheduleTime(draft.time); setNewScheduleTopic(draft.topic); }
+            }
+        }}>{type === "note" ? "Note" : type === "task" ? "Task" : "Schedule"}</button>)}
+    </div>;
 
     const handleSaveQuickNote = useCallback(async (text: string) => {
         const quickNoteRegex = /^Quick Note(?:\s+(\d+))?$/i;
@@ -316,13 +347,13 @@ export default function Dashboard({ currentView = "home", onViewChange }: Dashbo
                         handleNextDay={handleNextDay}
                         handleToday={handleToday}
                         setScheduleError={setScheduleError}
-                        onAddSchedule={handleStartNewSchedule}
+                        onAddSchedule={() => startCapture("schedule")}
                         setNewScheduleDate={setNewScheduleDate}
                         setIsScheduleDialogOpen={setIsScheduleDialogOpen}
                         activeTasks={activeTasks}
                         handleClearAllTasks={handleClearAllTasks}
                         setTaskError={setTaskError}
-                        onAddTask={handleStartNewTask}
+                        onAddTask={() => startCapture("task")}
                         setIsTaskDialogOpen={setIsTaskDialogOpen}
                         isScheduleDialogOpen={isScheduleDialogOpen}
                         isTaskDialogOpen={isTaskDialogOpen}
@@ -353,9 +384,9 @@ export default function Dashboard({ currentView = "home", onViewChange }: Dashbo
                             currentMinutes={currentMinutes}
                             recentNotes={activeRecentNotes.length ? activeRecentNotes : activeNotes.slice(0, 4)}
                             onOpenNote={handleOpenNoteFromUpcoming}
-                            onAddNote={handleStartQuickNote}
-                            onAddTask={handleStartNewTask}
-                            onAddSchedule={handleStartNewSchedule}
+                            onAddNote={() => startCapture("note")}
+                            onAddTask={() => startCapture("task")}
+                            onAddSchedule={() => startCapture("schedule")}
                             onNavigate={handleViewChange}
                             onOpenFocusSession={handleOpenFocusSession}
                             focusTime={focusSession.isRunning ? formatTimeMMSS(focusSession.remainingSeconds) : undefined}
@@ -382,6 +413,7 @@ export default function Dashboard({ currentView = "home", onViewChange }: Dashbo
                         <TodoView
                             showEmptyArt={showEmptyArt}
                             visibleTasks={visibleTasks}
+                            totalTasks={activeTasks.length}
                             taskPage={taskPage}
                             taskPageCount={taskPageCount}
                             setTaskPage={setTaskPage}
@@ -436,6 +468,7 @@ export default function Dashboard({ currentView = "home", onViewChange }: Dashbo
 
             {isTaskDialogOpen && (
                 <TaskDialog
+                    captureTabs={!editingTaskId ? captureTabs("task") : undefined}
                     isEditing={Boolean(editingTaskId)}
                     isSubmitting={taskSubmitting}
                     newTask={newTask}
@@ -450,6 +483,7 @@ export default function Dashboard({ currentView = "home", onViewChange }: Dashbo
 
             {isScheduleDialogOpen && (
                 <ScheduleDialog
+                    captureTabs={!editingSchedule ? captureTabs("schedule") : undefined}
                     isEditing={Boolean(editingSchedule)}
                     isSubmitting={scheduleSubmitting}
                     newScheduleDate={newScheduleDate}
@@ -463,6 +497,7 @@ export default function Dashboard({ currentView = "home", onViewChange }: Dashbo
                     setIsScheduleDialogOpen={setIsScheduleDialogOpen}
                 />
             )}
+            {quickNoteOpen && <QuickNoteDialog onClose={() => setQuickNoteOpen(false)} onSave={saveNote} captureTabs={captureTabs("note")} draft={quickNoteDraft} onDraftChange={setQuickNoteDraft} />}
         </section>
     );
 }

@@ -1,6 +1,7 @@
 import { useEffect, useId, useRef, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { X } from "lucide-react";
+import { useMobileLayout } from "../../hooks/useMobileLayout.ts";
 
 /** Native modal semantics keep focus, Escape, and Android Back inside the prompt. */
 export function StructuredDialog({ title, description, children, onClose, className = "", symbol }: {
@@ -8,12 +9,15 @@ export function StructuredDialog({ title, description, children, onClose, classN
   className?: string; symbol?: ReactNode;
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
+  const mobile = useMobileLayout();
   const titleId = useId(), descriptionId = useId();
   const close = useRef(onClose);
+  const backdropPointerDown = useRef(false);
   useEffect(() => { close.current = onClose; }, [onClose]);
   useEffect(() => {
     const element = dialog.current;
     if (!element) return;
+    const previouslyFocused = document.activeElement instanceof window.HTMLElement ? document.activeElement : null;
     element.showModal();
     element.querySelector<HTMLElement>("[data-dialog-autofocus]")?.focus();
     const back = (event: Event) => {
@@ -22,10 +26,18 @@ export function StructuredDialog({ title, description, children, onClose, classN
       event.preventDefault(); event.stopImmediatePropagation(); close.current();
     };
     window.addEventListener("alfred:back", back, true);
-    return () => { window.removeEventListener("alfred:back", back, true); element.close(); };
+    return () => { window.removeEventListener("alfred:back", back, true); element.close(); previouslyFocused?.focus({ preventScroll: true }); };
   }, []);
-  return createPortal(<dialog ref={dialog} className={`alfred-dialog structured-dialog ${className}`}
+  return createPortal(<dialog ref={dialog} className={`alfred-dialog structured-dialog ${mobile ? "is-mobile-dialog" : ""} ${className}`}
     aria-labelledby={titleId} aria-describedby={description ? descriptionId : undefined}
+    onPointerDown={event => {
+      const rect = event.currentTarget.getBoundingClientRect();
+      backdropPointerDown.current = event.target === event.currentTarget && (event.clientX < rect.left || event.clientX > rect.right || event.clientY < rect.top || event.clientY > rect.bottom);
+    }}
+    onClick={event => {
+      if (className.includes("capture-drawer") && event.target === event.currentTarget && backdropPointerDown.current) onClose();
+      backdropPointerDown.current = false;
+    }}
     onCancel={event => { event.preventDefault(); onClose(); }}>
     <header className="structured-dialog-heading">
       <div>{symbol && <span className="structured-dialog-symbol">{symbol}</span>}<h2 id={titleId}>{title}</h2>{description && <p id={descriptionId}>{description}</p>}</div>

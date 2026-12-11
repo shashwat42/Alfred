@@ -1,5 +1,5 @@
 import { ErrorNotice } from "../reliability/Notifications";
-import type { Dispatch, FormEvent, SetStateAction } from "react";
+import type { Dispatch, FormEvent, SetStateAction, ReactNode } from "react";
 import { StructuredDialog } from "../dialogs/StructuredDialog.tsx";
 import type { TaskPriority } from "../../types/dashboard.ts";
 
@@ -21,6 +21,7 @@ export function TaskDialog({
     setIsTaskDialogOpen,
     isSubmitting = false,
     isEditing = false,
+    captureTabs,
 }: {
     newTask: string;
     setNewTask: (task: string) => void;
@@ -31,9 +32,11 @@ export function TaskDialog({
     setIsTaskDialogOpen: Dispatch<SetStateAction<boolean>>;
     isSubmitting?: boolean;
     isEditing?: boolean;
+    captureTabs?: ReactNode;
 }) {
     const close = () => { if (!isSubmitting) setIsTaskDialogOpen(false); };
-    return <StructuredDialog title={isEditing ? "Edit task" : "Add a task"} description="One thing you want to get done." onClose={close} className="task-dialog structured-task-dialog">
+    return <StructuredDialog title={isEditing ? "Edit task" : "Quick add"} description="One thing you want to get done." onClose={close} className="task-dialog structured-task-dialog capture-drawer">
+        {captureTabs}
         <form className="task-add-form" onSubmit={handleAddTask} aria-busy={isSubmitting}>
             <label className="structured-field">Task<textarea disabled={isSubmitting} autoFocus data-dialog-autofocus aria-label={isEditing ? "Task text" : "New task"} required maxLength={500} placeholder="What needs to get done?" value={newTask} onChange={event => setNewTask(event.target.value)} /></label>
             <fieldset className="task-priority-picker"><legend className="task-priority-header">Priority</legend><div className="task-priority-options">

@@ -81,13 +81,17 @@ function DashboardHeaderComponent({
         aria-label="Refresh dashboard data"
         title={isRefreshing ? "Refreshing..." : formattedLastRefresh}
     ><RefreshCw size={24} className={isRefreshing ? "animate-spin" : ""} /></button>;
-    const hasPageActions = ["schedule", "tasks", "todo"].includes(activeView);
+    const isTasksView = activeView === "tasks" || activeView === "todo";
+    const hasPageActions = activeView === "schedule" || isTasksView;
+    const addTaskButton = <button className="section-add-trigger task-page-add" type="button" aria-label="Add to-do item" aria-haspopup="dialog" aria-expanded={isTaskDialogOpen} onClick={() => {
+        if (onAddTask) { onAddTask(); return; }
+        setTaskError(""); setIsTaskDialogOpen(true);
+    }}><Plus size={18} aria-hidden="true" /><span>Add task</span></button>;
 
     return (
-        <div className={`dashboard-content-header ${activeView === "schedule" ? "is-schedule-header" : ""} ${hasPageActions ? "has-workspace-actions" : ""}`}>
+        <div className={`dashboard-content-header ${activeView === "schedule" ? "is-schedule-header" : isTasksView ? "is-tasks-header" : ""} ${hasPageActions ? "has-workspace-actions" : ""}`}>
             <div className="content-header-title-row">
                 <div className="dashboard-title-group">
-                {activeView !== "home" && <p className="overview-date">ALFRED</p>}
                 {activeView === "home" && <p className="overview-date">{now.toLocaleDateString(undefined, { weekday: "long", month: "long", day: "numeric" })}</p>}
                 <div className="dashboard-title-row">
                 <h2 className="dashboard-section-title">
@@ -107,25 +111,18 @@ function DashboardHeaderComponent({
                 ><ArrowLeft size={18} aria-hidden="true" /></button>}
 
                 {refreshButton}
+                {isTasksView && addTaskButton}
                 </div>
                 </div>
                 </div>
             </div>
 
-            {hasPageActions && <div className="dashboard-header-controls">
+            {activeView === "schedule" && <div className="dashboard-header-controls">
             {activeView === "schedule" && <div className="schedule-header-bulk-actions">
-                <h3 className="workspace-list-heading">Your schedule</h3>
                 <button className="section-add-trigger" type="button" aria-label="Add schedule item" disabled={isScheduleClearing} aria-haspopup="dialog" aria-expanded={isScheduleDialogOpen} onClick={() => {
                     if (onAddSchedule) { onAddSchedule(); return; }
                     setScheduleError(""); setNewScheduleDate(scheduleDate); setIsScheduleDialogOpen(true);
                 }}><Plus size={18} aria-hidden="true" /><span>Add event</span></button>
-            </div>}
-            {(activeView === "tasks" || activeView === "todo") && <div className="task-header-buttons"><h3 className="workspace-list-heading">Priority tasks</h3>
-
-                <button className="section-add-trigger" type="button" aria-label="Add to-do item" aria-haspopup="dialog" aria-expanded={isTaskDialogOpen} onClick={() => {
-                    if (onAddTask) { onAddTask(); return; }
-                    setTaskError(""); setIsTaskDialogOpen(true);
-                }}><Plus size={18} aria-hidden="true" /><span>Add task</span></button>
             </div>}
             </div>}
             {activeView === "schedule" && (
@@ -198,11 +195,11 @@ function DashboardHeaderComponent({
 
             {(activeView === "tasks" || activeView === "todo") && (
                 <div className="section-header-actions">
-                <button className="section-clear-btn" type="button" aria-label="Clear all tasks" onClick={handleClearAllTasks} disabled={activeTasks.length === 0}>Clear all</button>
-                    <span className="task-list-summary">
-                        {activeTasks.filter((task) => !task.completed).length} remaining
-                        <span aria-hidden="true"> · </span>{activeTasks.length} total
+                    <span className="task-list-summary" aria-live="polite">
+                        {activeTasks.filter(task => !task.completed).length} open
+                        <span aria-hidden="true"> · </span>{activeTasks.filter(task => task.completed).length} completed
                     </span>
+                    <button className="section-clear-btn" type="button" aria-label="Clear all tasks" onClick={handleClearAllTasks} disabled={activeTasks.length === 0}>Clear all</button>
                 </div>
             )}
         </div>

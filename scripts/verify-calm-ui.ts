@@ -107,9 +107,9 @@ try {
   const todayTasks = Array.from({length:8},(_,i)=>({_id:`task-${i}`,task:`Task ${i}`,priority:["normal","low","high","urgent","medium","low","normal","urgent"][i],completed:i===7}));
   const todayEvents = Array.from({length:7},(_,i)=>({_id:`event-${i}`,time:`${String(i+10).padStart(2,"0")}:00`,topic:`Event ${i}`,date:"2026-12-11"}));
   const todayNotes = Array.from({length:4},(_,i)=>({_id:`note-${i}`,title:`Note ${i}`,content:"<p>A real saved note.</p>"}));
-  let completedTask=""; let openedNote=""; let navigated="";
+  let completedTask=""; let openedNote="";
   const todayProps={...upcoming,mobileLayout:false,scheduleItems:todayEvents,priorityTasks:todayTasks,recentNotes:todayNotes,currentMinutes:600,
-    onToggleTaskComplete:(id:string)=>{completedTask=id;},onOpenNote:(note:{_id:string})=>{openedNote=note._id;},onNavigate:(view:string)=>{navigated=view;}};
+    onToggleTaskComplete:(id:string)=>{completedTask=id;},onOpenNote:(note:{_id:string})=>{openedNote=note._id;}};
   await render(UpcomingView,todayProps);
   assert.match(document.querySelector('.today-next-up')!.textContent!,/Next up at 10:00Event 0Starting now/);
   assert.equal(document.querySelectorAll('.today-event-row').length,6,'Later today includes every remaining event');
@@ -126,14 +126,21 @@ try {
   await click('[aria-label="Complete task: Task 2"]');assert.equal(completedTask,'task-2');
   assert.equal(document.querySelectorAll('.today-note-card').length,3);
   await click('[aria-label="Open note: Note 0"]');assert.equal(openedNote,'note-0');
-  await click('.today-notes .overview-inline-action');assert.equal(navigated,'notes');
+  assert.equal(document.querySelector('.today-notes .overview-inline-action'),null,'Recent notes has no redundant All notes action');
+  assert.equal(document.querySelector('.today-notes h3')!.textContent,'Recent notes');
+  await click('.today-tasks-expand');
+  assert.equal(document.querySelectorAll('.today-task-row').length,todayTasks.length,'Expanded dashboard exposes every task');
+  assert.equal(document.querySelector('.today-tasks-expand')!.getAttribute('aria-expanded'),'true');
+  assert.ok(document.querySelector('.today-tasks.is-expanded'));
+  await click('.today-tasks-expand');
+  assert.equal(document.querySelectorAll('.today-task-row').length,3,'Collapse restores three tasks');
   for(const mobileLayout of [false,true]) {
     await render(UpcomingView,{...todayProps,mobileLayout,priorityTasks:[todayTasks[0],todayTasks[1]]});
     assert.ok(document.querySelector('[aria-label="Complete task: Task 0"]'),'Normal priority tasks remain eligible');
     assert.equal(document.querySelectorAll('.today-task-row').length,2,'Short lists show every task');
     await render(UpcomingView,{...todayProps,mobileLayout,scheduleItems:[]});
     assert.match(document.body.textContent!,/Nothing scheduled todayYour time is free. Pick a task below./);
-    assert.ok(document.querySelector('.today-tasks.is-full-width'));
+    assert.ok(document.querySelector('.today-tasks-anchor.is-full-width'));
     await render(UpcomingView,{...todayProps,mobileLayout,priorityTasks:[]});
     assert.match(document.querySelector('.today-tasks-done')!.textContent!,/All tasks doneAdd one with the new task button./);
     await render(UpcomingView,{...todayProps,mobileLayout,priorityTasks:[],scheduleItems:[]});

@@ -1,7 +1,8 @@
 import type { TaskItem } from "../../types/dashboard.ts";
-import { SquarePen } from "lucide-react";
+import { CircleCheck, SquarePen, Trash2 } from "lucide-react";
 import { Pagination } from "../ui/Pagination.tsx";
 import { ITEMS_PER_PAGE } from "../../hooks/useTasks.ts";
+import "./tasks.css";
 
 export function TodoView({
     visibleTasks,
@@ -11,6 +12,7 @@ export function TodoView({
     handleToggleTaskComplete,
     handleDeleteTask,
     onEditTask,
+    totalTasks = visibleTasks.length,
 }: {
     visibleTasks: TaskItem[];
     taskPage: number;
@@ -19,12 +21,13 @@ export function TodoView({
     handleToggleTaskComplete: (id: string, currentCompleted?: boolean) => void;
     handleDeleteTask: (id: string) => void;
     onEditTask: (task: TaskItem) => void;
+    totalTasks?: number;
     showEmptyArt?: boolean;
 }) {
     return (
-        <div className="dashboard-list-container">
+        <div className="dashboard-list-container task-page-list">
             {visibleTasks.length > 0 ? (
-                <ol className="todo-items-list">
+                <ol className="todo-items-list" aria-label="Tasks" start={taskPage * ITEMS_PER_PAGE + 1}>
                     {visibleTasks.map((item, index) => {
                         const isCompleted = Boolean(item.completed);
                         const taskKey = item._id || `${item.task}-${taskPage * ITEMS_PER_PAGE + index}`;
@@ -34,37 +37,23 @@ export function TodoView({
                                 className={`todo-item-row ${isCompleted ? "completed" : ""}`}
                                 data-full-text={item.task}
                             >
-                                <button
-                                    type="button"
-                                    className={`todo-checkbox-btn ${isCompleted ? "checked" : ""}`}
-                                    onClick={() => handleToggleTaskComplete(item._id, isCompleted)}
+                                <label className="todo-toggle-hit-area"><input
+                                    type="checkbox"
+                                    className="todo-checkbox-input"
+                                    checked={isCompleted}
+                                    onChange={() => handleToggleTaskComplete(item._id, isCompleted)}
                                     aria-label={isCompleted ? `Mark "${item.task}" as incomplete` : `Mark "${item.task}" as complete`}
-                                    title={isCompleted ? "Mark as incomplete" : "Mark as complete"}
-                                >
-                                    {isCompleted ? (
-                                        <svg
-                                            width="12"
-                                            height="12"
-                                            viewBox="0 0 24 24"
-                                            fill="none"
-                                            stroke="currentColor"
-                                            strokeWidth="3"
-                                            strokeLinecap="round"
-                                            strokeLinejoin="round"
-                                        >
-                                            <polyline points="20 6 9 17 4 12" />
-                                        </svg>
-                                    ) : null}
-                                </button>
+                                /></label>
                                 <div className="todo-item-main">
-                                <span className="todo-item-text" title={item.task} tabIndex={0}>{item.task}</span>
+                                <span className="todo-item-text">{item.task}</span>
                                 {item.priority && item.priority !== "normal" && (
                                     <span className={`todo-item-priority priority-${item.priority}`}>
                                         {item.priority}
                                     </span>
                                 )}
                                 </div>
-                                <button type="button" className="task-edit-btn" aria-label={`Edit "${item.task}"`} title="Edit task" onClick={() => onEditTask(item)}><SquarePen size={17} /></button>
+                                <div className="todo-item-actions">
+                                <button type="button" className="task-edit-btn" aria-label={`Edit "${item.task}"`} title="Edit task" onClick={() => onEditTask(item)}><SquarePen size={17} aria-hidden="true" /></button>
                                 <button
                                     type="button"
                                     className="todo-item-del-btn"
@@ -72,34 +61,24 @@ export function TodoView({
                                     aria-label={`Delete "${item.task}"`}
                                     title="Delete task"
                                 >
-                                    <svg
-                                        width="14"
-                                        height="14"
-                                        viewBox="0 0 24 24"
-                                        fill="none"
-                                        stroke="currentColor"
-                                        strokeWidth="2"
-                                        strokeLinecap="round"
-                                        strokeLinejoin="round"
-                                    >
-                                        <line x1="18" y1="6" x2="6" y2="18" />
-                                        <line x1="6" y1="6" x2="18" y2="18" />
-                                    </svg>
+                                    <Trash2 size={16} aria-hidden="true" />
                                 </button>
+                                </div>
                             </li>
                         );
                     })}
                 </ol>
             ) : (
-                <p className="workspace-empty">No priority tasks. You’re all clear.</p>
+                <div className="task-page-empty"><CircleCheck size={28} aria-hidden="true" /><h3>You’re all clear</h3><p>Add a task when something comes to mind.</p></div>
             )}
 
-            <Pagination
+            {visibleTasks.length > 0 && <div className="task-page-footer"><span className="task-page-range">Showing {taskPage * ITEMS_PER_PAGE + 1}–{Math.min((taskPage + 1) * ITEMS_PER_PAGE, totalTasks)} of {totalTasks}</span><Pagination
                 pageCount={taskPageCount}
                 currentPage={taskPage}
                 onPageChange={setTaskPage}
-                label="To-Do"
-            />
+                label="Tasks"
+                compact
+            /></div>}
         </div>
     );
 }

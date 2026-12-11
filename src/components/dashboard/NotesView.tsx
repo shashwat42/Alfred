@@ -674,11 +674,11 @@ export function NotesView({
 
                 <div className="notes-gallery-actions">
                     {selectionMode ? <>
-                        <button type="button" className="notes-gallery-icon-btn" disabled={deletingSelection || filteredNotes.length === 0} onClick={() => {
+                        <button type="button" className="notes-gallery-icon-btn notes-gallery-text-btn" disabled={deletingSelection || filteredNotes.length === 0} onClick={() => {
                             const allSelected = filteredNotes.every(note => selectedIds.has(note._id));
                             setSelectedIds(previous => { const next = new Set(previous); filteredNotes.forEach(note => { if (allSelected) next.delete(note._id); else next.add(note._id); }); return next; });
                         }}>{filteredNotes.length > 0 && filteredNotes.every(note => selectedIds.has(note._id)) ? "Deselect all" : "Select all"}</button>
-                        <button type="button" className="notes-gallery-icon-btn" disabled={deletingSelection} onClick={() => { setSelectionMode(false); setSelectedIds(new Set()); }}>Cancel</button>
+                        <button type="button" className="notes-gallery-icon-btn notes-gallery-text-btn" disabled={deletingSelection} onClick={() => { setSelectionMode(false); setSelectedIds(new Set()); }}>Cancel</button>
                     </> : <>
                     <button type="button" className="notes-gallery-icon-btn" aria-label="Select notes" onClick={() => setSelectionMode(true)}><CircleCheck size={20} /></button>
                     <button
@@ -767,7 +767,7 @@ export function NotesView({
                     ))
                 )}
             </div>
-            {selectionMode && <div className="notes-selection-toolbar"><button type="button" className="notes-gallery-icon-btn" disabled={deletingSelection || !notes.some(note => selectedIds.has(note._id))} onClick={async () => {
+            {selectionMode && <div className="notes-selection-toolbar"><button type="button" className="notes-gallery-icon-btn notes-gallery-text-btn" disabled={deletingSelection || !notes.some(note => selectedIds.has(note._id))} onClick={async () => {
                 const ids = notes.filter(note => selectedIds.has(note._id)).map(note => note._id);
                 if (!await confirmAction({ title: `Delete ${ids.length} ${ids.length === 1 ? "note" : "notes"}?`, description: "Selected notes will be permanently deleted. You can’t undo this.", item: `${ids.length} selected ${ids.length === 1 ? "note" : "notes"}`, confirmLabel: "Delete selected", cancelLabel: "Keep notes" })) return;
                 setDeletingSelection(true);

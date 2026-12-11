@@ -1,10 +1,10 @@
 import { useAccountProfile } from "../hooks/useAccountProfile.ts";
 import { AssistantHeaderContent } from "./AndroidAppHeader.tsx";
 import { ErrorNotice } from "./reliability/Notifications";
-import { useState, useRef, useEffect, useCallback } from "react";
+import { useState, useRef, useEffect, useLayoutEffect, useCallback } from "react";
 import { StateControl } from "./reliability/StateControl";
 import { useAuth } from "../auth/authContext.ts";
-import { PanelLeftClose, PanelLeftOpen, Plus, AudioLines, Mic, MicOff, Sparkles, CircleAlert, X } from "lucide-react";
+import { PanelLeftClose, PanelLeftOpen, Plus, AudioLines, Mic, MicOff, CircleAlert, X } from "lucide-react";
 import {
   type ChatMessage,
   boundVoiceResources,
@@ -41,6 +41,10 @@ export interface ChatProps {
   onVoiceStateChange?: (state: VoiceHeaderState) => void;
   onOpenSettings?: () => void;
   onGoHome?: () => void;
+}
+
+function ThinkingDots() {
+  return <span className="chat-thinking-dots" aria-hidden="true"><span /><span /><span /></span>;
 }
 
 function VoiceSpinner({ size = 15 }: { size?: number }) {
@@ -94,7 +98,7 @@ export function VoiceModeHeaderIndicator({
       <ErrorNotice message={voiceModeState === "error" ? voiceModeError || "Voice connection failed." : null} retry={onRetry} title="Voice unavailable" />
       <div className="chat-voice-header-logo-wrap" aria-hidden="true">
         {voiceModeState === "listening" ? (isMuted ? <MicOff size={28} /> : <VoiceWaveform level={voiceModeAudioLevel} active />)
-          : voiceModeState === "thinking" ? <Sparkles size={28} />
+          : voiceModeState === "thinking" ? <ThinkingDots />
           : voiceModeState === "error" ? <CircleAlert size={28} />
           : <VoiceSpinner size={28} />}
       </div>
@@ -144,7 +148,7 @@ function VoiceModeHeroIndicator({
         className={`chat-voice-hero-orb-wrap state-${voiceModeState} ${isMuted ? "muted" : ""}`}
         aria-hidden="true"
       >
-        <VoiceWaveform level={voiceModeAudioLevel} active={voiceModeState === "listening" && !isMuted} />
+        {voiceModeState === "thinking" ? <ThinkingDots /> : <VoiceWaveform level={voiceModeAudioLevel} active={voiceModeState === "listening" && !isMuted} />}
       </div>
 
       <ErrorNotice message={voiceModeState === "error" ? voiceModeError || "Voice connection failed." : null} retry={onRetry} title="Voice unavailable" />
@@ -263,6 +267,26 @@ export default function Chat({
   const justSentMessageRef = useRef(false);
 
   const hasMessages = messages.length > 0 || isLoading;
+  const heroVoiceButtonRef = useRef<HTMLButtonElement>(null);
+  const headerVoiceButtonRef = useRef<HTMLButtonElement>(null);
+  const voiceButtonOrigin = useRef<DOMRect | null>(null);
+
+  // Animate the actual toolbar control from the hero's measured position.
+  // Measurement also works when the phone toolbar lives in the shared header portal.
+  useLayoutEffect(() => {
+    const origin = voiceButtonOrigin.current;
+    const button = headerVoiceButtonRef.current;
+    if (!hasMessages || !origin || !button) return;
+    voiceButtonOrigin.current = null;
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches || typeof button.animate !== "function") return;
+    const target = button.getBoundingClientRect();
+    if (!target.width || !target.height) return;
+    const animation = button.animate([
+      { transform: `translate(${origin.left - target.left}px, ${origin.top - target.top}px) scale(${origin.width / target.width}, ${origin.height / target.height})` },
+      { transform: "translate(0, 0) scale(1)" },
+    ], { duration: 650, easing: "cubic-bezier(.22,.8,.2,1)" });
+    return () => animation.cancel();
+  }, [hasMessages]);
 
   // Exit & clean up Voice Mode completely
   const handleExitVoiceMode = useCallback(() => {
@@ -367,6 +391,10 @@ export default function Chat({
     recording ??= pendingRecordingRef.current ?? (failedPrompt === rawText.trim() ? messagesRef.current.at(-1)?.recording : undefined);
     const trimmed = rawText.trim() || (recording ? "Voice message" : "");
     if (!trimmed) return false;
+
+    if (messagesRef.current.length === 0 && heroVoiceButtonRef.current) {
+      voiceButtonOrigin.current = heroVoiceButtonRef.current.getBoundingClientRect();
+    }
 
     sendingRef.current = true;
     setPendingRecording(undefined);
@@ -779,8 +807,9 @@ export default function Chat({
                 </div>
               </div>
 
-              <div className="chat-action-btn-wrapper">
+              <div className={`chat-action-btn-wrapper ${!hasMessages && voiceModeState === "off" ? "chat-voice-hero-target" : ""}`}>
                 <button
+                  ref={headerVoiceButtonRef}
                   type="button"
                   className={`chat-action-btn chat-voice-mode-action-btn ${voiceModeState !== "off" ? "active" : ""}`}
                   onClick={handleToggleVoiceMode}
@@ -882,7 +911,7 @@ export default function Chat({
                     title="Send message"
                     aria-label={isLoading ? "Alfred is thinking" : "Send message"} aria-busy={isLoading}
                   >
-                    {isLoading ? <VoiceSpinner size={14} /> : <svg
+                    {isLoading ? <ThinkingDots /> : <svg
                       width="14"
                       height="14"
                       viewBox="0 0 24 24"
@@ -928,7 +957,7 @@ export default function Chat({
         ) : !hasMessages ? (
           <div className="chat-main-content chat-start-screen">
             <div className="chat-start-intro">
-            <button type="button" className="chat-start-logo" aria-label="Start Voice Mode" onClick={handleToggleVoiceMode} disabled={isLoading || isTranscribingAudio || isRecordingPushToTalk}>
+            <button ref={heroVoiceButtonRef} type="button" className="chat-start-logo" aria-label="Start Voice Mode" onClick={handleToggleVoiceMode} disabled={isLoading || isTranscribingAudio || isRecordingPushToTalk}>
               <AudioLines className="chat-start-waveform" size={44} aria-hidden="true" />
               <span className="chat-start-logo-label" aria-hidden="true">Start Voice Mode</span>
             </button>
@@ -996,7 +1025,7 @@ export default function Chat({
                 title="Send message"
                 aria-label={isLoading ? "Alfred is thinking" : "Send message"} aria-busy={isLoading}
               >
-                {isLoading ? <VoiceSpinner size={14} /> : <svg
+                {isLoading ? <ThinkingDots /> : <svg
                   width="14"
                   height="14"
                   viewBox="0 0 24 24"
@@ -1041,8 +1070,7 @@ export default function Chat({
                   <ErrorNotice message={msg.error} retry={handleRetry} title="Message could not be sent" />
                 </div>
               ))}
-
-
+              {isLoading && <div className="chat-thinking-status" role="status" aria-label="Alfred is thinking"><ThinkingDots /><span>Thinking…</span></div>}
             </div>
 
             {/* Anchored Composer within Sidebar */}
@@ -1103,7 +1131,7 @@ export default function Chat({
                       title="Send message"
                       aria-label={isLoading ? "Alfred is thinking" : "Send message"} aria-busy={isLoading}
                     >
-                      {isLoading ? <VoiceSpinner size={14} /> : <svg
+                      {isLoading ? <ThinkingDots /> : <svg
                         width="14"
                         height="14"
                         viewBox="0 0 24 24"
@@ -1201,7 +1229,7 @@ export default function Chat({
                     title="Send message"
                     aria-label={isLoading ? "Alfred is thinking" : "Send message"} aria-busy={isLoading}
                   >
-                    {isLoading ? <VoiceSpinner size={14} /> : <svg
+                    {isLoading ? <ThinkingDots /> : <svg
                       width="14"
                       height="14"
                       viewBox="0 0 24 24"

@@ -1,6 +1,6 @@
 # Alfred
 
-Alfred 1.3.0 for Windows, Fedora Linux and Android. See the [release guide](docs/releases/README.md), [1.3.0 notes](docs/releases/v1.3.0.md) and [in-app updates](docs/app-updates.md).
+Alfred 1.3.1 for Windows, Fedora Linux and Android. See the [release guide](docs/releases/README.md), [1.3.1 notes](docs/releases/v1.3.1.md) and [in-app updates](docs/app-updates.md).
 
 Fedora Linux: [build, install and desktop setup](docs/linux-fedora.md). Use
 `npm run dev:linux` for development and `npm run build:linux` to produce an RPM.

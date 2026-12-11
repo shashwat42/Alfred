@@ -28,7 +28,7 @@
 .App .Dashboard .dashboard-main-card.is-view-home .today-status strong { font-weight:500; font-size:16px; }
 .App .Dashboard .dashboard-main-card.is-view-home .today-status p { font-size:14px; line-height:1.5; color:var(--alfred-muted); margin:5px 0 0; }
 .App .Dashboard .dashboard-main-card.is-view-home :is(.today-tasks,.today-tasks-done) { grid-column:2; grid-row:1 / span 2; }
-.App .Dashboard .dashboard-main-card.is-view-home .today-tasks { min-width:0; padding:14px 12px; border:1px solid #ff8589; border-radius:14px; background:var(--alfred-panel); }
+.App .Dashboard .dashboard-main-card.is-view-home .today-tasks { min-width:0; padding:14px 12px; border:0; border-radius:14px; background:var(--alfred-panel); }
 .App .Dashboard .dashboard-main-card.is-view-home .today-tasks.is-full-width { grid-column:1/-1; grid-row:auto; }
 .App .Dashboard .dashboard-main-card.is-view-home :is(.today-section-heading,.today-later > h3) { margin:0 0 12px; }
 .App .Dashboard .dashboard-main-card.is-view-home .today-section-heading { display:flex; align-items:center; justify-content:space-between; gap:12px; }
@@ -70,7 +70,23 @@
 .App.is-android .Dashboard .dashboard-main-card.is-view-home .today-next-up h3 { font-size:30px; margin-bottom:4px; }
 .App.is-android .Dashboard .dashboard-main-card.is-view-home .today-next-up > span { font-size:13px; }
 .App.is-android .Dashboard .dashboard-main-card.is-view-home .today-section-heading h3 { font-size:14px; }
-.App.is-android .Dashboard .dashboard-main-card.is-view-home .today-note-grid { display:grid; grid-template-columns:repeat(3,minmax(220px,1fr)); overflow-x:auto; padding-bottom:4px; }
-.App.is-android .Dashboard .dashboard-main-card.is-view-home .overview-dashboard { padding-bottom:80px; }
+.App.is-android .Dashboard .dashboard-main-card.is-view-home .today-note-grid { display:grid; grid-auto-flow:column; grid-auto-columns:min(220px,85%); grid-template-columns:none; overflow-x:auto; padding-bottom:4px; }
+.App.is-android .Dashboard .dashboard-main-card.is-view-home .overview-dashboard { padding-bottom:0; }
 .App.is-android .Dashboard .dashboard-main-card.is-view-home .overview-action-dock { position:fixed; left:auto; right:20px; bottom:calc(var(--android-nav-height,54px) + 12px); margin:0; padding:0; }
 .App.is-android .Dashboard .dashboard-main-card.is-view-home .is-completely-empty .overview-action-dock { left:0; right:0; }
+
+/* Expansion floats above later dashboard content, preserving the three-row footprint. */
+.App .Dashboard .dashboard-main-card.is-view-home .today-tasks-anchor { position:relative; min-width:0; grid-column:2; grid-row:1 / span 2; align-self:start; }
+.App .Dashboard .dashboard-main-card.is-view-home .today-tasks-anchor.is-full-width { grid-column:1/-1; grid-row:auto; }
+.App .Dashboard .dashboard-main-card.is-view-home .today-tasks.is-expanded { position:absolute; inset:0 0 auto; z-index:5; box-shadow:0 14px 32px #0005; }
+.App .Dashboard .dashboard-main-card.is-view-home .today-tasks.is-expanded .today-task-list { max-height:min(340px,50dvh); overflow-y:auto; overscroll-behavior:contain; }
+.App .Dashboard .dashboard-main-card.is-view-home .today-tasks-expand { display:inline-flex; align-items:center; gap:4px; padding:6px; margin-left:auto; border:0; border-radius:6px; background:transparent; color:var(--alfred-muted); font:inherit; font-size:12px; cursor:pointer; }
+.App .Dashboard .dashboard-main-card.is-view-home .today-tasks-expand:hover { background:var(--alfred-heading-strip); color:var(--alfred-text); }
+.App .Dashboard .dashboard-main-card.is-view-home .overview-dashboard { min-height:0; }
+.App .Dashboard .dashboard-main-card.is-view-home .dashboard-section-body { display:flex; }
+.App .Dashboard .dashboard-main-card.is-view-home .today-content { isolation:isolate; }
+@container (max-width:640px) {
+  .App .Dashboard .dashboard-main-card.is-view-home .today-tasks-anchor { grid-column:1; grid-row:auto; }
+}
+.App.is-android .Dashboard .dashboard-main-card.is-view-home .today-tasks-anchor { grid-column:1; grid-row:auto; }
+.App.is-android .Dashboard .dashboard-main-card.is-view-home .upcoming-scrollable-content { padding-bottom:0; scroll-padding-bottom:0; }

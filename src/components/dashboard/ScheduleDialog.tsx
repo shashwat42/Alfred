@@ -1,5 +1,5 @@
 import { ErrorNotice } from "../reliability/Notifications";
-import { useState, type Dispatch, type FormEvent, type SetStateAction } from "react";
+import { useState, type Dispatch, type FormEvent, type SetStateAction, type ReactNode } from "react";
 import { StructuredDialog } from "../dialogs/StructuredDialog.tsx";
 
 export function ScheduleDialog({
@@ -14,6 +14,7 @@ export function ScheduleDialog({
     setIsScheduleDialogOpen,
     isSubmitting = false,
     isEditing = false,
+    captureTabs,
 }: {
     newScheduleDate: string;
     setNewScheduleDate: (date: string) => void;
@@ -26,6 +27,7 @@ export function ScheduleDialog({
     setIsScheduleDialogOpen: Dispatch<SetStateAction<boolean>>;
     isSubmitting?: boolean;
     isEditing?: boolean;
+    captureTabs?: ReactNode;
 }) {
     const [clientError, setClientError] = useState("");
 
@@ -67,7 +69,8 @@ export function ScheduleDialog({
     };
 
     const close = () => { if (!isSubmitting) setIsScheduleDialogOpen(false); };
-    return <StructuredDialog title={isEditing ? "Edit schedule" : "Add to schedule"} description="Plan a moment in your day." onClose={close} className="task-dialog structured-schedule-dialog">
+    return <StructuredDialog title={isEditing ? "Edit schedule" : "Quick add"} description="Plan a moment in your day." onClose={close} className="task-dialog structured-schedule-dialog capture-drawer">
+        {captureTabs}
         <form className="schedule-add-form" onSubmit={validateAndSubmit} aria-busy={isSubmitting}>
             <div className="structured-date-time">
                 <label className="structured-field">Date<input type="date" required disabled={isSubmitting} value={newScheduleDate} onChange={event => { setClientError(""); setNewScheduleDate(event.target.value); }} /></label>
