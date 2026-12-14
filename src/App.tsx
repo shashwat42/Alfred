@@ -72,9 +72,9 @@ const App = () => {
     saveAccountPreferences({ sidebarCollapsed: next }); setIsSidebarCollapsed(next);
   }, [isSidebarCollapsed]);
   useEffect(() => {
-    if (!isAndroidDevice || !mainRef.current || window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) return;
-    const content = mainRef.current.querySelector<HTMLElement>(mobileTab === "assistant" ? ":scope > .Chat" : ":scope > .Dashboard");
-    const animation = content?.animate?.([{ opacity: .4, transform: "translateY(8px)" }, { opacity: 1, transform: "translateY(0)" }], { duration: 220, easing: "cubic-bezier(.2,.8,.2,1)" });
+    if (!mainRef.current || window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) return;
+    const content = mainRef.current.querySelector<HTMLElement>(mobileTab === "assistant" ? ":scope > .Chat .chat-messages-scroll" : ":scope > .Dashboard .dashboard-content-area") ?? mainRef.current.querySelector<HTMLElement>(":scope > .Chat");
+    const animation = content?.animate?.([{ opacity: 0, transform: "translateY(12px) scale(.99)" }, { opacity: 1, transform: "translateY(0) scale(1)" }], { duration: 280, easing: "cubic-bezier(.16,1,.3,1)" });
     return () => animation?.cancel();
   }, [mobileTab, currentView, isAndroidDevice]);
   useEffect(() => {
@@ -82,10 +82,14 @@ const App = () => {
       if (event.defaultPrevented) return;
       const dialog = document.querySelector<HTMLDialogElement>("dialog[open]");
       if (dialog) { dialog.dispatchEvent(new Event("cancel", { cancelable: true })); event.preventDefault(); return; }
-      if (navigation.current.length > 1) navigation.current.pop();
-      const target = navigation.current[navigation.current.length - 1];
-      setMobileTab(target.tab); setCurrentView(target.view);
+      // Section roots belong to Android's double-Back exit handler.
+      if (navigation.current.length <= 1) return;
       event.preventDefault();
+      navigateSafely(() => {
+        navigation.current.pop();
+        const target = navigation.current[navigation.current.length - 1];
+        setMobileTab(target.tab); setCurrentView(target.view);
+      });
     };
     const note = (event: Event) => setNoteOpen((event as CustomEvent<boolean>).detail);
     window.addEventListener("alfred:back", back); window.addEventListener("alfred:note-open", note);

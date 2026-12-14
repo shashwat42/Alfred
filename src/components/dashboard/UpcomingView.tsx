@@ -11,13 +11,14 @@ const PRIORITY_WEIGHT: Record<string, number> = { urgent: 4, high: 3, medium: 2,
 
 function UpcomingViewComponent({
     mobileLayout = false, scheduleItems = [], priorityTasks = [], currentMinutes, recentNotes = [],
-    onOpenNote, onAddNote, onOpenFocusSession, focusTime, onAddTask, onAddSchedule, onToggleTaskComplete,
+    onOpenNote, onAddNote, onOpenFocusSession, focusTime, onAddTask, onAddSchedule, onToggleTaskComplete, onDeleteTask,
 }: {
     mobileLayout?: boolean;
     scheduleItems?: ScheduleItem[];
     priorityTasks?: TaskItem[];
     currentMinutes?: number;
     recentNotes?: NoteItem[];
+    onDeleteTask?: (id: string) => void;
     onToggleTaskComplete?: (id: string, completed?: boolean) => void;
     onOpenNote?: (note: NoteItem) => void;
     onAddNote?: () => void;
@@ -30,6 +31,9 @@ function UpcomingViewComponent({
     const [actionsOpen, setActionsOpen] = useState(false);
     const actionsRef = useRef<HTMLDivElement>(null);
     const triggerRef = useRef<HTMLButtonElement>(null);
+    const lastTaskTap = useRef<{ id: string; at: number; x: number; y: number } | null>(null);
+    const lastTouchTask = useRef<{ id: string; at: number } | null>(null);
+    const taskPointer = useRef<{ id: string; x: number; y: number; at: number } | null>(null);
     const actionsId = useId();
     const taskListId = useId();
     const [tasksExpanded, setTasksExpanded] = useState(false);
@@ -54,11 +58,38 @@ function UpcomingViewComponent({
             setTasksExpanded(value => !value);
         }}>{expanded ? "Collapse" : "Expand"}{expanded ? <ChevronUp size={14} /> : <ChevronDown size={14} />}</button>}</div>
         <div id={taskListId} className="today-task-list" role="group" aria-label="Tasks">
-            {(expanded ? displayTasks : displayTasks.slice(0, 3)).map(task => <label key={task._id} className={`today-task-row ${task.completed ? "is-completed" : ""}`}>
+            {(expanded ? displayTasks : displayTasks.slice(0, 3)).map(task => <div key={task._id} className={`today-task-row ${task.completed ? "is-completed" : ""}`}
+                title="Double tap to delete task"
+                onDoubleClick={event => {
+                    if (event.target instanceof Element && event.target.closest("input,button")) return;
+                    // Touch is handled below; avoid a synthetic double-click deleting twice.
+                    if (lastTouchTask.current?.id === task._id && Date.now() - lastTouchTask.current.at < 500) return;
+                    onDeleteTask?.(task._id);
+                }}
+                onPointerDown={event => {
+                    taskPointer.current = event.pointerType === "touch" ? { id: task._id, x: event.clientX, y: event.clientY, at: Date.now() } : null;
+                }}
+                onPointerCancel={() => { taskPointer.current = null; lastTaskTap.current = null; }}
+                onPointerUp={event => {
+                    if (event.pointerType !== "touch" || event.target instanceof Element && event.target.closest("input,button")) return;
+                    lastTouchTask.current = { id: task._id, at: Date.now() };
+                    const start = taskPointer.current;
+                    taskPointer.current = null;
+                    if (!start || start.id !== task._id || Date.now() - start.at > 500 || Math.hypot(event.clientX - start.x, event.clientY - start.y) > 12) {
+                        lastTaskTap.current = null; return;
+                    }
+                    const previous = lastTaskTap.current;
+                    const at = Date.now();
+                    lastTaskTap.current = { id: task._id, at, x: event.clientX, y: event.clientY };
+                    if (previous?.id === task._id && at - previous.at < 320 && Math.hypot(event.clientX - previous.x, event.clientY - previous.y) < 24) {
+                        lastTaskTap.current = null;
+                        event.preventDefault(); onDeleteTask?.(task._id);
+                    }
+                }}>
                 <input type="checkbox" checked={Boolean(task.completed)} disabled={!onToggleTaskComplete} onChange={() => onToggleTaskComplete?.(task._id, task.completed)} aria-label={`${task.completed ? "Reopen" : "Complete"} task: ${task.task}`} />
                 <span className="upcoming-task-text">{task.task}</span>
                 <span className="today-task-priority">{task.priority || "normal"}</span>
-            </label>)}
+            </div>)}
         </div>
     </section></div> : nextEvent ? <aside className="today-status today-tasks-done"><strong>All tasks done</strong><p>Add one with the new task button.</p></aside> : null;
 

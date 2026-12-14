@@ -25,12 +25,13 @@ for (const mode of ["text", "audio"]) {
       calls++; assert.equal(String(url), `${env.llm.baseUrl.replace(/\/+$/, "")}/chat/completions`);
       const payload = JSON.parse(String(init?.body)); assert.equal(payload.model, primary);
       assert.equal(new Headers(init?.headers).get("Authorization"), "Bearer unit-test");
+      assert.match(payload.messages[0].content, /User Timezone: Asia\/Kolkata/);
       if (mode === "audio") assert.deepEqual(payload.messages.at(-1).content[1], { type: "input_audio", input_audio: audio });
       else assert.equal(payload.messages.at(-1).content, "hello");
       return success();
     };
     try {
-      const result = await generateChatCompletion(messages, undefined, mode === "audio" ? audio : undefined);
+      const result = await generateChatCompletion(messages, undefined, mode === "audio" ? audio : undefined, [], undefined, undefined, "Asia/Kolkata");
       assert.equal(calls, 1); assert.equal(result.message.content, "answer"); assert.equal(result.model, primary); assert.equal(result.usage?.totalTokens, 9);
     } finally { globalThis.fetch = saved; }
   });

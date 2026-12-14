@@ -42,6 +42,45 @@ object AssistantBridge {
         return true
     }
 
+    fun installBackNavigation(activity: androidx.activity.ComponentActivity, view: WebView) {
+        var lastRootBack: Long? = null
+        var exitHint: android.widget.Toast? = null
+        activity.onBackPressedDispatcher.addCallback(activity, object : androidx.activity.OnBackPressedCallback(true) {
+            override fun handleOnBackPressed() {
+                if (android.os.Build.VERSION.SDK_INT >= 30 && view.rootWindowInsets?.isVisible(android.view.WindowInsets.Type.ime()) == true) {
+                    lastRootBack = null
+                    view.windowInsetsController?.hide(android.view.WindowInsets.Type.ime())
+                    return
+                }
+                view.evaluateJavascript("window.dispatchEvent(new Event('alfred:back', {cancelable:true}))") { unhandled ->
+                    if (unhandled != "true") {
+                        lastRootBack = null
+                        exitHint?.cancel()
+                        return@evaluateJavascript
+                    }
+                    val now = android.os.SystemClock.elapsedRealtime()
+                    val previous = lastRootBack
+                    if (previous != null && now - previous <= 2000) {
+                        exitHint?.cancel()
+                        activity.finish()
+                    } else {
+                        lastRootBack = now
+                        exitHint?.cancel()
+                        exitHint = android.widget.Toast.makeText(activity, "Press back again to exit", android.widget.Toast.LENGTH_SHORT).also { it.show() }
+                    }
+                }
+            }
+        })
+        // Navigating or interacting between Back presses cancels the pending exit.
+        view.setOnTouchListener { _, event ->
+            if (event.actionMasked == android.view.MotionEvent.ACTION_DOWN) {
+                lastRootBack = null
+                exitHint?.cancel()
+            }
+            false
+        }
+    }
+
     fun installMain(activity: Activity, view: WebView) {
         mainView = WeakReference(view)
         activity.window.setSoftInputMode(if (android.os.Build.VERSION.SDK_INT >= 30) android.view.WindowManager.LayoutParams.SOFT_INPUT_ADJUST_NOTHING else android.view.WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE)
@@ -68,10 +107,12 @@ object AssistantBridge {
                 (() => {
                     const root = document.documentElement;
                     if (!root) return;
+                    root.style.setProperty('--android-viewport-top', '${(location[1] - window.top) / density}px');
                     root.style.setProperty('--android-viewport-height', '${bounds.height / density}px');
                     root.style.setProperty('--android-safe-top', '${bounds.safeTop / density}px');
                     root.style.setProperty('--android-safe-bottom', '${bounds.safeBottom / density}px');
                     root.dataset.androidKeyboard = '$keyboardVisible';
+                    window.dispatchEvent(new Event('alfred:viewport-changed'));
                 })()
             """.trimIndent(), null)
         }

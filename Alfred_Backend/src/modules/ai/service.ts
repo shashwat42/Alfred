@@ -331,17 +331,18 @@ export async function generateChatCompletion(
     audio?: { data: string; format: "wav" },
     historyAudio: Array<{ index: number; data: string; format: "wav" }> = [],
     requestKey?: string,
-    localWorkspace?: WorkspaceData
+    localWorkspace?: WorkspaceData,
+    timeZone?: string
 ): Promise<ChatCompletionResult> {
     if (!env.llm.apiKey) throw new AiServiceError(503, "AI service is not configured. Please contact the administrator.");
     const run = async () => {
-        if (!localWorkspace || !accountId) return generateCompletion(clientMessages, accountId, audio, historyAudio);
+        if (!localWorkspace || !accountId) return generateCompletion(clientMessages, accountId, audio, historyAudio, timeZone);
         const data = structuredClone(localWorkspace);
-        return localWorkspaceContext.run({ accountId, data, requestId: randomUUID() }, async () => ({ ...await generateCompletion(clientMessages, accountId, audio, historyAudio), localWorkspace: data }));
+        return localWorkspaceContext.run({ accountId, data, requestId: randomUUID() }, async () => ({ ...await generateCompletion(clientMessages, accountId, audio, historyAudio, timeZone), localWorkspace: data }));
     };
     // Account-free provider probes/tests have no tools or persisted user context.
     if (!accountId) return run();
-    const fingerprint = createHash("sha256").update(JSON.stringify({ clientMessages, audio, historyAudio, localWorkspace })).digest("hex");
+    const fingerprint = createHash("sha256").update(JSON.stringify({ clientMessages, audio, historyAudio, localWorkspace, timeZone })).digest("hex");
     return withAiRequest(accountId, requestKey, fingerprint, run);
 }
 
@@ -349,7 +350,8 @@ async function generateCompletion(
     clientMessages: ChatMessageInput[],
     accountId?: string,
     audio?: { data: string; format: "wav" },
-    historyAudio: Array<{ index: number; data: string; format: "wav" }> = []
+    historyAudio: Array<{ index: number; data: string; format: "wav" }> = [],
+    timeZone?: string
 ): Promise<ChatCompletionResult> {
     const apiKey = env.llm.apiKey;
     if (!apiKey || apiKey.trim().length === 0) {
@@ -359,7 +361,7 @@ async function generateCompletion(
         );
     }
 
-    const systemPromptText = buildAlfredSystemPrompt();
+    const systemPromptText = buildAlfredSystemPrompt(new Date(), timeZone);
     const systemMessage = {
         role: "system",
         content: systemPromptText,

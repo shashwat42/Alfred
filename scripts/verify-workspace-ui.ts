@@ -153,6 +153,30 @@ try {
   const { NotFound } = await server.ssrLoadModule("/src/components/reliability/States.tsx");
   await act(async () => root.render(createElement(NotFound))); assert.match(document.body.textContent!, /404/);
   const { UpcomingView } = await server.ssrLoadModule("/src/components/dashboard/UpcomingView.tsx");
+  const deletedHomeTasks: string[] = [];
+  let completedHomeTasks = 0;
+  await act(async () => root.render(createElement(UpcomingView, {
+    priorityTasks: [{ _id: "double-tap", task: "Clear this task" }],
+    onDeleteTask: (id: string) => deletedHomeTasks.push(id),
+    onToggleTaskComplete: () => { completedHomeTasks++; },
+  })));
+  const homeTask = document.querySelector<HTMLElement>(".today-task-row")!;
+  const touchTap = async (x = 10, endX = x) => {
+    await act(async () => {
+      homeTask.dispatchEvent(new dom.PointerEvent("pointerdown", { bubbles: true, pointerType: "touch", clientX: x, clientY: 10 }));
+      homeTask.dispatchEvent(new dom.PointerEvent("pointerup", { bubbles: true, pointerType: "touch", clientX: endX, clientY: 10 }));
+    });
+  };
+  await touchTap(); assert.equal(deletedHomeTasks.length, 0, "A single tap preserves the task");
+  await touchTap(); assert.deepEqual(deletedHomeTasks, ["double-tap"], "Double tap permanently deletes the task");
+  assert.equal(completedHomeTasks, 0, "Double tap never toggles completion");
+  await act(async () => homeTask.dispatchEvent(new dom.MouseEvent("dblclick", { bubbles: true })));
+  assert.equal(deletedHomeTasks.length, 1, "Synthetic double-click after touch does not delete twice");
+  await act(async () => homeTask.dispatchEvent(new dom.PointerEvent("pointercancel", { bubbles: true })));
+  await touchTap(10, 80); await touchTap();
+  assert.equal(deletedHomeTasks.length, 1, "Scrolling cannot count as a tap");
+  await act(async () => document.querySelector<HTMLInputElement>(".today-task-row input")!.click());
+  assert.equal(completedHomeTasks, 1, "Checkbox completion still works independently");
   await act(async () => root.render(createElement(UpcomingView)));
   assert.equal(document.querySelectorAll(".overview-empty-card").length, 3, "Completely empty overview offers all three starting points");
   assert.doesNotMatch(document.body.textContent!, /Your day|All clear/);
@@ -479,6 +503,9 @@ try {
   const back = async () => { await act(async () => window.dispatchEvent(new Event("alfred:back", { cancelable: true }))); await settle(); };
   for (const label of ["Dashboard", "Workspace", "Settings", "Assistant"]) {
     await click(`.mobile-bottom-nav [aria-label="${label}"]`);
+    const rootBack = new Event("alfred:back", { cancelable: true });
+    await act(async () => window.dispatchEvent(rootBack));
+    assert.equal(rootBack.defaultPrevented, false, "Every root delegates to Android double-Back exit");
     assert.equal(document.querySelector(".android-header-home"), brand, "The shared logo node survives every tab switch");
     assert.equal(document.querySelectorAll(".android-header-home").length, 1);
   }

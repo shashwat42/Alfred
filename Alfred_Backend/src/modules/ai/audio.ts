@@ -58,7 +58,7 @@ export async function audioCompletionHandler(req: Request, res: Response): Promi
         }
         if (!attachments.length) throw new AiServiceError(400, "Missing audio recording.");
         if (!validated.data.localWorkspace && req.account?.cloudSyncEnabled !== true) throw new AiServiceError(409, "Open Alfred to use local voice actions, or enable Cloud Sync.");
-        const result = await generateChatCompletion(validated.data.messages, accountId, undefined, attachments.map(({ index, bytes }) => ({ index, data: bytes.toString("base64"), format: "wav" })), req.get("Idempotency-Key"), validated.data.localWorkspace);
+        const result = await generateChatCompletion(validated.data.messages, accountId, undefined, attachments.map(({ index, bytes }) => ({ index, data: bytes.toString("base64"), format: "wav" })), req.get("Idempotency-Key"), validated.data.localWorkspace, validated.data.timeZone);
         res.json(result);
     } catch (err) {
         if (sendPolicyError(err, res)) return;

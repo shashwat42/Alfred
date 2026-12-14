@@ -30,6 +30,10 @@ export type ChatMessageInput = z.infer<typeof chatMessageSchema>;
 export const chatRequestSchema = z
     .object({
         localWorkspace: workspaceSchema.optional(),
+        timeZone: z.string().min(1).max(100).refine(zone => {
+            try { new Intl.DateTimeFormat("en", { timeZone: zone }); return true; }
+            catch { return false; }
+        }, "Invalid time zone").optional(),
         messages: z
             .array(chatMessageSchema)
             .max(

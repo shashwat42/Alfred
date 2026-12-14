@@ -23,7 +23,7 @@ export async function chatCompletionHandler(
         );
 
         if (!req.body.localWorkspace && req.account?.cloudSyncEnabled !== true) throw new PolicyError(409, "LOCAL_WORKSPACE_REQUIRED", "Open Alfred to use the workspace stored on this device, or enable Cloud Sync.");
-        const result = await generateChatCompletion(clientMessages, accountId, undefined, [], req.get("Idempotency-Key"), req.body.localWorkspace);
+        const result = await generateChatCompletion(clientMessages, accountId, undefined, [], req.get("Idempotency-Key"), req.body.localWorkspace, req.body.timeZone);
         res.json(result);
     } catch (err: unknown) {
         if (sendPolicyError(err, res)) return;

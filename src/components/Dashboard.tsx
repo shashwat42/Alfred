@@ -381,6 +381,7 @@ export default function Dashboard({ currentView = "home", onViewChange }: Dashbo
                             scheduleItems={activeTodaySchedule}
                             priorityTasks={activeTasks}
                             onToggleTaskComplete={handleToggleTaskComplete}
+                            onDeleteTask={handleDeleteTask}
                             currentMinutes={currentMinutes}
                             recentNotes={activeRecentNotes.length ? activeRecentNotes : activeNotes.slice(0, 4)}
                             onOpenNote={handleOpenNoteFromUpcoming}

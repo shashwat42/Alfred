@@ -1,22 +1,22 @@
-export function buildAlfredSystemPrompt(currentDate: Date = new Date()): string {
-    const dateStr = `${currentDate.getFullYear()}-${String(currentDate.getMonth() + 1).padStart(2, "0")}-${String(currentDate.getDate()).padStart(2, "0")}`;
-    const weekday = currentDate.toLocaleDateString("en-US", { weekday: "long" });
-    const hours = String(currentDate.getHours()).padStart(2, "0");
-    const minutes = String(currentDate.getMinutes()).padStart(2, "0");
-    const time24 = `${hours}:${minutes}`;
-    const time12 = currentDate.toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit", hour12: true });
-
-    // Explicit system timezone identifier and UTC offset
-    const systemTimeZone = Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC";
-    const tzOffsetMinutes = -currentDate.getTimezoneOffset();
-    const tzSign = tzOffsetMinutes >= 0 ? "+" : "-";
-    const tzOffsetHours = String(Math.floor(Math.abs(tzOffsetMinutes) / 60)).padStart(2, "0");
-    const tzOffsetMinsRemainder = String(Math.abs(tzOffsetMinutes) % 60).padStart(2, "0");
-    const formattedOffset = `UTC${tzSign}${tzOffsetHours}:${tzOffsetMinsRemainder}`;
+/** Use a fresh server instant in the device's validated zone for every text/voice turn. */
+export function buildAlfredSystemPrompt(currentDate: Date = new Date(), timeZone = "UTC"): string {
+    // UTC is an explicit fallback for older clients; never infer the user's zone from the host.
+    const parts = new Intl.DateTimeFormat("en-US", {
+        timeZone, year: "numeric", month: "2-digit", day: "2-digit",
+        hour: "2-digit", minute: "2-digit", hourCycle: "h23",
+    }).formatToParts(currentDate);
+    const part = (type: Intl.DateTimeFormatPartTypes) => parts.find(item => item.type === type)!.value;
+    const dateStr = `${part("year")}-${part("month")}-${part("day")}`;
+    const weekday = currentDate.toLocaleDateString("en-US", { timeZone, weekday: "long" });
+    const time24 = `${part("hour")}:${part("minute")}`;
+    const time12 = currentDate.toLocaleTimeString("en-US", { timeZone, hour: "numeric", minute: "2-digit", hour12: true });
+    const formattedOffset = new Intl.DateTimeFormat("en-US", { timeZone, timeZoneName: "longOffset" })
+        .formatToParts(currentDate).find(item => item.type === "timeZoneName")!.value;
 
     return (
         "You are Alfred, an intelligent, natural, and friendly AI personal productivity assistant embedded in a dashboard.\n" +
-        `Current Context: Today is ${weekday}, ${dateStr}. Current time is ${time24} (${time12}) [Active System Timezone: ${systemTimeZone}, ${formattedOffset}].\n\n` +
+        `Current Context: Today is ${weekday}, ${dateStr}. Current time is ${time24} (${time12}) [User Timezone: ${timeZone}, ${formattedOffset}].\n\n` +
+        "Use this fresh current context for the user’s local time and relative dates; earlier conversation timestamps may be stale.\n" +
         "Core Directives:\n" +
         "1. Conversational Style: Respond naturally, politely, and warmly to greetings (e.g., 'Hey Alfred', 'hi'), casual remarks, slang, and informal language without canned introductions or robotic disclaimers.\n" +
         "2. Direct & Concise: Provide concise, direct answers. Expand only when detailed explanation or advice is requested.\n" +

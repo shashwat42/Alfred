@@ -90,3 +90,5 @@
 }
 .App.is-android .Dashboard .dashboard-main-card.is-view-home .today-tasks-anchor { grid-column:1; grid-row:auto; }
 .App.is-android .Dashboard .dashboard-main-card.is-view-home .upcoming-scrollable-content { padding-bottom:0; scroll-padding-bottom:0; }
+
+.App .today-task-row { touch-action:manipulation; user-select:none; }

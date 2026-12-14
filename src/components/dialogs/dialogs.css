@@ -71,3 +71,19 @@ dialog.capture-drawer.is-mobile-dialog > .structured-dialog-heading { background
 @keyframes capture-slide-in { from { transform:translateX(100%); } to { transform:translateX(0); } }
 @keyframes capture-sheet-in { from { transform:translateY(100%); } to { transform:translateY(0); } }
 @media(prefers-reduced-motion:reduce) { dialog.structured-dialog.capture-drawer { animation:none; } }
+
+/* Native Android uses adjustNothing: top-layer dialogs must share its IME bounds. */
+html[data-android-keyboard] dialog.structured-dialog.is-mobile-dialog {
+  --dialog-available-height:calc(var(--android-viewport-height,100dvh) - var(--android-safe-top,0px) - var(--android-safe-bottom,0px) - 24px);
+  position:fixed;
+  top:calc(var(--android-viewport-top,0px) + var(--android-safe-top,0px) + 12px);
+  bottom:max(0px,calc(100dvh - var(--android-viewport-top,0px) - var(--android-viewport-height,100dvh) + var(--android-safe-bottom,0px) + 12px));
+  max-height:var(--dialog-available-height);
+  scroll-padding-block:20px;
+}
+html[data-android-keyboard] dialog.capture-drawer.is-mobile-dialog {
+  top:auto;
+  margin:0;
+  bottom:max(0px,calc(100dvh - var(--android-viewport-top,0px) - var(--android-viewport-height,100dvh) + var(--android-safe-bottom,0px)));
+  padding-bottom:var(--android-safe-bottom,0px);
+}

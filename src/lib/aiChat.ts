@@ -130,7 +130,7 @@ export async function sendChatMessage(
   const wireMessages = messages.map(({ role, content }) => ({ role, content }));
   const accountId = options?.expectedAccountId ?? getSession()?.account.id;
   const local = accountId && !cloudSyncEnabled(accountId) ? await readLocalWorkspace(accountId) : null;
-  const context = { messages: wireMessages, ...(local ? { localWorkspace: local.data } : {}) };
+  const context = { timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC", messages: wireMessages, ...(local ? { localWorkspace: local.data } : {}) };
   let body: BodyInit = JSON.stringify(context);
   const hasAudio = Boolean(options?.recording || messages.some((message) => message.recording));
   if (hasAudio) {

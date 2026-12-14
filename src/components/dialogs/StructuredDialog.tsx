@@ -25,8 +25,16 @@ export function StructuredDialog({ title, description, children, onClose, classN
       if (!element.open || open.item(open.length - 1) !== element) return;
       event.preventDefault(); event.stopImmediatePropagation(); close.current();
     };
+    const revealFocusedField = () => {
+      if (document.documentElement.dataset.androidKeyboard !== "true") return;
+      requestAnimationFrame(() => {
+        const focused = document.activeElement;
+        if (focused instanceof HTMLElement && element.contains(focused)) focused.scrollIntoView({ block: "nearest" });
+      });
+    };
+    window.addEventListener("alfred:viewport-changed", revealFocusedField);
     window.addEventListener("alfred:back", back, true);
-    return () => { window.removeEventListener("alfred:back", back, true); element.close(); previouslyFocused?.focus({ preventScroll: true }); };
+    return () => { window.removeEventListener("alfred:viewport-changed", revealFocusedField); window.removeEventListener("alfred:back", back, true); element.close(); previouslyFocused?.focus({ preventScroll: true }); };
   }, []);
   return createPortal(<dialog ref={dialog} className={`alfred-dialog structured-dialog ${mobile ? "is-mobile-dialog" : ""} ${className}`}
     aria-labelledby={titleId} aria-describedby={description ? descriptionId : undefined}
