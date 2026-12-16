@@ -107,11 +107,18 @@ try {
   const todayTasks = Array.from({length:8},(_,i)=>({_id:`task-${i}`,task:`Task ${i}`,priority:["normal","low","high","urgent","medium","low","normal","urgent"][i],completed:i===7}));
   const todayEvents = Array.from({length:7},(_,i)=>({_id:`event-${i}`,time:`${String(i+10).padStart(2,"0")}:00`,topic:`Event ${i}`,date:"2026-12-11"}));
   const todayNotes = Array.from({length:4},(_,i)=>({_id:`note-${i}`,title:`Note ${i}`,content:"<p>A real saved note.</p>"}));
-  let completedTask=""; let openedNote="";
+  let completedTask=""; let openedNote=""; let openedEvent="";
   const todayProps={...upcoming,mobileLayout:false,scheduleItems:todayEvents,priorityTasks:todayTasks,recentNotes:todayNotes,currentMinutes:600,
-    onToggleTaskComplete:(id:string)=>{completedTask=id;},onOpenNote:(note:{_id:string})=>{openedNote=note._id;}};
+    onOpenSchedule:(item:{_id:string})=>{openedEvent=item._id;},onToggleTaskComplete:(id:string)=>{completedTask=id;},onOpenNote:(note:{_id:string})=>{openedNote=note._id;}};
   await render(UpcomingView,todayProps);
   assert.match(document.querySelector('.today-next-up')!.textContent!,/Next up at 10:00Event 0Starting now/);
+  await render(UpcomingView,{...todayProps,scheduleItems:todayEvents.map((item,i)=>i<2 ? {...item,endTime:`${String(i+11).padStart(2,'0')}:00`} : item)});
+  assert.match(document.querySelector('.today-next-up time')!.textContent!,/10:00 – 11:00 AM/);
+  assert.equal(document.querySelector('.today-event-row .today-event-end')!.textContent,'Ends12:00');
+  assert.equal(document.querySelectorAll('.today-event-end').length,1,'Events without an end time have no end label');
+  await render(UpcomingView,todayProps);
+  await click('.today-next-up'); assert.equal(openedEvent,'event-0');
+  await click('.today-event-row'); assert.equal(openedEvent,'event-1');
   assert.equal(document.querySelectorAll('.today-event-row').length,6,'Later today includes every remaining event');
   assert.equal(document.querySelectorAll('.today-task-row').length,3,'Only the three most urgent tasks are shown');
   assert.match(document.querySelector('.today-tasks')!.textContent!,/7 open/);

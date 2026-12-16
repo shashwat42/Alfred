@@ -42,8 +42,8 @@
 .App .Dashboard .dashboard-main-card.is-view-home .today-task-priority { flex-shrink:0; color:var(--alfred-muted); text-transform:capitalize; font-size:12px; }
 .App .Dashboard .dashboard-main-card.is-view-home .today-later { grid-column:1; min-width:0; }
 .App .Dashboard .dashboard-main-card.is-view-home .today-later > h3 { margin-bottom:10px; }
-.App .Dashboard .dashboard-main-card.is-view-home .today-event-list { display:flex; flex-direction:column; gap:6px; }
-.App .Dashboard .dashboard-main-card.is-view-home .today-event-row { display:grid; grid-template-columns:64px minmax(0,1fr); align-items:baseline; padding:10px 12px; border-radius:10px; background:var(--alfred-panel); font-size:14px; line-height:1.5; }
+.App .Dashboard .dashboard-main-card.is-view-home .today-event-list { display:grid; grid-template-columns:fit-content(30%) minmax(0,1fr) auto; gap:6px; }
+.App .Dashboard .dashboard-main-card.is-view-home .today-event-row { display:grid; grid-column:1 / -1; grid-template-columns:subgrid; column-gap:6px; align-items:center; padding:10px 12px; border-radius:10px; background:var(--alfred-panel); font-size:14px; line-height:1.5; }
 .App .Dashboard .dashboard-main-card.is-view-home .today-event-row time { font-variant-numeric:tabular-nums; color:var(--alfred-muted); }
 .App .Dashboard .dashboard-main-card.is-view-home .today-event-row .upcoming-schedule-card-topic { font-size:14px; font-weight:400; overflow-wrap:anywhere; }
 .App .Dashboard .dashboard-main-card.is-view-home .today-notes { grid-column:1/-1; min-width:0; }
@@ -91,6 +91,12 @@
   .App .Dashboard .dashboard-main-card.is-view-home .today-tasks-anchor { grid-column:1; grid-row:auto; }
 }
 .App.is-android .Dashboard .dashboard-main-card.is-view-home .today-tasks-anchor { grid-column:1; grid-row:auto; }
-.App.is-android .Dashboard .dashboard-main-card.is-view-home .upcoming-scrollable-content { padding-bottom:0; scroll-padding-bottom:0; }
+.App.is-android .Dashboard .dashboard-main-card.is-view-home .overview-dashboard.has-content .upcoming-scrollable-content { padding-bottom:76px; scroll-padding-bottom:76px; }
 
 .App .today-task-row { touch-action:manipulation; user-select:none; }
+
+/* Event cards share the schedule details interaction. */
+.App .Dashboard button.today-next-up, .App .Dashboard button.today-event-row { font: inherit; color: inherit; text-align: left; cursor: pointer; width: 100%; }
+.App .Dashboard button.today-next-up:focus-visible, .App .Dashboard button.today-event-row:focus-visible { outline: 2px solid var(--accent, #ff505c); outline-offset: 3px; }
+
+.App .Dashboard .dashboard-main-card.is-view-home .today-event-row:not(.has-end-time) > .upcoming-schedule-card-topic { grid-column:2 / -1; }

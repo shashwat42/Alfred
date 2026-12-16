@@ -3,6 +3,7 @@ import { useState, useMemo, useEffect, useId, useRef, memo } from "react";
 import { ChevronDown, ChevronUp, CalendarDays, CalendarPlus, ListPlus, NotebookPen, NotebookTabs, Play, Plus, SquareCheck } from "lucide-react";
 import type { ScheduleItem, TaskItem, DashboardView } from "../../types/dashboard.ts";
 import type { NoteItem } from "../../types/notes.ts";
+import { eventTimeLabel } from "../../utils/timelineLayout.ts";
 import { getRelativeTimeBadge, parseTimeToMinutes } from "../../utils/scheduleUtils.ts";
 
 import "./today.css";
@@ -11,7 +12,7 @@ const PRIORITY_WEIGHT: Record<string, number> = { urgent: 4, high: 3, medium: 2,
 
 function UpcomingViewComponent({
     mobileLayout = false, scheduleItems = [], priorityTasks = [], currentMinutes, recentNotes = [],
-    onOpenNote, onAddNote, onOpenFocusSession, focusTime, onAddTask, onAddSchedule, onToggleTaskComplete, onDeleteTask,
+    onOpenSchedule, onOpenNote, onAddNote, onOpenFocusSession, focusTime, onAddTask, onAddSchedule, onToggleTaskComplete, onDeleteTask,
 }: {
     mobileLayout?: boolean;
     scheduleItems?: ScheduleItem[];
@@ -20,6 +21,7 @@ function UpcomingViewComponent({
     recentNotes?: NoteItem[];
     onDeleteTask?: (id: string) => void;
     onToggleTaskComplete?: (id: string, completed?: boolean) => void;
+    onOpenSchedule?: (item: ScheduleItem, anchor: HTMLElement) => void;
     onOpenNote?: (note: NoteItem) => void;
     onAddNote?: () => void;
     onOpenFocusSession?: () => void;
@@ -135,17 +137,18 @@ function UpcomingViewComponent({
                 </div> : <>
                     <div className={`today-content ${nextEvent ? "has-events" : "no-events"}`}>
                         {nextEvent ? <>
-                            <section className="today-next-up" aria-label="Next up">
-                                <p>Next up at <time>{nextEvent.time}</time></p>
+                            <button type="button" className="today-next-up" aria-label={`View event: ${nextEvent.topic}`} aria-haspopup="dialog" onClick={event => onOpenSchedule?.(nextEvent, event.currentTarget)}>
+                                <p>Next up at <time>{nextEvent.endTime ? eventTimeLabel(nextEvent) : nextEvent.time}</time></p>
                                 <h3 className="upcoming-schedule-card-topic">{nextEvent.topic}</h3>
                                 {relative && <span>{relative === "Now" ? "Starting now" : `Starts ${relative}`}</span>}
-                            </section>
+                            </button>
                             {taskCard}
                             {laterEvents.length > 0 && <section className="today-later" aria-label="Later today">
                                 <h3>Later today</h3>
-                                <div className="today-event-list">{laterEvents.map((item, index) => <div key={item._id || `${item.time}-${index}`} className="today-event-row">
+                                <div className="today-event-list">{laterEvents.map((item, index) => <button type="button" key={item._id || `${item.time}-${index}`} className={`today-event-row ${item.endTime ? "has-end-time" : ""}`} aria-label={`View event: ${item.topic}`} aria-haspopup="dialog" onClick={event => onOpenSchedule?.(item, event.currentTarget)}>
                                     <time>{item.time}</time><span className="upcoming-schedule-card-topic">{item.topic}</span>
-                                </div>)}</div>
+                                    {item.endTime && <span className="today-event-end event-card-end"><span>Ends</span><time>{item.endTime}</time></span>}
+                                </button>)}</div>
                             </section>}
                         </> : <>
                             <section className="today-status" aria-label={openTaskCount ? "Nothing scheduled today" : "A clear day"}>

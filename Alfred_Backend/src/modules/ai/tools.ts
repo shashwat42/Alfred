@@ -96,6 +96,8 @@ const updateNoteSchema = z.object({
 });
 
 const createScheduleEventSchema = z.object({
+    description: z.string().trim().max(5000).optional(),
+    endTime: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/).or(z.literal("")).optional(),
     topic: z.string().trim().min(1, "Schedule topic is required"),
     date: z
         .string()
@@ -115,6 +117,8 @@ const clearAllSchedulesSchema = z.object({}).strict();
 
 const updateScheduleEventSchema = z.object({
     scheduleId: z.string().trim().min(1, "Schedule ID is required"),
+    description: z.string().trim().max(5000).optional(),
+    endTime: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/).or(z.literal("")).optional(),
     topic: z.string().trim().optional(),
     date: z
         .string()
@@ -250,6 +254,8 @@ export const AI_TOOLS = [
             parameters: {
                 type: "object",
                 properties: {
+                    description: { type: "string", description: "Optional event details, up to 5000 characters" },
+                    endTime: { type: "string", description: "Optional same-day end time in HH:MM, later than start time; empty string clears it" },
                     topic: {
                         type: "string",
                         description: "The topic or summary of the scheduled event",
@@ -292,6 +298,8 @@ export const AI_TOOLS = [
             parameters: {
                 type: "object",
                 properties: {
+                    description: { type: "string", description: "Optional event details, up to 5000 characters" },
+                    endTime: { type: "string", description: "Optional same-day end time in HH:MM, later than start time; empty string clears it" },
                     scheduleId: {
                         type: "string",
                         description: "The ID (_id) of the event to update",
@@ -533,6 +541,8 @@ export async function executeAiTool(
                     topic: validated.topic,
                     date: validated.date,
                     time: validated.time,
+                    ...(validated.endTime !== undefined ? { endTime: validated.endTime } : {}),
+                    ...(validated.description !== undefined ? { description: validated.description } : {}),
                 });
                 const inPast = isEventInPast(validated.date, validated.time);
                 executionResult = {
@@ -573,10 +583,12 @@ export async function executeAiTool(
 
             case "updateScheduleEvent": {
                 const validated = updateScheduleEventSchema.parse(parsedArgs);
-                const updates: { topic?: string; date?: string; time?: string } = {};
+                const updates: { topic?: string; date?: string; time?: string; endTime?: string; description?: string } = {};
                 if (validated.topic !== undefined) updates.topic = validated.topic;
                 if (validated.date !== undefined) updates.date = validated.date;
                 if (validated.time !== undefined) updates.time = validated.time;
+                if (validated.endTime !== undefined) updates.endTime = validated.endTime;
+                if (validated.description !== undefined) updates.description = validated.description;
 
                 const updated = await scheduleService.updateSchedule(
                     accountId,

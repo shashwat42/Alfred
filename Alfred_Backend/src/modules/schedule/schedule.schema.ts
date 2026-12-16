@@ -1,3 +1,4 @@
+import { validScheduleEnd } from "../../workspace/scheduleTime.ts";
 import { z } from "zod";
 import { objectIdSchema } from "../../middleware/validate.middleware.ts";
 import { isValidCalendarDate } from "../../utils/dateUtils.ts";
@@ -21,9 +22,11 @@ const scheduleCoreSchema = z
             .trim()
             .min(1, "Schedule must include a non-empty time and topic")
             .max(200, "Topic cannot exceed 200 characters"),
+        endTime: z.string().trim().max(50).optional(),
+        description: z.string().trim().max(5000).optional(),
         date: calendarDateSchema,
     })
-    .strict();
+    .strict().refine(data => validScheduleEnd(data.time, data.endTime), { message: "End time must be later than the start time on the same day", path: ["endTime"] });
 
 export const listScheduleSchema = {
     query: z
@@ -62,11 +65,13 @@ const updateScheduleCoreSchema = z
             .min(1, "Topic must be a non-empty string")
             .max(200, "Topic cannot exceed 200 characters")
             .optional(),
+        endTime: z.string().trim().max(50).optional(),
+        description: z.string().trim().max(5000).optional(),
         date: calendarDateSchema.optional(),
     })
     .strict()
     .refine(
-        (data) => data.time !== undefined || data.topic !== undefined || data.date !== undefined,
+        (data) => data.time !== undefined || data.topic !== undefined || data.date !== undefined || data.endTime !== undefined || data.description !== undefined,
         { message: "No valid update fields provided" }
     );
 

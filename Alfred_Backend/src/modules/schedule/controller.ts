@@ -13,6 +13,8 @@ import {
 
 export type ScheduleItem = {
     time: string;
+    endTime?: string;
+    description?: string;
     topic: string;
     date: string;
 };
@@ -98,6 +100,8 @@ export async function createSchedule(
             time: time.trim(),
             topic: topic.trim(),
             date,
+            ...(typeof payload.endTime === "string" ? { endTime: payload.endTime.trim() } : {}),
+            ...(typeof payload.description === "string" ? { description: payload.description.trim() } : {}),
         });
 
         res.status(201).json({ schedule: created });
@@ -124,7 +128,7 @@ export async function updateSchedule(
         const payload = (req.body?.schedule ?? req.body ?? {}) as Partial<ScheduleItem>;
         const { time, topic, date } = payload;
 
-        const updates: { time?: string; topic?: string; date?: string } = {};
+        const updates: { time?: string; topic?: string; date?: string; endTime?: string; description?: string } = {};
         if (time !== undefined) {
             if (typeof time !== "string" || time.trim().length === 0) {
                 res.status(400).json({ error: "Time must be a non-empty string" });
@@ -149,7 +153,9 @@ export async function updateSchedule(
             updates.date = date;
         }
 
-        if (updates.time === undefined && updates.topic === undefined && updates.date === undefined) {
+        if (payload.endTime !== undefined) updates.endTime = payload.endTime.trim();
+        if (payload.description !== undefined) updates.description = payload.description.trim();
+        if (Object.keys(updates).length === 0) {
             res.status(400).json({ error: "No valid update fields provided" });
             return;
         }

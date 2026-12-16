@@ -3,6 +3,8 @@ export type DashboardView = "home" | "workspace" | "schedule" | "tasks" | "notes
 export type ScheduleItem = {
     _id?: string;
     time: string;
+    endTime?: string;
+    description?: string;
     topic: string;
     date: string;
 };

@@ -7405,7 +7405,7 @@ body.is-overlay .overlay-root {
 .App.is-android .Main { flex:1; height:auto; padding-top:0; }
 .App.is-android .Dashboard { padding-bottom:calc(var(--android-nav-height,48px) + 8px) !important; }
 .App.is-android .Chat { padding-bottom:calc(var(--android-nav-height,48px) + 8px) !important; }
-.App.is-android.is-note-open,
+.App.is-android.is-note-open { --android-nav-height:0px; }
 html[data-android-keyboard="true"] .App.is-android .mobile-bottom-nav { display:none !important; }
 .App.is-android .note-editor-rich-canvas { min-height:100%; height:auto; }
 .App.is-android .note-editor-body { padding:8px 0; scroll-padding-block:12px; }

@@ -4,6 +4,8 @@ export interface ISchedule {
     _id: mongoose.Types.ObjectId;
     accountId: mongoose.Types.ObjectId;
     time: string;
+    endTime?: string;
+    description?: string;
     topic: string;
     date: string;
     createdAt: Date;
@@ -23,6 +25,8 @@ const scheduleSchema = new Schema<ISchedule>(
             required: true,
             trim: true,
         },
+        endTime: { type: String, trim: true, maxlength: 50 },
+        description: { type: String, trim: true, maxlength: 5000 },
         topic: {
             type: String,
             required: true,

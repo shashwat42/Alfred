@@ -1,7 +1,9 @@
-import { memo, type Dispatch, type SetStateAction } from "react";
+import { memo, useState, type Dispatch, type SetStateAction } from "react";
 import { useMobileLayout } from "../../hooks/useMobileLayout.ts";
-import { RefreshCw, Plus, ArrowLeft, CalendarClock, CalendarDays } from "lucide-react";
+import { RefreshCw, Plus, ArrowLeft, CalendarClock, CalendarDays, Trash2 } from "lucide-react";
 import "./sectionHeader.css";
+import { HeaderActions } from "./HeaderActions.tsx";
+import { StructuredDialog } from "../dialogs/StructuredDialog.tsx";
 import type { DashboardView, TaskItem } from "../../types/dashboard.ts";
 
 function DashboardHeaderComponent({
@@ -70,6 +72,7 @@ function DashboardHeaderComponent({
     onAddNote?: () => void;
 }) {
     const isAndroid = useMobileLayout();
+    const [clearOptionsOpen, setClearOptionsOpen] = useState(false);
     const now = new Date();
     const greeting = now.getHours() < 12 ? "Good morning" : now.getHours() < 18 ? "Good afternoon" : "Good evening";
     const homeGreeting = `${greeting}, ${homeName.trim().split(/\s+/)[0] || "there"}`;
@@ -109,19 +112,37 @@ function DashboardHeaderComponent({
                     {(activeView === "notes" || activeView === "mails") && "Notes"}
                     {activeView === "settings" && "Settings"}
                 </h2>
-                <div className="dashboard-title-actions">
+                <HeaderActions key={activeView}>
                 {isTasksView && addTaskButton}
                 {activeView === "schedule" && <button className="section-header-button section-header-add section-add-trigger" type="button" aria-label="Add schedule item" disabled={isScheduleClearing} aria-haspopup="dialog" aria-expanded={isScheduleDialogOpen} onClick={() => {
                     if (onAddSchedule) { onAddSchedule(); return; }
                     setScheduleError(""); setNewScheduleDate(scheduleDate); setIsScheduleDialogOpen(true);
                 }}><Plus size={20} aria-hidden="true" /><span>Add event</span></button>}
+                {isTasksView && <button type="button" className="section-header-button section-header-clear" aria-label="Clear all tasks" title="Clear all tasks" onClick={handleClearAllTasks} disabled={activeTasks.length === 0}><Trash2 size={20} aria-hidden="true" /></button>}
+                {activeView === "schedule" && <button type="button" className="section-header-button section-header-clear" aria-label="Clear schedule" title="Clear schedule" aria-haspopup="dialog" aria-expanded={clearOptionsOpen} disabled={isScheduleClearing} onClick={() => setClearOptionsOpen(true)}><Trash2 size={20} aria-hidden="true" /></button>}
                 {(activeView === "notes" || activeView === "mails") && onAddNote && <button type="button" className="section-header-button section-header-add section-add-trigger" aria-label="Add note" onClick={onAddNote}><Plus size={20} aria-hidden="true" /><span>Add note</span></button>}
                 {refreshButton}
-                </div>
+                </HeaderActions>
                 </div>
                 </div>
             </div>
 
+            {activeView === "schedule" && onToggleScheduleTimeline && <div className="schedule-view-segments" role="tablist" aria-label="Schedule view" onKeyDown={event => {
+                const index = event.key === "ArrowRight" || event.key === "End" ? 1 : event.key === "ArrowLeft" || event.key === "Home" ? 0 : null;
+                if (index === null) return;
+                event.preventDefault();
+                const target = event.currentTarget.querySelectorAll<HTMLButtonElement>('[role="tab"]')[index];
+                target?.focus(); target?.click();
+            }}>
+                <button type="button" id="schedule-calendar-tab" role="tab" aria-selected={!showScheduleTimeline} aria-controls="schedule-calendar-panel" tabIndex={!showScheduleTimeline ? 0 : -1} onClick={() => { if (showScheduleTimeline) onToggleScheduleTimeline(); }}><CalendarDays size={18} aria-hidden="true" />Calendar</button>
+                <button type="button" id="schedule-timeline-tab" role="tab" aria-selected={showScheduleTimeline} aria-controls="schedule-timeline-panel" tabIndex={showScheduleTimeline ? 0 : -1} onClick={() => { if (!showScheduleTimeline) onToggleScheduleTimeline(); }}><CalendarClock size={18} aria-hidden="true" />Timeline</button>
+            </div>}
+            {activeView === "schedule" && clearOptionsOpen && <StructuredDialog title="Clear schedule" description="Choose which events to clear. You’ll confirm before anything is deleted." onClose={() => setClearOptionsOpen(false)} className="schedule-clear-options-dialog">
+                <div className="schedule-clear-options">
+                    <button type="button" disabled={isScheduleClearing || !hasScheduleForDate} onClick={() => { setClearOptionsOpen(false); onClearScheduleDay(); }}><CalendarDays size={20} aria-hidden="true" /><span><strong>Clear day</strong><small>{scheduleSelectedDate.toLocaleDateString(undefined, { weekday: "short", month: "short", day: "numeric" })}</small></span></button>
+                    <button type="button" disabled={isScheduleClearing} onClick={() => { setClearOptionsOpen(false); onClearScheduleAll(); }}><Trash2 size={20} aria-hidden="true" /><span><strong>Clear all dates</strong><small>All scheduled events</small></span></button>
+                </div>
+            </StructuredDialog>}
             {activeView === "schedule" && (
                 <div className="schedule-header-actions">
                     <div className="schedule-timeline-toolbar">
@@ -183,9 +204,6 @@ function DashboardHeaderComponent({
                                 Today
                             </button>
                         </div>
-                        <div className="schedule-clear-actions">                <button className="section-clear-btn" type="button" disabled={isScheduleClearing || !hasScheduleForDate} onClick={onClearScheduleDay} title={`Clear schedule for ${scheduleDate}`}>Clear day</button>
-                <button className="section-clear-btn" type="button" disabled={isScheduleClearing} onClick={onClearScheduleAll}>Clear all dates</button>
-{onToggleScheduleTimeline && <button type="button" className="section-clear-btn schedule-view-toggle" onClick={onToggleScheduleTimeline} aria-label={showScheduleTimeline ? "Show schedule calendar" : "Show schedule timeline"} title={showScheduleTimeline ? "Show schedule calendar" : "Show schedule timeline"} aria-pressed={showScheduleTimeline}>{showScheduleTimeline ? <CalendarDays size={18} /> : <CalendarClock size={18} />}</button>}</div>
                     </div>
                 </div>
             )}
@@ -196,7 +214,6 @@ function DashboardHeaderComponent({
                         {activeTasks.filter(task => !task.completed).length} open
                         <span aria-hidden="true"> · </span>{activeTasks.filter(task => task.completed).length} completed
                     </span>
-                    <button className="section-clear-btn" type="button" aria-label="Clear all tasks" onClick={handleClearAllTasks} disabled={activeTasks.length === 0}>Clear all</button>
                 </div>
             )}
         </div>

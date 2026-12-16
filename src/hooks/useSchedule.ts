@@ -72,6 +72,8 @@ export function useSchedule(accountId: string | undefined, todayDateStr: string)
     const [allSchedules, setAllSchedules] = useState<{ accountId: string; items: ScheduleItem[] } | null>(null);
     
     const [newScheduleTime, setNewScheduleTime] = useState("");
+    const [newScheduleEndTime, setNewScheduleEndTime] = useState("");
+    const [newScheduleDescription, setNewScheduleDescription] = useState("");
     const [newScheduleTopic, setNewScheduleTopic] = useState("");
     const [newScheduleDate, setNewScheduleDate] = useState(scheduleDate);
     const [scheduleError, setScheduleError] = useState("");
@@ -82,6 +84,8 @@ export function useSchedule(accountId: string | undefined, todayDateStr: string)
         setEditingSchedule(null);
         setNewScheduleDate(scheduleDate);
         setNewScheduleTime("");
+        setNewScheduleEndTime("");
+        setNewScheduleDescription("");
         setNewScheduleTopic("");
         setScheduleError("");
         setIsScheduleDialogOpen(true);
@@ -91,6 +95,8 @@ export function useSchedule(accountId: string | undefined, todayDateStr: string)
         setEditingSchedule(item);
         setNewScheduleDate(item.date);
         setNewScheduleTime(item.time);
+        setNewScheduleEndTime(item.endTime ?? "");
+        setNewScheduleDescription(item.description ?? "");
         setNewScheduleTopic(item.topic);
         setScheduleError("");
         setIsScheduleDialogOpen(true);
@@ -234,7 +240,7 @@ export function useSchedule(accountId: string | undefined, todayDateStr: string)
         try {
             const response = await apiFetch(editingSchedule ? `/api/schedule/${editingSchedule._id}` : "/api/schedule", {
                 method: editingSchedule ? "PATCH" : "POST",
-                body: JSON.stringify({ schedule: { time, topic, date: newScheduleDate } }),
+                body: JSON.stringify({ schedule: { time, topic, date: newScheduleDate, endTime: newScheduleEndTime.trim(), description: newScheduleDescription.trim() } }),
             });
             if (!response.ok) {
                 const errorData = (await response.json().catch(() => null)) as { error?: string } | null;
@@ -256,6 +262,8 @@ export function useSchedule(accountId: string | undefined, todayDateStr: string)
             setTimelineSchedule(curr => updateDay(curr, scheduleDate));
             setAllSchedules(curr => ({ accountId: accountId!, items: [...(curr && curr.accountId === accountId ? curr.items : []).filter(item => item._id !== saved._id), saved] }));
             setNewScheduleTime("");
+            setNewScheduleEndTime("");
+            setNewScheduleDescription("");
             setNewScheduleTopic("");
             setIsScheduleDialogOpen(false);
         } catch (error) {
@@ -333,6 +341,10 @@ export function useSchedule(accountId: string | undefined, todayDateStr: string)
         hasSchedules: allSchedules && allSchedules.accountId === accountId ? allSchedules.items.length > 0 : null,
         newScheduleTime,
         setNewScheduleTime,
+        newScheduleEndTime,
+        setNewScheduleEndTime,
+        newScheduleDescription,
+        setNewScheduleDescription,
         newScheduleTopic,
         setNewScheduleTopic,
         newScheduleDate,

@@ -4,7 +4,7 @@ import { useEffect, useState, useCallback, useMemo, useRef } from "react";
 import { Loader, ErrorState, Modal } from "./reliability/States";
 import { useAuth } from "../auth/authContext.ts";
 import { useAccountProfile } from "../hooks/useAccountProfile.ts";
-import type { DashboardView } from "../types/dashboard.ts";
+import type { DashboardView, ScheduleItem } from "../types/dashboard.ts";
 import type { NoteItem } from "../types/notes.ts";
 import { useTasks, ITEMS_PER_PAGE } from "../hooks/useTasks.ts";
 import { useSchedule } from "../hooks/useSchedule.ts";
@@ -13,6 +13,7 @@ import { useDashboardAutoRefresh } from "../hooks/useDashboardAutoRefresh.ts";
 
 import { DashboardHeader } from "./dashboard/DashboardHeader.tsx";
 import { WorkspaceView } from "./dashboard/WorkspaceView.tsx";
+import { ScheduleEventDetails } from "./dashboard/ScheduleEventDetails.tsx";
 import { UpcomingView } from "./dashboard/UpcomingView.tsx";
 import { ScheduleTimelineView } from "./dashboard/ScheduleTimelineView.tsx";
 import { ScheduleCalendarView } from "./dashboard/ScheduleCalendarView.tsx";
@@ -41,6 +42,10 @@ export default function Dashboard({ currentView = "home", onViewChange }: Dashbo
     const [localView, setLocalView] = useState<DashboardView>(currentView);
     const activeView = onViewChange ? currentView : localView;
     const isAndroid = useMobileLayout();
+    const [eventDetails, setEventDetails] = useState<{ item: ScheduleItem; anchor: HTMLElement } | null>(null);
+    const closeEventDetails = useCallback(() => setEventDetails(null), []);
+    const openEventDetails = useCallback((item: ScheduleItem, anchor: HTMLElement) => setEventDetails({ item, anchor }), []);
+
     const [showScheduleTimeline, setShowScheduleTimeline] = useState(false);
     const [quickNoteOpen, setQuickNoteOpen] = useState(false);
     const [quickNoteDraft, setQuickNoteDraft] = useState({ title: "", content: "" });
@@ -106,6 +111,10 @@ export default function Dashboard({ currentView = "home", onViewChange }: Dashbo
         hasSchedules,
         newScheduleTime,
         setNewScheduleTime,
+        newScheduleEndTime,
+        setNewScheduleEndTime,
+        newScheduleDescription,
+        setNewScheduleDescription,
         newScheduleTopic,
         setNewScheduleTopic,
         newScheduleDate,
@@ -258,7 +267,7 @@ export default function Dashboard({ currentView = "home", onViewChange }: Dashbo
 
     const [captureDrafts, setCaptureDrafts] = useState<{
         task?: { text: string; priority: typeof newTaskPriority };
-        schedule?: { date: string; time: string; topic: string };
+        schedule?: { date: string; time: string; topic: string; endTime: string; description: string };
     }>({});
     const startCapture = (type: "note" | "task" | "schedule") => {
         setCaptureDrafts({});
@@ -273,7 +282,7 @@ export default function Dashboard({ currentView = "home", onViewChange }: Dashbo
         {(["note", "task", "schedule"] as const).map(type => <button key={type} type="button" aria-pressed={kind === type} disabled={captureBusy} onClick={() => {
             if (type === kind) return;
             if (kind === "task") setCaptureDrafts(previous => ({ ...previous, task: { text: newTask, priority: newTaskPriority } }));
-            if (kind === "schedule") setCaptureDrafts(previous => ({ ...previous, schedule: { date: newScheduleDate, time: newScheduleTime, topic: newScheduleTopic } }));
+            if (kind === "schedule") setCaptureDrafts(previous => ({ ...previous, schedule: { date: newScheduleDate, time: newScheduleTime, topic: newScheduleTopic, endTime: newScheduleEndTime, description: newScheduleDescription } }));
             setQuickNoteOpen(false); setIsTaskDialogOpen(false); setIsScheduleDialogOpen(false);
             if (type === "note") setQuickNoteOpen(true);
             else if (type === "task") {
@@ -283,7 +292,7 @@ export default function Dashboard({ currentView = "home", onViewChange }: Dashbo
             } else {
                 handleStartNewSchedule();
                 const draft = captureDrafts.schedule;
-                if (draft) { setNewScheduleDate(draft.date); setNewScheduleTime(draft.time); setNewScheduleTopic(draft.topic); }
+                if (draft) { setNewScheduleDate(draft.date); setNewScheduleTime(draft.time); setNewScheduleTopic(draft.topic); setNewScheduleEndTime(draft.endTime); setNewScheduleDescription(draft.description); }
             }
         }}>{type === "note" ? "Note" : type === "task" ? "Task" : "Schedule"}</button>)}
     </div>;
@@ -382,6 +391,7 @@ export default function Dashboard({ currentView = "home", onViewChange }: Dashbo
                     {activeView === "home" && tasksLoaded && scheduleLoaded && notesLoaded && (!(tasksLoadError || scheduleLoadError || notesLoadError) || activeTasks.length + activeTodaySchedule.length + activeRecentNotes.length > 0) && (
                         <UpcomingView
                             mobileLayout={isAndroid}
+                            onOpenSchedule={openEventDetails}
                             scheduleItems={activeTodaySchedule}
                             priorityTasks={activeTasks}
                             onToggleTaskComplete={handleToggleTaskComplete}
@@ -399,7 +409,10 @@ export default function Dashboard({ currentView = "home", onViewChange }: Dashbo
                     )}
 
                     {activeView === "schedule" && scheduleLoaded && (!scheduleLoadError || activeTimelineSchedule.length > 0) && (
-                        showScheduleTimeline ? <ScheduleTimelineView
+                        <div className="schedule-view-panel" role="tabpanel" id={showScheduleTimeline ? "schedule-timeline-panel" : "schedule-calendar-panel"} aria-labelledby={showScheduleTimeline ? "schedule-timeline-tab" : "schedule-calendar-tab"}>
+                        {showScheduleTimeline ? <ScheduleTimelineView
+                            onOpenEvent={openEventDetails}
+                            selectedEvent={eventDetails?.item}
                             showEmptyArt={showEmptyArt}
                             presentation={showScheduleTimeline ? "timeline" : "list"}
                             activeTimelineSchedule={activeTimelineSchedule}
@@ -409,9 +422,10 @@ export default function Dashboard({ currentView = "home", onViewChange }: Dashbo
                             currentHourRef={currentHourRef}
                             handleDeleteSchedule={handleDeleteSchedule}
                             onEditSchedule={handleEditSchedule}
-                        /> : <ScheduleCalendarView selectedDate={scheduleSelectedDate} today={todayDateStr}
+                        /> : <ScheduleCalendarView onOpenEvent={openEventDetails} selectedEvent={eventDetails?.item} selectedDate={scheduleSelectedDate} today={todayDateStr}
                             items={accountId ? scheduleItems : EMPTY_ARRAY} onSelectDate={setScheduleSelectedDate}
-                            onEditSchedule={handleEditSchedule} onDeleteSchedule={handleDeleteSchedule} />
+                            onEditSchedule={handleEditSchedule} onDeleteSchedule={handleDeleteSchedule} />}
+                        </div>
                     )}
 
                     {(activeView === "tasks" || activeView === "todo") && tasksLoaded && (!tasksLoadError || activeTasks.length > 0) && (
@@ -460,6 +474,7 @@ export default function Dashboard({ currentView = "home", onViewChange }: Dashbo
             </>
             )}
 
+            {eventDetails && <ScheduleEventDetails item={eventDetails.item} anchor={eventDetails.anchor} onClose={closeEventDetails} onEdit={handleEditSchedule} onDelete={handleDeleteSchedule} />}
             {clearScheduleScope && <Modal destructive title={clearScheduleScope === "all" ? "Clear all schedule dates?" : "Clear this day’s schedule?"} onClose={() => { if (!scheduleClearing) setClearScheduleScope(null); }}>
                 <p>{clearScheduleScope === "all" ? "This permanently deletes every event in your schedule, across all dates." : `This permanently deletes all your events on ${clearScheduleScope}. Other dates are kept.`} This cannot be undone.</p>
                 <div className="schedule-clear-confirm-actions"><button type="button" disabled={scheduleClearing} onClick={() => setClearScheduleScope(null)}>Cancel</button><button type="button" className="danger" disabled={scheduleClearing} onClick={async () => { if (await handleClearSchedules(clearScheduleScope === "all" ? "all" : "date", clearScheduleScope === "all" ? undefined : clearScheduleScope)) setClearScheduleScope(null); }}>{scheduleClearing ? "Clearing…" : clearScheduleScope === "all" ? "Clear all dates" : "Clear day"}</button></div>
@@ -494,6 +509,10 @@ export default function Dashboard({ currentView = "home", onViewChange }: Dashbo
                     isSubmitting={scheduleSubmitting}
                     newScheduleDate={newScheduleDate}
                     setNewScheduleDate={setNewScheduleDate}
+                    newScheduleEndTime={newScheduleEndTime}
+                    setNewScheduleEndTime={setNewScheduleEndTime}
+                    newScheduleDescription={newScheduleDescription}
+                    setNewScheduleDescription={setNewScheduleDescription}
                     newScheduleTime={newScheduleTime}
                     setNewScheduleTime={setNewScheduleTime}
                     newScheduleTopic={newScheduleTopic}

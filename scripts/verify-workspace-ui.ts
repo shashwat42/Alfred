@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { act, createElement, Fragment, type ReactNode } from "react";
+import { act, createElement, Fragment, useState, type ReactNode } from "react";
 import { Window } from "happy-dom";
 import { createServer } from "vite";
 import { indexedDB } from "fake-indexeddb";
@@ -207,7 +207,7 @@ try {
     [[upcomingEvent], Array.from({length:5},(_,i)=>({...priorityTask,_id:`task-${i}`})), [note,{...note,_id:"two"},{...note,_id:"three"}], ["Next up", "To do", "Recent notes"]],
   ] as const) {
     await act(async () => root.render(createElement(UpcomingView, { scheduleItems, priorityTasks, recentNotes })));
-    assert.deepEqual([...document.querySelectorAll(".today-next-up,.today-tasks,.today-notes")].map(section => section.getAttribute("aria-label")), expectedSections);
+    assert.deepEqual([...document.querySelectorAll(".today-next-up,.today-tasks,.today-notes")].map(section => section.classList.contains("today-next-up") ? "Next up" : section.getAttribute("aria-label")), expectedSections);
     assert.equal(document.querySelectorAll('.overview-empty-card').length,0);
     assert.equal(document.querySelectorAll('.today-next-up,.today-event-row').length,scheduleItems.length);
     assert.equal(document.querySelectorAll('.today-task-row').length,Math.min(3,priorityTasks.length));
@@ -315,7 +315,7 @@ try {
         assert.equal(refreshes,1,"Title sync preserves refresh behavior");
         const row=document.querySelector('.dashboard-title-row')!;
         const actions=document.querySelector('.dashboard-title-actions')!;
-        assert.equal(actions.lastElementChild,sync,'Resync is always the rightmost header action');
+        assert.equal(actions.querySelector('.header-actions-list')!.lastElementChild,sync,'Resync is always the rightmost header action');
         const childPage=['schedule','tasks','notes'].includes(activeView);
         const showBack=userAgent === 'Android' && childPage;
         assert.equal(Boolean(row.querySelector('.dashboard-back-btn')),showBack,'Only Android child pages expose section Back navigation');
@@ -328,6 +328,72 @@ try {
         }
 
       }
+    }
+    let clearedScope="";
+    function ScheduleHeaderControls() {
+      const [timeline,setTimeline]=useState(false);
+      return createElement(DashboardHeader,{activeView:"schedule",handleViewChange(){},onRefresh(){},showScheduleTimeline:timeline,onToggleScheduleTimeline:()=>setTimeline(value=>!value),scheduleSelectedDate:new Date("2026-12-16T12:00:00"),scheduleDate:"2026-12-16",todayDateStr:"2026-12-16",activeTasks:[],hasScheduleForDate:true,onClearScheduleDay(){clearedScope="day";},onClearScheduleAll(){clearedScope="all";}});
+    }
+    await act(async()=>root.render(createElement(ScheduleHeaderControls)));
+    assert.equal(document.querySelectorAll('.dashboard-title-actions .section-header-clear').length,1,'Schedule has one clear control beside Add');
+    assert.ok(document.querySelector('.section-header-add + .section-header-clear'),'Clear follows Add in the same action row');
+    assert.equal(document.querySelector('#schedule-calendar-tab')?.getAttribute('aria-selected'),'true');
+    await act(async()=>document.querySelector<HTMLButtonElement>('#schedule-timeline-tab')!.click());
+    assert.equal(document.querySelector('#schedule-timeline-tab')?.getAttribute('aria-selected'),'true');
+    await act(async()=>document.querySelector<HTMLButtonElement>('#schedule-calendar-tab')!.click());
+    assert.equal(document.querySelector('#schedule-calendar-tab')?.getAttribute('aria-selected'),'true','Segments select their view rather than blindly toggling');
+    await act(async()=>document.querySelector<HTMLButtonElement>('[aria-label="Clear schedule"]')!.click());
+    assert.ok(document.querySelector('dialog[open]'),'One schedule clear button opens scope choices');
+    assert.equal(clearedScope,'','Opening clear choices does not clear anything');
+    await act(async()=>document.querySelector<HTMLButtonElement>('.schedule-clear-options button')!.click());
+    assert.equal(clearedScope,'day');
+    assert.equal(document.querySelector('dialog[open]'),null,'Choosing a scope closes the chooser before confirmation');
+    await act(async()=>document.querySelector<HTMLButtonElement>('[aria-label="Clear schedule"]')!.click());
+    await act(async()=>document.querySelectorAll<HTMLButtonElement>('.schedule-clear-options button')[1]!.click());
+    assert.equal(clearedScope,'all','All dates retains its own confirmation callback');
+    const { HeaderActions } = await server.ssrLoadModule('/src/components/dashboard/HeaderActions.tsx');
+    const originalBounds=Object.getOwnPropertyDescriptor(dom.HTMLElement.prototype,'getBoundingClientRect');
+    let headerWidth=280, menuActions=0;
+    Object.defineProperty(dom.HTMLElement.prototype,'getBoundingClientRect',{configurable:true,value:function(this: HTMLElement){
+      const width=this.classList.contains('dashboard-title-row')?headerWidth:this.classList.contains('header-actions-list')?148:44;
+      return new dom.DOMRect(0,0,width,44);
+    }});
+    function HeaderActionsFixture({count=3}:{count?:number}) {
+      return createElement('div',{className:'dashboard-title-row'},createElement('button',null,'Back'),createElement('h2',{className:'dashboard-section-title'},'Schedule'),createElement(HeaderActions,null,...Array.from({length:count},(_,index)=>createElement('button',{key:index,onClick(){menuActions++;}},['Add','Clear','Refresh'][index]))));
+    }
+    try {
+      await act(async()=>root.render(createElement(HeaderActionsFixture)));
+      const more=()=>document.querySelector<HTMLButtonElement>('[aria-label="More page actions"]')!;
+      assert.ok(more(),'A narrow header replaces its action row with a disclosure');
+      assert.ok(document.querySelector('.header-actions-list')!.hasAttribute('inert'),'Closed actions are not keyboard targets');
+      await act(async()=>more().click());
+      assert.equal(more().getAttribute('aria-expanded'),'true');
+      assert.equal(document.activeElement,document.querySelector('.header-actions-list button'),'Opening focuses the first available action');
+      const back=new dom.Event('alfred:back',{cancelable:true});
+      await act(async()=>window.dispatchEvent(back));
+      assert.equal(back.defaultPrevented,true,'Android Back closes actions before navigating');
+      assert.equal(more().getAttribute('aria-expanded'),'false');
+      assert.equal(document.activeElement,more());
+      await act(async()=>more().click());
+      await act(async()=>document.querySelector<HTMLButtonElement>('.header-actions-list button')!.click());
+      assert.equal(menuActions,1,'Collapsed actions retain their callbacks');
+      assert.equal(more().getAttribute('aria-expanded'),'false','Choosing an action closes the stack');
+      await act(async()=>more().click());
+      await act(async()=>window.dispatchEvent(new dom.KeyboardEvent('keydown',{key:'Escape',bubbles:true,cancelable:true})));
+      assert.equal(more().getAttribute('aria-expanded'),'false','Escape dismisses the stack');
+      headerWidth=800;
+      await act(async()=>window.dispatchEvent(new dom.Event('resize')));
+      assert.equal(more(),null,'Widening restores inline actions');
+      assert.equal(document.querySelector('.header-actions-list')!.hasAttribute('inert'),false);
+      headerWidth=280;
+      await act(async()=>root.render(createElement(HeaderActionsFixture,{count:2})));
+      assert.ok(more(),'The same disclosure handles other pages with two actions');
+      await act(async()=>root.render(createElement(HeaderActionsFixture,{count:1})));
+      assert.equal(more(),null,'A single refresh action stays directly available');
+      await act(async()=>root.render(createElement(RefreshButton)));
+    } finally {
+      if(originalBounds)Object.defineProperty(dom.HTMLElement.prototype,'getBoundingClientRect',originalBounds);
+      else delete (dom.HTMLElement.prototype as unknown as Record<string,unknown>).getBoundingClientRect;
     }
     await act(async () => root.render(createElement(RefreshButton)));
     assert.ok(document.querySelector(".mobile-account-refresh"), "PC refresh remains available");
@@ -347,11 +413,12 @@ try {
   await act(async () => schedule.setScheduleSelectedDate(new Date("2026-10-20T12:00:00"))); await settle();
   await act(async () => schedule.handleEditSchedule(event));
   assert.equal(schedule.newScheduleTopic, "Original event"); assert.equal(schedule.newScheduleTime, "10:00");
-  await act(async () => { schedule.setNewScheduleDate("2026-10-21"); schedule.setNewScheduleTime("11:30"); schedule.setNewScheduleTopic("Edited event"); });
+  await act(async () => { schedule.setNewScheduleDate("2026-10-21"); schedule.setNewScheduleTime("11:30"); schedule.setNewScheduleTopic("Edited event"); schedule.setNewScheduleEndTime("12:30"); schedule.setNewScheduleDescription("Bring the project notes."); });
   await act(async () => schedule.handleAddSchedule({ preventDefault() {} } as Parameters<typeof schedule.handleAddSchedule>[0]));
   assert.equal(schedule.todaySchedule.length, 0); assert.equal(schedule.timelineSchedule.length, 0, "Moving an event removes it from its old date");
   assert.equal(schedule.hasSchedules, true, "Schedules outside today still count as workspace content");
   const moved = await (await apiFetch("/api/schedule?date=2026-10-21")).json();
+  assert.equal(moved[0].endTime, "12:30"); assert.equal(moved[0].description, "Bring the project notes.");
   assert.equal(moved.length, 1); assert.equal(moved[0]._id, event._id); assert.equal(moved[0].topic, "Edited event"); assert.equal(moved[0].time, "11:30");
   await act(async () => schedule.setScheduleSelectedDate(new Date("2026-10-21T12:00:00"))); await settle();
   assert.equal(schedule.timelineSchedule[0]._id, event._id, "Moving an event invalidates the destination date cache");
@@ -363,26 +430,36 @@ try {
   assert.equal(document.querySelector(".timeline-grid"), null, "Reference list and timeline are distinct presentations");
 
   await act(async () => root.render(createElement(ScheduleTimelineView, { activeTimelineSchedule: [], scheduleDate: "2026-10-20", todayDateStr: "2026-10-20", currentMinutes: 600, currentHourRef: { current: null }, handleDeleteSchedule() {}, showEmptyArt: true })));
+  assert.equal(document.querySelector('.timeline-now-label')!.textContent, "10:00", "Compact clock fits the mobile axis at two-digit hours");
+  assert.equal(document.querySelector('.timeline-now-label')!.getAttribute('aria-label'), "Current time: 10:00 AM");
   assert.equal(document.querySelectorAll('.timeline-hour-row').length, 24, "An empty day still shows the complete timeline");
   assert.equal(document.querySelector('.timeline-empty-hint, .empty-text-art'), null, "No empty-state block pushes the timeline down");
   let editedEvent = "";
   await act(async () => root.render(createElement(ScheduleTimelineView, { activeTimelineSchedule: moved, scheduleDate: "2026-10-21", todayDateStr: "2026-10-20", currentMinutes: 600, currentHourRef: { current: null }, handleDeleteSchedule() {}, onEditSchedule: (item: { _id: string }) => { editedEvent = item._id; } })));
-  await act(async () => document.querySelector<HTMLButtonElement>(".schedule-edit-btn")!.click());
+  await act(async () => document.querySelector<HTMLButtonElement>(".timeline-event-card")!.click());
+  assert.match(document.querySelector(".schedule-event-details")!.textContent!, /Edited event/);
+  await act(async () => document.querySelector<HTMLButtonElement>(".event-details-actions button")!.click());
   assert.equal(editedEvent, event._id);
   const { ScheduleCalendarView } = await server.ssrLoadModule("/src/components/dashboard/ScheduleCalendarView.tsx");
   let selectedDate = new Date(2026, 11, 9, 12);
-  const calendarItems = [{ _id: "calendar-one", date: "2026-12-09", time: "10:30", topic: "Calendar review" }, { _id: "calendar-two", date: "2026-12-10", time: "09:00", topic: "Next day" }];
+  const calendarItems = [{ _id: "calendar-one", date: "2026-12-09", time: "10:30", endTime: "11:30", topic: "Calendar review" }, { _id: "calendar-two", date: "2026-12-10", time: "09:00", topic: "Next day" }];
   const renderCalendar = () => root.render(createElement(ScheduleCalendarView, { selectedDate, today: "2026-12-09", items: calendarItems, onSelectDate: (date: Date) => { selectedDate = date; renderCalendar(); }, onEditSchedule: (item: { _id: string }) => { editedEvent = item._id; }, onDeleteSchedule() {} }));
   await act(async () => renderCalendar());
   assert.equal(document.querySelectorAll(".schedule-month-day").length, 35);
   assert.equal(document.querySelectorAll(".schedule-event-dot.has-events").length, 2);
   assert.equal(document.querySelector('.schedule-month-day[aria-current="date"]')?.getAttribute("aria-pressed"), "true");
   assert.match(document.querySelector(".schedule-selected-agenda")!.textContent!, /Calendar review/);
+  assert.equal(document.querySelector(".schedule-reference-row > time")!.textContent, "10:30");
+  assert.equal(document.querySelector(".schedule-event-end")!.textContent, "Ends11:30");
   await act(async () => document.querySelector<HTMLButtonElement>('.schedule-month-day[aria-label*="December 10"]')!.click());
   assert.match(document.querySelector(".schedule-selected-agenda")!.textContent!, /Next day/);
+  assert.equal(document.querySelector(".schedule-event-end"), null, "No end label is invented for events without an end time");
   assert.doesNotMatch(document.querySelector(".schedule-selected-agenda")!.textContent!, /Calendar review/);
-  await act(async () => document.querySelector<HTMLButtonElement>(".schedule-edit-btn")!.click());
-  assert.equal(editedEvent, "calendar-two", "Calendar agenda edits the selected day's event");
+  await act(async () => document.querySelector<HTMLButtonElement>(".schedule-reference-row")!.click());
+  assert.match(document.querySelector(".schedule-event-details")!.textContent!, /Next day/);
+  assert.equal(document.querySelectorAll(".event-details-actions button").length, 2, "Calendar cards share the Edit and Delete popup");
+  await act(async () => document.querySelector<HTMLButtonElement>(".event-details-actions button")!.click());
+  assert.equal(editedEvent, "calendar-two", "Calendar popup edits the selected day's event");
   selectedDate = new Date(2027, 0, 31, 12); await act(async () => renderCalendar());
   await act(async () => document.querySelector<HTMLButtonElement>('[aria-label="Next month"]')!.click());
   assert.equal(selectedDate.getMonth(), 1); assert.equal(selectedDate.getDate(), 28, "Month changes clamp to February rather than skipping it");

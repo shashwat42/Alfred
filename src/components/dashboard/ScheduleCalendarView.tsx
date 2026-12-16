@@ -7,13 +7,15 @@ function dateKey(date: Date) {
     return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
 }
 
-export function ScheduleCalendarView({ selectedDate, today, items, onSelectDate, onEditSchedule, onDeleteSchedule }: {
+export function ScheduleCalendarView({ selectedDate, today, items, onSelectDate, onEditSchedule, onDeleteSchedule, onOpenEvent, selectedEvent }: {
     selectedDate: Date;
     today: string;
     items: ScheduleItem[];
     onSelectDate: (date: Date) => void;
     onEditSchedule: (item: ScheduleItem) => void;
     onDeleteSchedule: (id: string) => void;
+    onOpenEvent?: (item: ScheduleItem, anchor: HTMLElement) => void;
+    selectedEvent?: ScheduleItem;
 }) {
     const hourRef = useRef<HTMLDivElement | null>(null);
     const year = selectedDate.getFullYear(), month = selectedDate.getMonth();
@@ -51,7 +53,7 @@ export function ScheduleCalendarView({ selectedDate, today, items, onSelectDate,
         </section>
         <section className="schedule-selected-agenda" aria-label="Selected day’s events">
             <div className="schedule-agenda-heading" aria-live="polite"><h3>{selectedDate.toLocaleDateString(undefined, { weekday: "long", month: "short", day: "numeric" })}</h3><span>{dayItems.length} {dayItems.length === 1 ? "event" : "events"}</span></div>
-            <ScheduleTimelineView activeTimelineSchedule={dayItems} presentation="list" scheduleDate={selected} todayDateStr={today} currentMinutes={0} currentHourRef={hourRef} handleDeleteSchedule={onDeleteSchedule} onEditSchedule={onEditSchedule} />
+            <ScheduleTimelineView key={selected} onOpenEvent={onOpenEvent} selectedEvent={selectedEvent} activeTimelineSchedule={dayItems} presentation="list" scheduleDate={selected} todayDateStr={today} currentMinutes={0} currentHourRef={hourRef} handleDeleteSchedule={onDeleteSchedule} onEditSchedule={onEditSchedule} />
         </section>
     </div>;
 }

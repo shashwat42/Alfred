@@ -1,3 +1,4 @@
+import { validScheduleEnd } from "./scheduleTime.ts";
 /** Device workspace format. This module has no server or database dependencies. */
 export type WorkspaceRecord = { _id: string; createdAt: string; updatedAt: string; [key: string]: unknown };
 export interface WorkspaceData { tasks: WorkspaceRecord[]; notes: WorkspaceRecord[]; schedule: WorkspaceRecord[] }
@@ -47,7 +48,7 @@ export function workspaceRequest(data: WorkspaceData, url: URL, method: string, 
   if (id && !existing) return fail("Item not found.", 404);
   if (method === "DELETE") { data[kind] = rows.filter(row => row._id !== id); return { status: 200, body: existing }; }
   const fields = kind === "schedule" && payload.schedule && typeof payload.schedule === "object" ? payload.schedule as Record<string, unknown> : payload;
-  const allowed = kind === "tasks" ? ["task", "completed", "priority"] : kind === "notes" ? ["title", "content"] : ["time", "topic", "date"];
+  const allowed = kind === "tasks" ? ["task", "completed", "priority"] : kind === "notes" ? ["title", "content"] : ["time", "topic", "date", "endTime", "description"];
   if (Object.keys(fields).some(key => !allowed.includes(key))) return fail("Invalid workspace fields.");
   const now = new Date().toISOString();
   const row: WorkspaceRecord = existing ? { ...existing } : { _id: newRecordId(), createdAt: now, updatedAt: now };
@@ -61,6 +62,9 @@ export function workspaceRequest(data: WorkspaceData, url: URL, method: string, 
     if ((!row.title && !row.content) || String(row.title).length > 200 || String(row.content).length > 50000) return fail("Notes need a title or content within the size limit.");
   } else {
     row.topic = String(row.topic ?? "").trim(); row.time = String(row.time ?? "").trim();
+    if (row.description !== undefined && (typeof row.description !== "string" || row.description.length > 5000)) return fail("Description must be at most 5000 characters.");
+    if (row.endTime !== undefined && typeof row.endTime !== "string") return fail("Invalid event end time.");
+    if (!validScheduleEnd(row.time as string, row.endTime as string | undefined)) return fail("End time must be later than the start time on the same day.");
     const parsedDate = new Date(`${row.date}T00:00:00Z`);
     if (!row.topic || String(row.topic).length > 200 || !row.time || String(row.time).length > 50 || !/^\d{4}-\d{2}-\d{2}$/.test(String(row.date)) || Number.isNaN(parsedDate.getTime()) || parsedDate.toISOString().slice(0, 10) !== row.date) return fail("Invalid schedule date, time or topic.");
   }

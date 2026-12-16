@@ -1,3 +1,4 @@
+import { validScheduleEnd } from "../../../Alfred_Backend/src/workspace/scheduleTime.ts";
 import { ErrorNotice } from "../reliability/Notifications";
 import { useState, type Dispatch, type FormEvent, type SetStateAction, type ReactNode } from "react";
 import { StructuredDialog } from "../dialogs/StructuredDialog.tsx";
@@ -7,6 +8,10 @@ export function ScheduleDialog({
     setNewScheduleDate,
     newScheduleTime,
     setNewScheduleTime,
+    newScheduleEndTime = "",
+    setNewScheduleEndTime,
+    newScheduleDescription = "",
+    setNewScheduleDescription,
     newScheduleTopic,
     setNewScheduleTopic,
     handleAddSchedule,
@@ -20,6 +25,10 @@ export function ScheduleDialog({
     setNewScheduleDate: (date: string) => void;
     newScheduleTime: string;
     setNewScheduleTime: (time: string) => void;
+    newScheduleEndTime?: string;
+    setNewScheduleEndTime?: (time: string) => void;
+    newScheduleDescription?: string;
+    setNewScheduleDescription?: (description: string) => void;
     newScheduleTopic: string;
     setNewScheduleTopic: (topic: string) => void;
     handleAddSchedule: (e: FormEvent<HTMLFormElement>) => Promise<void>;
@@ -65,6 +74,10 @@ export function ScheduleDialog({
             return;
         }
 
+        if (!validScheduleEnd(newScheduleTime, newScheduleEndTime)) {
+            setClientError("End time must be later than the start time on the same day.");
+            return;
+        }
         await handleAddSchedule(e);
     };
 
@@ -76,7 +89,9 @@ export function ScheduleDialog({
                 <label className="structured-field">Date<input type="date" required disabled={isSubmitting} value={newScheduleDate} onChange={event => { setClientError(""); setNewScheduleDate(event.target.value); }} /></label>
                 <label className="structured-field">Time<input type="time" required disabled={isSubmitting} value={newScheduleTime} onChange={event => { setClientError(""); setNewScheduleTime(event.target.value); }} /></label>
             </div>
+            <label className="structured-field">End time (optional)<input type="time" disabled={isSubmitting} value={newScheduleEndTime} onInput={event => { setClientError(""); setNewScheduleEndTime?.(event.currentTarget.value); }} onChange={event => { setClientError(""); setNewScheduleEndTime?.(event.target.value); }} /></label>
             <label className="structured-field">Topic<input autoFocus data-dialog-autofocus type="text" required disabled={isSubmitting} maxLength={200} placeholder="What is scheduled?" value={newScheduleTopic} onChange={event => setNewScheduleTopic(event.target.value)} /></label>
+            <label className="structured-field">Description (optional)<textarea aria-label="Event description" disabled={isSubmitting} maxLength={5000} rows={3} placeholder="Add details, a location, or anything to remember" value={newScheduleDescription} onChange={event => setNewScheduleDescription?.(event.target.value)} /></label>
             <ErrorNotice message={clientError || scheduleError} />
             <div className="structured-dialog-actions"><button type="button" disabled={isSubmitting} onClick={close}>Cancel</button><button className="structured-primary" type="submit" disabled={isSubmitting || !newScheduleTopic.trim()}>{isSubmitting ? "Saving…" : isEditing ? "Save changes" : "Add schedule"}</button></div>
         </form>
