@@ -34,6 +34,7 @@ interface NotesViewProps {
     onDeleteNote: (id: string) => Promise<boolean>;
     onBackToList: () => void;
     operationError?: string;
+    hideCreateAction?: boolean;
 }
 
 const PRESET_FONT_SIZES = [12, 14, 15, 16, 18, 20, 24];
@@ -50,6 +51,7 @@ export function NotesView({
     onSaveNote,
     onDeleteNote,
     onBackToList,
+    hideCreateAction = false,
     operationError,
 }: NotesViewProps) {
     const [searchQuery, setSearchQuery] = useState("");
@@ -561,7 +563,8 @@ export function NotesView({
                     <div className="note-editor-header-left">
                         <button
                             type="button"
-                            className="note-editor-icon-btn"
+                            className="section-header-button note-editor-icon-btn"
+                            aria-label="Back to notes"
                             onClick={() => void leaveEditor()}
                             title="Back to notes"
                         >
@@ -681,7 +684,7 @@ export function NotesView({
                         <button type="button" className="notes-gallery-icon-btn notes-gallery-text-btn" disabled={deletingSelection} onClick={() => { setSelectionMode(false); setSelectedIds(new Set()); }}>Cancel</button>
                     </> : <>
                     <button type="button" className="notes-gallery-icon-btn" aria-label="Select notes" onClick={() => setSelectionMode(true)}><CircleCheck size={20} /></button>
-                    <button
+                    {!hideCreateAction && <button
                         type="button"
                         className="notes-gallery-icon-btn highlight-add-btn"
                         onClick={handleStartNewNote}
@@ -689,7 +692,7 @@ export function NotesView({
                     >
                         <Plus size={20} />
                         <span>New note</span>
-                    </button>
+                    </button>}
                     </>}
                 </div>
             </div>

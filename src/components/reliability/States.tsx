@@ -6,15 +6,19 @@ import Logo from "../../assets/Alfred_Logo.svg";
 import { ErrorNotice } from "./Notifications";
 import "./loader.css";
 
-export function Loader({ label = "Loading Alfred…", overlay = false, fullscreen = false }: { label?: string; overlay?: boolean; fullscreen?: boolean }) {
-  return <div className={`alfred-loader${overlay ? " alfred-loader-overlay" : ""}${fullscreen ? " alfred-loader-fullscreen" : ""}`} role="status" aria-label={label}>
-    <span className="alfred-bow-loader" aria-hidden="true">
+export function BowMark({ animated = true }: { animated?: boolean }) {
+  return <span className={`alfred-bow-loader${animated ? "" : " is-static"}`} aria-hidden="true">
       <span className="alfred-bow-shape">
         <i className="alfred-bow-fold left-upper" /><i className="alfred-bow-fold left-lower" />
         <i className="alfred-bow-fold right-upper" /><i className="alfred-bow-fold right-lower" />
       </span>
       <span className="alfred-bow-knot" />
-    </span>
+    </span>;
+}
+
+export function Loader({ label = "Loading Alfred…", overlay = false, fullscreen = false }: { label?: string; overlay?: boolean; fullscreen?: boolean }) {
+  return <div className={`alfred-loader${overlay ? " alfred-loader-overlay" : ""}${fullscreen ? " alfred-loader-fullscreen" : ""}`} role="status" aria-label={label}>
+    <BowMark />
   </div>;
 }
 

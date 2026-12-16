@@ -83,7 +83,7 @@ function SettingsViewComponent() {
   return (
     <div className={`settings-view-container ${screen ? "" : "is-settings-overview"}`}>
       <div key={screen || "overview"} className="settings-view-scrollable">
-        {screen ? <header className="settings-screen-header"><button type="button" onClick={() => setScreen(null)} aria-label="Back to Settings"><ArrowLeft size={19} aria-hidden="true" /></button><h3 ref={headingRef} tabIndex={-1}>{sections.find(section => section.id === screen)?.title}</h3></header> : <>
+        {screen ? <header className="settings-screen-header"><button type="button" className="section-header-button" onClick={() => setScreen(null)} aria-label="Back to Settings"><ArrowLeft size={19} aria-hidden="true" /></button><h3 ref={headingRef} tabIndex={-1}>{sections.find(section => section.id === screen)?.title}</h3></header> : <>
           <div className="settings-overview-header"><div><h3>Make Alfred your own.</h3><p>Your account, your assistant, your everyday preferences.</p></div></div>
           <button type="button" className="settings-account-summary" onClick={() => setScreen("account")} aria-label="Manage your account">
             {profile.picture ? <img src={profile.picture} alt="" /> : <span className="settings-summary-avatar">{displayName[0]?.toUpperCase() || "G"}</span>}

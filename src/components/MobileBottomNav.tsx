@@ -1,4 +1,4 @@
-import { memo, useEffect, useRef } from "react";
+import { memo, useLayoutEffect, useRef } from "react";
 import { Bot, LayoutDashboard, Layers, Settings } from "lucide-react";
 
 export type MobileNavDestination = "assistant" | "dashboard" | "workspace" | "settings";
@@ -13,7 +13,7 @@ function MobileBottomNavComponent({
   onNavigate,
 }: MobileBottomNavProps) {
   const navRef = useRef<HTMLDivElement | null>(null);
-  useEffect(() => {
+  useLayoutEffect(() => {
     const nav = navRef.current;
     const app = nav?.closest<HTMLElement>(".App.is-android");
     if (!nav || !app) return;

@@ -305,14 +305,28 @@ try {
     for (const userAgent of ["Android", "Windows NT 10.0"]) {
       Object.defineProperty(navigator, "userAgent", { configurable: true, value: userAgent });
       for (const activeView of ["home", "workspace", "schedule", "tasks", "notes", "settings"]) {
-        let refreshes=0;
-        await act(async () => root.render(createElement(DashboardHeader, { activeView, handleViewChange() {}, onRefresh(){refreshes++;}, scheduleSelectedDate:new Date("2026-12-04T12:00:00"), activeTasks:[] })));
+        let refreshes=0, additions=0;
+        await act(async () => root.render(createElement(DashboardHeader, { activeView, handleViewChange() {}, onAddNote(){additions++;}, onAddTask(){additions++;}, onAddSchedule(){additions++;}, onRefresh(){refreshes++;}, scheduleSelectedDate:new Date("2026-12-04T12:00:00"), activeTasks:[] })));
         assert.equal(document.querySelectorAll(".dashboard-refresh-btn").length,1,"Each page has one sync button");
         assert.equal(document.querySelector('.overview-subtitle'),null,'Dashboard headers omit taglines on every platform and view');
         const sync=document.querySelector<HTMLButtonElement>(".dashboard-title-actions .dashboard-refresh-btn")!;
         assert.ok(sync,`${userAgent} ${activeView} uses the shared title action position`);
         await act(async () => sync.click());
         assert.equal(refreshes,1,"Title sync preserves refresh behavior");
+        const row=document.querySelector('.dashboard-title-row')!;
+        const actions=document.querySelector('.dashboard-title-actions')!;
+        assert.equal(actions.lastElementChild,sync,'Resync is always the rightmost header action');
+        const childPage=['schedule','tasks','notes'].includes(activeView);
+        const showBack=userAgent === 'Android' && childPage;
+        assert.equal(Boolean(row.querySelector('.dashboard-back-btn')),showBack,'Only Android child pages expose section Back navigation');
+        if(showBack) assert.ok(row.firstElementChild?.classList.contains('dashboard-back-btn'),'Back precedes the title');
+        if(childPage) {
+          const add=actions.querySelector<HTMLButtonElement>('.section-header-add')!;
+          assert.ok(add,'Every editable page keeps Add in the primary header row');
+          await act(async()=>add.click());
+          assert.equal(additions,1,'Header Add preserves the page action');
+        }
+
       }
     }
     await act(async () => root.render(createElement(RefreshButton)));

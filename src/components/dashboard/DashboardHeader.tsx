@@ -1,6 +1,7 @@
-import { useMobileLayout } from "../../hooks/useMobileLayout.ts";
 import { memo, type Dispatch, type SetStateAction } from "react";
+import { useMobileLayout } from "../../hooks/useMobileLayout.ts";
 import { RefreshCw, Plus, ArrowLeft, CalendarClock, CalendarDays } from "lucide-react";
+import "./sectionHeader.css";
 import type { DashboardView, TaskItem } from "../../types/dashboard.ts";
 
 function DashboardHeaderComponent({
@@ -34,6 +35,7 @@ function DashboardHeaderComponent({
     hasScheduleForDate = false,
     onAddTask,
     onAddSchedule,
+    onAddNote,
 }: {
     homeName?: string;
     showScheduleTimeline?: boolean;
@@ -65,6 +67,7 @@ function DashboardHeaderComponent({
     hasScheduleForDate?: boolean;
     onAddTask?: () => void;
     onAddSchedule?: () => void;
+    onAddNote?: () => void;
 }) {
     const isAndroid = useMobileLayout();
     const now = new Date();
@@ -75,25 +78,29 @@ function DashboardHeaderComponent({
         : "Refresh dashboard";
     const refreshButton = onRefresh && <button
         type="button"
-        className={`dashboard-refresh-btn alfred-sync-button ${isRefreshing ? "is-refreshing" : ""}`}
+        className={`section-header-button dashboard-refresh-btn alfred-sync-button ${isRefreshing ? "is-refreshing" : ""}`}
         onClick={onRefresh}
         disabled={isRefreshing}
         aria-label="Refresh dashboard data"
         title={isRefreshing ? "Refreshing..." : formattedLastRefresh}
-    ><RefreshCw size={24} className={isRefreshing ? "animate-spin" : ""} /></button>;
+    ><RefreshCw size={20} aria-hidden="true" className={isRefreshing ? "animate-spin" : ""} /></button>;
     const isTasksView = activeView === "tasks" || activeView === "todo";
-    const hasPageActions = activeView === "schedule" || isTasksView;
-    const addTaskButton = <button className="section-add-trigger task-page-add" type="button" aria-label="Add to-do item" aria-haspopup="dialog" aria-expanded={isTaskDialogOpen} onClick={() => {
+    const addTaskButton = <button className="section-header-button section-header-add section-add-trigger task-page-add" type="button" aria-label="Add to-do item" aria-haspopup="dialog" aria-expanded={isTaskDialogOpen} onClick={() => {
         if (onAddTask) { onAddTask(); return; }
         setTaskError(""); setIsTaskDialogOpen(true);
     }}><Plus size={18} aria-hidden="true" /><span>Add task</span></button>;
 
     return (
-        <div className={`dashboard-content-header ${activeView === "schedule" ? "is-schedule-header" : isTasksView ? "is-tasks-header" : ""} ${hasPageActions ? "has-workspace-actions" : ""}`}>
+        <div className="dashboard-content-header dashboard-section-header">
             <div className="content-header-title-row">
                 <div className="dashboard-title-group">
                 {activeView === "home" && <p className="overview-date">{now.toLocaleDateString(undefined, { weekday: "long", month: "long", day: "numeric" })}</p>}
                 <div className="dashboard-title-row">
+                {isAndroid && !["home", "workspace", "settings"].includes(activeView) && <button
+                    type="button" className="section-header-button dashboard-back-btn"
+                    onClick={() => { const event = new Event("alfred:back", { cancelable: true }); if (window.dispatchEvent(event)) handleViewChange("workspace"); }}
+                    aria-label="Back to previous screen" title="Back to previous screen"
+                ><ArrowLeft size={20} aria-hidden="true" /></button>}
                 <h2 className="dashboard-section-title">
                     {activeView === "home" && <span className="dashboard-greeting" title={homeGreeting} aria-label={homeGreeting}>{homeGreeting}</span>}
                     {activeView === "workspace" && "Workspace"}
@@ -103,28 +110,18 @@ function DashboardHeaderComponent({
                     {activeView === "settings" && "Settings"}
                 </h2>
                 <div className="dashboard-title-actions">
-                {isAndroid && !["home", "workspace", "settings"].includes(activeView) && <button
-                    type="button"
-                    className="dashboard-back-btn"
-                    onClick={() => { const event = new Event("alfred:back", { cancelable: true }); if (window.dispatchEvent(event)) handleViewChange("home"); }}
-                    aria-label="Back to previous screen"
-                ><ArrowLeft size={18} aria-hidden="true" /></button>}
-
-                {refreshButton}
                 {isTasksView && addTaskButton}
+                {activeView === "schedule" && <button className="section-header-button section-header-add section-add-trigger" type="button" aria-label="Add schedule item" disabled={isScheduleClearing} aria-haspopup="dialog" aria-expanded={isScheduleDialogOpen} onClick={() => {
+                    if (onAddSchedule) { onAddSchedule(); return; }
+                    setScheduleError(""); setNewScheduleDate(scheduleDate); setIsScheduleDialogOpen(true);
+                }}><Plus size={20} aria-hidden="true" /><span>Add event</span></button>}
+                {(activeView === "notes" || activeView === "mails") && onAddNote && <button type="button" className="section-header-button section-header-add section-add-trigger" aria-label="Add note" onClick={onAddNote}><Plus size={20} aria-hidden="true" /><span>Add note</span></button>}
+                {refreshButton}
                 </div>
                 </div>
                 </div>
             </div>
 
-            {activeView === "schedule" && <div className="dashboard-header-controls">
-            {activeView === "schedule" && <div className="schedule-header-bulk-actions">
-                <button className="section-add-trigger" type="button" aria-label="Add schedule item" disabled={isScheduleClearing} aria-haspopup="dialog" aria-expanded={isScheduleDialogOpen} onClick={() => {
-                    if (onAddSchedule) { onAddSchedule(); return; }
-                    setScheduleError(""); setNewScheduleDate(scheduleDate); setIsScheduleDialogOpen(true);
-                }}><Plus size={18} aria-hidden="true" /><span>Add event</span></button>
-            </div>}
-            </div>}
             {activeView === "schedule" && (
                 <div className="schedule-header-actions">
                     <div className="schedule-timeline-toolbar">

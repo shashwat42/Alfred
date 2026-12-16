@@ -1,0 +1,51 @@
+/* One header hierarchy on desktop and Android: back, title, add, resync. */
+.App .Dashboard .dashboard-main-card .dashboard-content-header.dashboard-section-header {
+  --sync-width:44px; --sync-height:44px;
+  display:flex; flex-direction:column !important; align-items:stretch !important;
+  flex-wrap:nowrap; gap:16px; width:100%; min-height:44px; margin:0 0 20px;
+  padding:0; border:0; box-sizing:border-box;
+}
+.App .Dashboard .dashboard-section-header .content-header-title-row,
+.App .Dashboard .dashboard-section-header .dashboard-title-group {
+  display:flex; flex-direction:column; align-items:stretch; flex:1 1 auto;
+  width:100%; min-width:0; min-height:0; gap:8px; padding:0;
+}
+.App .Dashboard .dashboard-section-header .dashboard-title-row {
+  display:flex; align-items:center; width:100%; min-width:0; min-height:44px; gap:12px;
+}
+.App .Dashboard .dashboard-section-header .dashboard-title-row .dashboard-section-title {
+  display:block; flex:1; min-width:0; min-height:0; margin:0;
+  font-size:24px; font-weight:600; line-height:1.3; letter-spacing:-.5px;
+  overflow:hidden; text-overflow:ellipsis; white-space:nowrap;
+}
+.App .Dashboard .dashboard-section-header .dashboard-title-actions {
+  display:flex; align-items:center; align-self:center; flex:0 0 auto; min-height:44px; gap:8px;
+}
+.App .Dashboard .dashboard-main-card :is(.settings-screen-header,.note-editor-header) .section-header-button,
+.App .Dashboard .section-header-button,
+.App .Dashboard .dashboard-section-header .dashboard-title-row .section-header-button {
+  display:inline-flex !important; align-items:center; justify-content:center; gap:8px;
+  flex:0 0 auto; width:44px; min-width:44px; height:44px; min-height:44px; margin:0; padding:0;
+  box-sizing:border-box; border:1px solid var(--alfred-line); border-radius:12px;
+  background:var(--alfred-panel); color:var(--alfred-text); box-shadow:none;
+  font:inherit; font-size:13px; line-height:1; cursor:pointer;
+}
+.App .Dashboard .dashboard-section-header .dashboard-title-row .section-header-add { width:auto; padding:0 14px; }
+.App .Dashboard .section-header-button svg { width:20px; height:20px; flex-shrink:0; }
+.App .Dashboard .section-header-button:hover:not(:disabled) { background:var(--alfred-heading-strip); border-color:var(--alfred-muted); }
+.App .Dashboard .section-header-button:focus-visible { outline:2px solid var(--alfred-red); outline-offset:3px; }
+.App .Dashboard .section-header-button:disabled { opacity:.45; cursor:default; }
+.App .Dashboard .dashboard-section-header :is(.section-header-actions,.schedule-header-actions) {
+  display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap;
+  width:100%; min-width:0; gap:12px; margin:0; padding:0;
+}
+.App .Dashboard .dashboard-section-header .schedule-timeline-toolbar { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; width:100%; gap:12px; }
+.App.is-android .Dashboard .dashboard-section-header .dashboard-title-row .section-header-add { width:44px; padding:0; }
+.App.is-android .Dashboard .dashboard-section-header .section-header-add > span { display:none; }
+@media(max-width:480px) {
+  .App .Dashboard .dashboard-section-header .dashboard-title-row { gap:8px; }
+  .App .Dashboard .dashboard-section-header .dashboard-title-row .dashboard-section-title { font-size:22px; }
+}
+
+.App .Dashboard .dashboard-section-header .dashboard-title-row .dashboard-back-btn { display:inline-flex !important; }
+.App .Dashboard .dashboard-section-header .task-list-summary { margin:0; }

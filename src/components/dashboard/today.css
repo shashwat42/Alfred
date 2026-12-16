@@ -72,8 +72,10 @@
 .App.is-android .Dashboard .dashboard-main-card.is-view-home .today-section-heading h3 { font-size:14px; }
 .App.is-android .Dashboard .dashboard-main-card.is-view-home .today-note-grid { display:grid; grid-auto-flow:column; grid-auto-columns:min(220px,85%); grid-template-columns:none; overflow-x:auto; padding-bottom:4px; }
 .App.is-android .Dashboard .dashboard-main-card.is-view-home .overview-dashboard { padding-bottom:0; }
+/* Transformed ancestors would anchor the fixed dock to the content until entry ends. */
+.App.is-android .Dashboard .dashboard-main-card.is-view-home,
+.App.is-android .Dashboard .dashboard-main-card.is-view-home .dashboard-section-body { animation:none; }
 .App.is-android .Dashboard .dashboard-main-card.is-view-home .overview-action-dock { position:fixed; left:auto; right:20px; bottom:calc(var(--android-nav-height,54px) + 12px); margin:0; padding:0; }
-.App.is-android .Dashboard .dashboard-main-card.is-view-home .is-completely-empty .overview-action-dock { left:0; right:0; }
 
 /* Expansion floats above later dashboard content, preserving the three-row footprint. */
 .App .Dashboard .dashboard-main-card.is-view-home .today-tasks-anchor { position:relative; min-width:0; grid-column:2; grid-row:1 / span 2; align-self:start; }

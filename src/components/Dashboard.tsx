@@ -354,6 +354,10 @@ export default function Dashboard({ currentView = "home", onViewChange }: Dashbo
                         handleClearAllTasks={handleClearAllTasks}
                         setTaskError={setTaskError}
                         onAddTask={() => startCapture("task")}
+                        onAddNote={!activeNote ? () => {
+                            noteParentView.current = "notes";
+                            void openNote({ _id: "", title: "", content: "", createdAt: new Date().toISOString(), updatedAt: new Date().toISOString() });
+                        } : undefined}
                         setIsTaskDialogOpen={setIsTaskDialogOpen}
                         isScheduleDialogOpen={isScheduleDialogOpen}
                         isTaskDialogOpen={isTaskDialogOpen}
@@ -426,6 +430,7 @@ export default function Dashboard({ currentView = "home", onViewChange }: Dashbo
 
                     {(activeView === "notes" || activeView === "mails") && notesLoaded && (!notesLoadError || activeNotes.length > 0) && (
                         <NotesView
+                            hideCreateAction
                             operationError={notesError}
                             notes={activeNotes}
                             activeNote={activeNote}

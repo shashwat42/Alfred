@@ -183,15 +183,17 @@ try {
   await render(SharedAssistant);
   await click('.android-header-home');
   assert.equal(homeVisits,1,"Centered Android brand opens the Dashboard");
-  assert.equal(document.querySelector('.chat-start-logo img'),null,"Android starts with a waveform rather than a second logo");
-  assert.ok(document.querySelector('.chat-start-logo .chat-start-waveform'));
+  assert.ok(document.querySelector('.chat-start-logo .alfred-bow-loader.is-static'),"Initial screen reuses the loader bow without the loading animation");
+  assert.equal(document.querySelector('.chat-start-waveform'),null);
+  assert.equal(document.querySelector('.chat-voice-hero-target'),null,"Voice control stays available on the initial screen");
+  assert.deepEqual(Array.from(document.querySelectorAll('.chat-actions-group .chat-action-btn')).map(button=>button.getAttribute('aria-label')),['Voice Mode','New chat'],"Voice precedes new chat in the header");
   for (const button of document.querySelectorAll('.chat-top-header .chat-action-btn')) {
     assert.equal(button.hasAttribute('title'),false,"Header actions do not create a second native tooltip");
   }
   const draft=document.querySelector<HTMLTextAreaElement>('textarea[aria-label="Ask Alfred"]')!;
   await act(async()=>{Object.getOwnPropertyDescriptor(dom.HTMLTextAreaElement.prototype,"value")!.set!.call(draft,"Keep this question");draft.dispatchEvent(new dom.Event("input",{bubbles:true}));});
   await click('button[aria-label="Start Voice Mode"]');
-  assert.equal(chatHarness.turns,1,"Clicking the central waveform starts hands-free recording");
+  assert.equal(chatHarness.turns,1,"Clicking the central bow starts hands-free recording");
   assert.ok(document.querySelector(".chat-voice-start-screen"));
   assert.equal(document.querySelector('.chat-voice-hero-orb-wrap img'),null,"Voice Mode uses a waveform instead of a logo");
   const waveform=()=>document.querySelector<SVGElement>('.chat-voice-hero-orb-wrap .voice-waveform')!;

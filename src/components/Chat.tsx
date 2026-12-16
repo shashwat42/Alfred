@@ -1,7 +1,8 @@
 import { useAccountProfile } from "../hooks/useAccountProfile.ts";
 import { AssistantHeaderContent } from "./AndroidAppHeader.tsx";
+import { BowMark } from "./reliability/States.tsx";
 import { ErrorNotice } from "./reliability/Notifications";
-import { useState, useRef, useEffect, useLayoutEffect, useCallback } from "react";
+import { useState, useRef, useEffect, useCallback } from "react";
 import { StateControl } from "./reliability/StateControl";
 import { useAuth } from "../auth/authContext.ts";
 import { PanelLeftClose, PanelLeftOpen, Plus, AudioLines, Mic, MicOff, CircleAlert, X } from "lucide-react";
@@ -267,27 +268,6 @@ export default function Chat({
   const justSentMessageRef = useRef(false);
 
   const hasMessages = messages.length > 0 || isLoading;
-  const heroVoiceButtonRef = useRef<HTMLButtonElement>(null);
-  const headerVoiceButtonRef = useRef<HTMLButtonElement>(null);
-  const voiceButtonOrigin = useRef<DOMRect | null>(null);
-
-  // Animate the actual toolbar control from the hero's measured position.
-  // Measurement also works when the phone toolbar lives in the shared header portal.
-  useLayoutEffect(() => {
-    const origin = voiceButtonOrigin.current;
-    const button = headerVoiceButtonRef.current;
-    if (!hasMessages || !origin || !button) return;
-    voiceButtonOrigin.current = null;
-    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches || typeof button.animate !== "function") return;
-    const target = button.getBoundingClientRect();
-    if (!target.width || !target.height) return;
-    const animation = button.animate([
-      { transform: `translate(${origin.left - target.left}px, ${origin.top - target.top}px) scale(${origin.width / target.width}, ${origin.height / target.height})` },
-      { transform: "translate(0, 0) scale(1)" },
-    ], { duration: 650, easing: "cubic-bezier(.22,.8,.2,1)" });
-    return () => animation.cancel();
-  }, [hasMessages]);
-
   // Exit & clean up Voice Mode completely
   const handleExitVoiceMode = useCallback(() => {
     voiceSessionIdRef.current++;
@@ -391,10 +371,6 @@ export default function Chat({
     recording ??= pendingRecordingRef.current ?? (failedPrompt === rawText.trim() ? messagesRef.current.at(-1)?.recording : undefined);
     const trimmed = rawText.trim() || (recording ? "Voice message" : "");
     if (!trimmed) return false;
-
-    if (messagesRef.current.length === 0 && heroVoiceButtonRef.current) {
-      voiceButtonOrigin.current = heroVoiceButtonRef.current.getBoundingClientRect();
-    }
 
     sendingRef.current = true;
     setPendingRecording(undefined);
@@ -787,7 +763,28 @@ export default function Chat({
           <StateControl />
 
           <>
-              <div className="chat-action-btn-wrapper chat-tooltip-start">
+              <div className="chat-action-btn-wrapper chat-voice-mode-wrapper">
+                <button
+                  type="button"
+                  className={`chat-action-btn chat-voice-mode-action-btn ${voiceModeState !== "off" ? "active" : ""}`}
+                  onClick={handleToggleVoiceMode}
+                  disabled={isLoading || isRecordingPushToTalk}
+                  aria-label={voiceModeState !== "off" ? "Stop Voice Mode" : "Voice Mode"}
+                  aria-pressed={voiceModeState !== "off"}
+                >
+                  {voiceModeState === "starting" ? (
+                    <VoiceSpinner size={16} />
+                  ) : (
+                    <AudioLines size={24} strokeWidth={1.9} />
+                  )}
+                  <span className="chat-action-label">{voiceModeState !== "off" ? "Stop voice" : "Voice mode"}</span>
+                </button>
+                <div className="chat-btn-tooltip" role="tooltip">
+                  {voiceModeState !== "off" ? "Stop Voice Mode" : "Voice Mode"}
+                </div>
+              </div>
+
+              <div className="chat-action-btn-wrapper chat-new-chat-wrapper chat-tooltip-start">
                 <button
                   type="button"
                   className="chat-action-btn chat-new-conversation-btn"
@@ -807,27 +804,6 @@ export default function Chat({
                 </div>
               </div>
 
-              <div className={`chat-action-btn-wrapper ${!hasMessages && voiceModeState === "off" ? "chat-voice-hero-target" : ""}`}>
-                <button
-                  ref={headerVoiceButtonRef}
-                  type="button"
-                  className={`chat-action-btn chat-voice-mode-action-btn ${voiceModeState !== "off" ? "active" : ""}`}
-                  onClick={handleToggleVoiceMode}
-                  disabled={isLoading || isRecordingPushToTalk}
-                  aria-label={voiceModeState !== "off" ? "Stop Voice Mode" : "Voice Mode"}
-                  aria-pressed={voiceModeState !== "off"}
-                >
-                  {voiceModeState === "starting" ? (
-                    <VoiceSpinner size={16} />
-                  ) : (
-                    <AudioLines size={24} strokeWidth={1.9} />
-                  )}
-                  <span className="chat-action-label">{voiceModeState !== "off" ? "Stop voice" : "Voice mode"}</span>
-                </button>
-                <div className="chat-btn-tooltip" role="tooltip">
-                  {voiceModeState !== "off" ? "Stop Voice Mode" : "Voice Mode"}
-                </div>
-              </div>
           </>
         </div>
 
@@ -957,8 +933,8 @@ export default function Chat({
         ) : !hasMessages ? (
           <div className="chat-main-content chat-start-screen">
             <div className="chat-start-intro">
-            <button ref={heroVoiceButtonRef} type="button" className="chat-start-logo" aria-label="Start Voice Mode" onClick={handleToggleVoiceMode} disabled={isLoading || isTranscribingAudio || isRecordingPushToTalk}>
-              <AudioLines className="chat-start-waveform" size={44} aria-hidden="true" />
+            <button type="button" className="chat-start-logo" aria-label="Start Voice Mode" onClick={handleToggleVoiceMode} disabled={isLoading || isTranscribingAudio || isRecordingPushToTalk}>
+              <BowMark animated={false} />
               <span className="chat-start-logo-label" aria-hidden="true">Start Voice Mode</span>
             </button>
             <h2 className="chat-start-title">What’s on your mind?</h2>

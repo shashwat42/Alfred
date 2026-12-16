@@ -62,7 +62,8 @@ object AssistantBridge {
                     val previous = lastRootBack
                     if (previous != null && now - previous <= 2000) {
                         exitHint?.cancel()
-                        activity.finish()
+                        lastRootBack = null
+                        activity.finishAndRemoveTask()
                     } else {
                         lastRootBack = now
                         exitHint?.cancel()
@@ -71,9 +72,11 @@ object AssistantBridge {
                 }
             }
         })
-        // Navigating or interacting between Back presses cancels the pending exit.
+        // Back gestures can deliver ACTION_DOWN before Android claims the gesture
+        // and cancels the WebView touch. Reset only after a completed interaction,
+        // so starting the second Back gesture cannot cancel the pending exit.
         view.setOnTouchListener { _, event ->
-            if (event.actionMasked == android.view.MotionEvent.ACTION_DOWN) {
+            if (event.actionMasked == android.view.MotionEvent.ACTION_UP) {
                 lastRootBack = null
                 exitHint?.cancel()
             }

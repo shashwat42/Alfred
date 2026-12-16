@@ -1,6 +1,6 @@
 import { useMobileLayout } from "./hooks/useMobileLayout.ts";
 import { ErrorNotice } from "./components/reliability/Notifications";
-import { useState, useEffect, useRef, useCallback } from "react";
+import { useState, useEffect, useLayoutEffect, useRef, useCallback } from "react";
 import Chat, { VoiceModeHeaderIndicator, type VoiceHeaderState } from "./components/Chat";
 import Dashboard from "./components/Dashboard";
 import type { DashboardView } from "./types/dashboard.ts";
@@ -71,10 +71,19 @@ const App = () => {
     const next = !isSidebarCollapsed;
     saveAccountPreferences({ sidebarCollapsed: next }); setIsSidebarCollapsed(next);
   }, [isSidebarCollapsed]);
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (!mainRef.current || window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) return;
-    const content = mainRef.current.querySelector<HTMLElement>(mobileTab === "assistant" ? ":scope > .Chat .chat-messages-scroll" : ":scope > .Dashboard .dashboard-content-area") ?? mainRef.current.querySelector<HTMLElement>(":scope > .Chat");
-    const animation = content?.animate?.([{ opacity: 0, transform: "translateY(12px) scale(.99)" }, { opacity: 1, transform: "translateY(0) scale(1)" }], { duration: 280, easing: "cubic-bezier(.16,1,.3,1)" });
+    // Start before paint so the destination never flashes fully visible first.
+    // Keep the shared chrome, composer and fixed actions outside the transition.
+    const dashboardContent = isAndroidDevice && currentView === "home"
+      ? ":scope > .Dashboard .upcoming-scrollable-content"
+      : ":scope > .Dashboard .dashboard-content-area";
+    const content = mobileTab === "assistant"
+      ? mainRef.current.querySelector<HTMLElement>(":scope > .Chat .chat-messages-scroll")
+        ?? mainRef.current.querySelector<HTMLElement>(":scope > .Chat .chat-start-intro")
+        ?? mainRef.current.querySelector<HTMLElement>(":scope > .Chat .chat-body-content")
+      : mainRef.current.querySelector<HTMLElement>(dashboardContent);
+    const animation = content?.animate?.([{ opacity: 0 }, { opacity: 1 }], { duration: 160, easing: "ease-out" });
     return () => animation?.cancel();
   }, [mobileTab, currentView, isAndroidDevice]);
   useEffect(() => {
@@ -252,7 +261,7 @@ const App = () => {
 
   return (
     <div
-      className={`App ${isAndroidDevice ? "is-android" : ""} ${noteOpen ? "is-note-open" : ""} ${mobileTab === "assistant" ? "is-assistant-page" : ""}`}
+      className={`App ${isAndroidDevice ? "is-android" : ""} ${noteOpen ? "is-note-open" : ""}`}
       onTouchStart={handleTouchStart}
       onTouchEnd={handleTouchEnd}
       onTouchCancel={handleTouchCancel}

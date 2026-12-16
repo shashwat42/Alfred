@@ -23,3 +23,5 @@
   100% { transform: rotate(720deg); }
 }
 @media (prefers-reduced-motion: reduce) { .alfred-bow-loader { animation: none; } }
+
+.alfred-bow-loader.is-static { animation:none; }
