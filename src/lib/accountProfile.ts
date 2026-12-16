@@ -41,3 +41,13 @@ export async function loadAccountProfile(accountId: string, fromCloud = false) {
   }
   return profile;
 }
+
+/** Reconcile profile separately from workspace operations, preserving existing opt-in behavior. */
+export async function syncAccountProfile(accountId:string){
+  if(!cloudSyncEnabled(accountId)||navigator.onLine===false)return;
+  const local=(await readLocalWorkspace(accountId)).profile;
+  const remote=await apiJson<AccountProfile|null>('/api/account/profile',{_expectedAccountId:accountId});
+  if(getSession()?.account.id!==accountId)return;
+  if(local&&(!remote||local.updatedAt>remote.updatedAt))await apiJson('/api/account/profile',{method:'PUT',body:JSON.stringify(local),_expectedAccountId:accountId});
+  else if(remote)await updateLocalWorkspace(accountId,w=>{if(getSession()?.account.id===accountId&&(!w.profile||remote.updatedAt>w.profile.updatedAt))w.profile=remote;});
+}

@@ -18,13 +18,16 @@ const session = { token: "isolated-test-token", account: { id: "1111111111111111
 localStorage.setItem("alfred_session", JSON.stringify(session));
 let fail = false, enabled = false;
 const data = { tasks: [], notes: [], schedule: [] };
-globalThis.fetch = async (url, init) => {
-  requests.push(`${init?.method ?? "GET"} ${new URL(String(url)).pathname}`);
-  if (init?.method === "PUT") {
-    if (fail) return Response.json({ error: "Cloud storage is full" }, { status: 413 });
-    enabled = JSON.parse(String(init.body)).enabled; return Response.json({ enabled });
-  }
-  return Response.json({ data, revision: 0, enabled });
+globalThis.fetch=async(url,init)=>{
+ const path=new URL(String(url)).pathname;requests.push(`${init?.method??'GET'} ${path}`);
+ if(path.endsWith('/preference')){
+  if(init?.method==='PATCH'){if(fail)return Response.json({error:'Cloud storage is full'},{status:413});enabled=JSON.parse(String(init.body)).enabled;}
+  return Response.json({enabled});
+ }
+ if(path==='/api/sync')return Response.json({acknowledgements:[],changes:[],cursor:0,hasMore:false});
+ if(path.endsWith('/profile'))return Response.json(null);
+ if(path.endsWith('/preferences'))return Response.json({});
+ return Response.json({data,enabled,revision:0});
 };
 const settle = () => act(async () => { await new Promise(resolve => setTimeout(resolve, 80)); });
 try {
@@ -39,7 +42,7 @@ try {
   ))));
   const checkbox = () => document.querySelector<HTMLInputElement>("#cloud-sync-enabled")!;
   assert.equal(checkbox().checked, false); assert.equal(requests.length, 0);
-  assert.match(document.body.textContent!, /Local storage is active/); assert.match(document.body.textContent!, /Cloud storage/);
+  assert.match(document.body.textContent!, /Cloud Sync is paused/); assert.match(document.body.textContent!, /Cloud storage/);
   assert.equal(document.querySelector("#schedule-notifications-enabled"), null);
   fail = true;
   await act(async () => checkbox().click()); await settle();
@@ -49,7 +52,7 @@ try {
   fail = false; await act(async () => checkbox().click()); await settle();
   assert.equal(checkbox().checked, true); assert.match(document.body.textContent!, /Cloud Sync is enabled/);
   await act(async () => checkbox().click()); await settle(); assert.equal(checkbox().checked, false);
-  assert.equal(requests.filter(value => value.startsWith("PUT")).length, 3);
+  assert.equal(requests.filter(value => value.startsWith("PATCH")).length, 3);
   await act(async () => root.render(createElement(AuthContext.Provider, { value: { session } }, createElement(Fragment, null,
     createElement(CloudStorageSettings, { refresh() {} }), createElement(StorageRuntime),
   )))); await settle();

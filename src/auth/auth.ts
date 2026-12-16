@@ -291,8 +291,7 @@ export async function restoreAuthSession(existing: AuthSession): Promise<AuthSes
   try {
     response = await fetch(`${API_BASE_URL}/auth/session`, { signal: AbortSignal.timeout(20_000), headers: { Authorization: `Bearer ${existing.token}`, "ngrok-skip-browser-warning": "true" } });
   } catch (error) {
-    const { cloudSyncEnabled } = await import("../lib/localWorkspace.ts");
-    if (!cloudSyncEnabled(existing.account.id) && getSession()?.token === existing.token) return existing;
+    if (getSession()?.token === existing.token) return existing;
     throw error;
   }
   if (response.status === 401) {
@@ -301,12 +300,14 @@ export async function restoreAuthSession(existing: AuthSession): Promise<AuthSes
       clearRevokedSession(existing.token);
       throw new SessionRecoveryError("This device was signed out.");
     }
-    if (existing.account.type === "guest") return renewGuestSession(existing);
-    throw new SessionRecoveryError("Your saved session needs recovery. You can continue as a guest without signing in, or use Google to return to your account.");
+    if (existing.account.type === "guest") {
+      try { return await renewGuestSession(existing); } catch { if(getSession()?.token!==existing.token) throw new SessionRecoveryError("Your account changed."); }
+    }
+    reportInvalidSession(existing.token);
+    return existing;
   }
   if (!response.ok) {
-    const { cloudSyncEnabled } = await import("../lib/localWorkspace.ts");
-    if (response.status >= 500 && !cloudSyncEnabled(existing.account.id) && getSession()?.token === existing.token) return existing;
+    if (response.status >= 500 && getSession()?.token === existing.token) return existing;
     throw new Error("Alfred is temporarily unavailable. Retry when the connection is restored.");
   }
   const restored = await response.json() as AuthSession;

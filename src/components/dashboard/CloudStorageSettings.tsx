@@ -24,14 +24,11 @@ export function CloudStorageSettings({ refresh }: { refresh: () => void }) {
         setBusy(true); setError("");
         void changeCloudSync(accountId, next).then(refresh).catch((e: unknown) => setError(e instanceof Error ? e.message : "Could not change Cloud Sync.")).finally(() => setBusy(false));
       }} /></div>
-      <p className="settings-feature-desc" role="status">{busy ? "Saving a device copy and updating Cloud Sync…" : enabled ? "Cloud Sync is enabled for your account on all devices. Internet access is required for cloud changes." : "Local storage is active. Clearing app data or uninstalling can remove this device’s content. Account identity and AI usage records are still kept online."}</p>
-      <details className="settings-details"><summary>How Cloud Sync works</summary><p className="settings-feature-desc">Cloud storage limits apply to uploaded content. Turning Cloud Sync off applies to the whole account. It downloads your cloud content to this device, then removes the account’s cloud workspace and cloud reminder registrations. Other devices switch to their saved device copies when they reconnect; only this device is guaranteed to receive the final download.</p></details>
+      <p className="settings-feature-desc" role="status">{busy ? "Updating Cloud Sync…" : enabled ? "Cloud Sync is enabled for your account on all devices. Changes save here first, including offline, and synchronize when the server is available." : "Cloud Sync is paused. Your device changes stay queued for your next sync. Clearing app data or uninstalling can remove this device’s content. Account identity and AI usage records are still kept online."}</p>
+      <details className="settings-details"><summary>How Cloud Sync works</summary><p className="settings-feature-desc">Cloud storage limits apply to uploaded content. Turning Cloud Sync off pauses synchronization for this account without removing cloud data. Device changes remain queued. Resume to upload them and download changes from other devices. Old event history and completed-task history require a connection.</p></details>
       {enabled && <button type="button" className="settings-action-btn" disabled={busy} onClick={() => {
         setBusy(true); setError(""); void changeCloudSync(accountId, true).then(refresh).catch((e: unknown) => setError(e instanceof Error ? e.message : "Could not sync device content.")).finally(() => setBusy(false));
-      }}>Sync this device’s saved content</button>}
-      {!enabled && <button type="button" className="settings-action-btn" disabled={busy} onClick={() => {
-        setBusy(true); setError(""); void changeCloudSync(accountId, false).then(refresh).catch((e: unknown) => setError(e instanceof Error ? e.message : "Could not move cloud data.")).finally(() => setBusy(false));
-      }}>Move existing cloud data to this device</button>}
+      }}>Sync now</button>}
       {error && <p className="settings-save-feedback" role="alert">{error}</p>}
     </div>
   </section>;

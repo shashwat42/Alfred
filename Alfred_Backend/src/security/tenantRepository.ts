@@ -1,3 +1,4 @@
+import { modelKind, recordChange } from "../modules/sync/changes.ts";
 import mongoose, { type Model } from "mongoose";
 import { withTenantWrite } from "./tenantWrite.ts";
 import { memoryRepository } from "./localWorkspace.ts";
@@ -35,6 +36,20 @@ export function tenantRepository<T, TQueryHelpers, TMethods, TVirtuals>(sourceMo
         return { ...filter, ...owner, guestId: { $exists: false } };
     };
     const update = (fields: Record<string, unknown>) => { assertSafeFields(fields); return { $set: fields }; };
+    const trackedWrite = <R>(filter: Record<string, unknown>, action: (session: mongoose.ClientSession) => PromiseLike<R>, createdIds: mongoose.Types.ObjectId[] = []) => withTenantWrite(accountId, async session => {
+        if(!session)return action(session!);
+        const kind = modelKind(model.modelName);
+        const before = kind ? await model.find(scope(filter)).select('_id').session(session!).lean() : [];
+        const result = await action(session!);
+        if (kind) {
+            const ids = new Map([...before.map(row => [String(row._id), row._id] as const), ...createdIds.map(id => [String(id), id] as const)]);
+            for (const [id, value] of ids) {
+                const row = await model.findOne(scope({ _id: value })).session(session!).lean();
+                await recordChange(accountId, kind, id, row, session!);
+            }
+        }
+        return result;
+    }, true);
     const repository = {
         find: async (filter = {}, options: { sort?: Record<string, 1 | -1>; limit?: number } = {}) =>
             await model.find(scope(filter)).sort(options.sort ?? {}).limit(options.limit ?? 0).lean(),
@@ -45,24 +60,26 @@ export function tenantRepository<T, TQueryHelpers, TMethods, TVirtuals>(sourceMo
             assertSafeFields(fields);
             const document = { ...fields, ...owner } as T;
             return withTenantWrite(accountId, async session => {
-                if (!session) return await model.create(document);
-                const doc = new model(document);
-                return await doc.save({ session });
-            }, true);
+                if(!session)return await model.create(document);
+                const doc=new model(document);await doc.save({session});
+                const kind=modelKind(model.modelName);
+                if(kind)await recordChange(accountId,kind,String(doc._id),doc.toObject(),session);
+                return doc;
+            },true);
         },
         updateOne: (filter: Record<string, unknown>, fields: Record<string, unknown>) => {
             const changes = update(fields), scoped = scope(filter);
-            return withTenantWrite(accountId, session => model.updateOne(scoped, changes, { runValidators: true, ...(session ? { session } : {}) }), true);
+            return trackedWrite(filter, session => model.updateOne(scoped, changes, { runValidators: true, session }));
         },
         findOneAndUpdate: (filter: Record<string, unknown>, fields: Record<string, unknown>) => {
             const changes = update(fields), scoped = scope(filter);
-            return withTenantWrite(accountId, session => model.findOneAndUpdate(scoped, changes, { returnDocument: "after", runValidators: true, ...(session ? { session } : {}) }).lean(), true);
+            return trackedWrite(filter, session => model.findOneAndUpdate(scoped, changes, { returnDocument: "after", runValidators: true, session }).lean());
         },
-        deleteOne: (filter: Record<string, unknown>) => withTenantWrite(accountId, session => model.deleteOne(scope(filter), session ? { session } : {}), true),
-        deleteMany: (filter = {}) => withTenantWrite(accountId, session => model.deleteMany(scope(filter), session ? { session } : {}), true),
-        findOneAndDelete: (filter: Record<string, unknown>) => withTenantWrite(accountId, session => model.findOneAndDelete(scope(filter), session ? { session } : {}).lean(), true),
+        deleteOne: (filter: Record<string, unknown>) => trackedWrite(filter, session => model.deleteOne(scope(filter), { session })),
+        deleteMany: (filter = {}) => trackedWrite(filter, session => model.deleteMany(scope(filter), { session })),
+        findOneAndDelete: (filter: Record<string, unknown>) => trackedWrite(filter, session => model.findOneAndDelete(scope(filter), { session }).lean()),
         // Only this fixed pipeline is permitted; atomic toggle cannot alter ownership.
-        toggleCompleted: (id: mongoose.Types.ObjectId) => withTenantWrite(accountId, session => model.findOneAndUpdate(scope({ _id: id }), [{ $set: { completed: { $not: "$completed" } } }], { returnDocument: "after", updatePipeline: true, ...(session ? { session } : {}) }).lean(), true),
+        toggleCompleted: (id: mongoose.Types.ObjectId) => trackedWrite({ _id: id }, session => model.findOneAndUpdate(scope({ _id: id }), [{ $set: { completed: { $not: "$completed" } } }], { returnDocument: "after", updatePipeline: true, ...(session ? { session } : {}) }).lean()),
     };
     return (memoryRepository(model.modelName, accountId) ?? repository) as typeof repository;
 }

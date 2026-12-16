@@ -2,7 +2,7 @@ import mongoose from "mongoose";
 import { Account } from "../models/account.model.ts";
 import { AuthTicket } from "../models/authTicket.model.ts";
 import { OAuthState } from "../models/oauthState.model.ts";
-import { tenantModels } from "./indexes.ts";
+import { tenantModels, syncModels } from "./indexes.ts";
 import { AiRequest, AiWindow } from "./aiUsage.ts";
 import { withTenantWrite } from "./tenantWrite.ts";
 import { measureStorage, storageUsage } from "./storage.ts";
@@ -32,7 +32,7 @@ export async function deleteAccount(accountId: string) {
         if (!fence.matchedCount) throw new PolicyError(401, "SESSION_EXPIRED", "This account is no longer active.");
         const sources = await Account.find({ migratedTo: accountId }).select("_id").session(session);
         const ids = [new mongoose.Types.ObjectId(accountId), ...sources.map(row => row._id)];
-        for (const model of [...tenantModels, AiRequest, AiWindow] as unknown as mongoose.Model<Record<string, unknown>>[]) {
+        for (const model of [...tenantModels, ...syncModels, AiRequest, AiWindow] as unknown as mongoose.Model<Record<string, unknown>>[]) {
             await model.deleteMany({ accountId: { $in: ids } }, { session });
         }
         await AuthTicket.deleteMany({ accountId: { $in: ids } }, { session });

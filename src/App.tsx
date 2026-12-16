@@ -1,3 +1,4 @@
+import { useAssistantAvailability } from "./lib/assistantAvailability.ts";
 import { useMobileLayout } from "./hooks/useMobileLayout.ts";
 import { ErrorNotice } from "./components/reliability/Notifications";
 import { useState, useEffect, useLayoutEffect, useRef, useCallback } from "react";
@@ -25,6 +26,7 @@ function navigateSafely(proceed: () => void) {
 }
 
 const App = () => {
+  const availability=useAssistantAvailability();
   const isAndroidDevice = useMobileLayout();
   const { loading, error, retry, session } = useAuth();
   const [currentView, setCurrentView] = useState<DashboardView>("home");
@@ -261,7 +263,7 @@ const App = () => {
 
   return (
     <div
-      className={`App ${isAndroidDevice ? "is-android" : ""} ${noteOpen ? "is-note-open" : ""}`}
+      className={`App ${availability === "offline" ? "assistant-unavailable" : ""} ${isAndroidDevice ? "is-android" : ""} ${noteOpen ? "is-note-open" : ""}`}
       onTouchStart={handleTouchStart}
       onTouchEnd={handleTouchEnd}
       onTouchCancel={handleTouchCancel}

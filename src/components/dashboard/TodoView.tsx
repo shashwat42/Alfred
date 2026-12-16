@@ -5,6 +5,8 @@ import { ITEMS_PER_PAGE } from "../../hooks/useTasks.ts";
 import "./tasks.css";
 
 export function TodoView({
+    onLoadHistory,
+    historyMode=false,
     visibleTasks,
     taskPage,
     taskPageCount,
@@ -14,6 +16,8 @@ export function TodoView({
     onEditTask,
     totalTasks = visibleTasks.length,
 }: {
+    onLoadHistory?: () => void;
+    historyMode?:boolean;
     visibleTasks: TaskItem[];
     taskPage: number;
     taskPageCount: number;
@@ -26,6 +30,7 @@ export function TodoView({
 }) {
     return (
         <div className="dashboard-list-container task-page-list">
+            {onLoadHistory && <button type="button" className="task-history-button" onClick={onLoadHistory}>{historyMode?"Return to saved tasks":"Load completed-task history (online)"}</button>}
             {visibleTasks.length > 0 ? (
                 <ol className="todo-items-list" aria-label="Tasks" start={taskPage * ITEMS_PER_PAGE + 1}>
                     {visibleTasks.map((item, index) => {

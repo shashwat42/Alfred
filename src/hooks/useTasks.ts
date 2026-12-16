@@ -1,3 +1,5 @@
+import { cloudSyncEnabled, retainEditingRecord } from "../lib/localWorkspace.ts";
+import type { WorkspaceRecord } from "../../Alfred_Backend/src/workspace/data.ts";
 import { confirmAction } from "../lib/confirmAction.ts";
 import { getSession } from "../auth/auth.ts";
 import { useState, useEffect, useCallback, useRef } from "react";
@@ -15,6 +17,8 @@ export function useTasks(accountId: string | undefined) {
     const submission = useRef(false);
     const [isSubmitting, setSubmitting] = useState(false);
     const [task, setTask] = useState<TaskItem[]>([]);
+    const editingSnapshot=useRef<TaskItem|null>(null);
+    const [historyMode,setHistoryMode]=useState(false);
     const [taskPage, setTaskPage] = useState(0);
     const [newTask, setNewTask] = useState("");
     const [newTaskPriority, setNewTaskPriority] = useState<TaskPriority>("normal");
@@ -23,6 +27,7 @@ export function useTasks(accountId: string | undefined) {
     const [editingTaskId, setEditingTaskId] = useState<string | null>(null);
 
     function handleStartNewTask() {
+        editingSnapshot.current=null;
         setEditingTaskId(null);
         setNewTask("");
         setNewTaskPriority("normal");
@@ -31,6 +36,7 @@ export function useTasks(accountId: string | undefined) {
     }
 
     function handleEditTask(item: TaskItem) {
+        editingSnapshot.current=item;
         setEditingTaskId(item._id);
         setNewTask(item.task);
         setNewTaskPriority(item.priority ?? "normal");
@@ -38,10 +44,11 @@ export function useTasks(accountId: string | undefined) {
         setIsTaskDialogOpen(true);
     }
 
+    const loadTaskHistory = () => setHistoryMode(value=>!value);
     const loadTasks = useCallback(async () => run(async () => {
         if (!accountId) return;
         try {
-            const response = await apiFetch("/api/tasks");
+            const response = await apiFetch(historyMode ? "/api/tasks?history=true" : "/api/tasks");
             if (!response.ok) {
                 throw new Error(httpMessage(response.status));
             }
@@ -52,7 +59,7 @@ export function useTasks(accountId: string | undefined) {
             console.error("Could not load tasks:", err);
             throw err;
         }
-    }), [accountId, run]);
+    }), [accountId, run, historyMode]);
 
     useEffect(() => {
         if (!accountId) return;
@@ -82,6 +89,7 @@ export function useTasks(accountId: string | undefined) {
 
         setTaskError("");
         try {
+            if(accountId&&editingTaskId&&editingSnapshot.current)await retainEditingRecord(accountId,"tasks",editingSnapshot.current as unknown as WorkspaceRecord);
             const response = await apiFetch(editingTaskId ? `/api/tasks/${editingTaskId}` : "/api/tasks", {
                 method: editingTaskId ? "PATCH" : "POST",
                 body: JSON.stringify({ task: taskName, priority: newTaskPriority }),
@@ -155,7 +163,8 @@ export function useTasks(accountId: string | undefined) {
 
     async function handleClearAllTasks() {
         if (!accountId || task.length === 0) return;
-        const confirmClear = await confirmAction({ title: "Clear all tasks?", description: "All your tasks will be permanently deleted. You can’t undo this.", item: `${task.length} tasks`, confirmLabel: "Clear all tasks" });
+        const allCloud=cloudSyncEnabled(accountId);
+        const confirmClear = await confirmAction({ title: allCloud ? "Clear all tasks?" : "Clear saved tasks?", description: allCloud ? "All your tasks, including online history, will be permanently deleted. You can’t undo this." : "Tasks saved on this device will be permanently deleted. Unloaded cloud history is kept. You can’t undo this.", item: `${task.length} saved tasks`, confirmLabel: allCloud ? "Clear all tasks" : "Clear saved tasks" });
         if (!confirmClear || getSession()?.account.id !== accountId) return;
 
         try {
@@ -194,5 +203,7 @@ export function useTasks(accountId: string | undefined) {
         handleDeleteTask,
         handleClearAllTasks,
         refreshTasks: loadTasks,
+        loadTaskHistory,
+        historyMode,
     };
 }

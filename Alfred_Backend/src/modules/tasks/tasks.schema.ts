@@ -2,7 +2,7 @@ import { z } from "zod";
 import { objectIdSchema } from "../../middleware/validate.middleware.ts";
 
 export const listTasksSchema = {
-    query: z.object({}).strict(),
+    query: z.object({history:z.literal("true").optional()}).strict(),
 };
 
 export const taskPriorityEnum = z.enum(["urgent", "high", "medium", "normal", "low"]);

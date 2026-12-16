@@ -5,7 +5,7 @@ import { env } from "../../config/env.ts";
 import { accountState, completeOnboarding, deleteAccount, updateAccountPreferences } from "../../security/accountLifecycle.ts";
 import { aiUsage } from "../../security/aiUsage.ts";
 import { z } from "zod";
-import { cloudSnapshot, setCloudStorage, saveCloudProfile, readCloudProfile, workspaceSchema } from "../../security/cloudStorage.ts";
+import { cloudSnapshot, setCloudStorage, setCloudSyncPreference, saveCloudProfile, readCloudProfile, workspaceSchema } from "../../security/cloudStorage.ts";
 import { profileSchema } from "../../workspace/schema.ts";
 import { requireCloudSync } from "../../middleware/cloudStorage.middleware.ts";
 import { defaultPreferences, validPreferences } from "../../workspace/preferences.ts";
@@ -23,6 +23,12 @@ router.get("/", async (req, res) => { res.json({ ...await accountState(req.accou
 router.get("/cloud-sync", async (req, res) => { res.json(await cloudSnapshot(req.accountId!)); });
 // Auth already loaded the account. Preference checks do not enumerate workspace data.
 router.get("/cloud-sync/preference", (req, res) => { res.set("Cache-Control", "no-store").json({ enabled: req.account!.cloudSyncEnabled === true }); });
+router.patch("/cloud-sync/preference", async (req, res) => {
+    const parsed=z.object({enabled:z.boolean()}).strict().safeParse(req.body);
+    if(!parsed.success){res.status(400).json({error:"Choose whether to sync."});return;}
+    await setCloudSyncPreference(req.accountId!,parsed.data.enabled);
+    res.json(parsed.data);
+});
 router.get("/profile", requireCloudSync, async (req, res) => { res.json(await readCloudProfile(req.accountId!)); });
 router.put("/profile", requireCloudSync, async (req, res) => {
     const parsed = profileSchema.safeParse(req.body);

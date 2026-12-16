@@ -30,3 +30,8 @@ createRoot(document.getElementById('root')!).render(
     <WindowSurface surface={surface} />
   </StrictMode>,
 )
+
+// Native builds bundle their app shell. Web installations cache it after the first visit.
+if ('serviceWorker' in navigator && !('__TAURI_INTERNALS__' in window) && !hasAndroidAssistantBridge() && import.meta.env.PROD) {
+  window.addEventListener('load',()=>{void navigator.serviceWorker.register('/sw.js').catch(()=>{});});
+}

@@ -1,77 +1,41 @@
-# Local storage and Cloud Sync
+# Offline-first workspace
 
-New installations keep tasks, notes and schedules in an account-scoped IndexedDB
-workspace on the device. Creating, reading, editing and deleting this content does
-not call the content API or save it in MongoDB Atlas. Reloading the app and signing
-out preserve the device copy. Local storage has no Alfred cloud quota, but remains
-subject to available device/browser storage. Clearing app data or uninstalling can
-remove it. Accounts on the same device have separate workspaces.
+Tasks, notes and schedules always read and write the account-scoped IndexedDB workspace, including when Cloud Sync is enabled. A successful local mutation and its durable outbox entry commit in the same transaction. Device storage is subject to available space and can be removed by uninstalling or clearing application data. No SQLite migration is required for the shared desktop, Android and browser interface.
 
-Settings → **Cloud storage → Cloud Sync** is off by default for each account.
-It is an account-wide preference, shared by devices signed into the same account.
-Clients check it on sign-in, return to the foreground, reconnection and once per
-minute while visible and online. The device flag is only a cached offline copy.
-Preference checks read no workspace content and do not change the server flag.
-Enabling it explicitly merges the device workspace with existing cloud content
-(the newer version of a matching record wins) and uploads it atomically. Cloud
-storage quotas apply to this upload and subsequent cloud writes. A failed upload
-does not enable sync or remove the device copy. When another device already
-enabled the account, joining that account's cloud workspace also merges this
-device's local content. Failed device uploads remain saved separately from the
-cloud read cache; **Sync this device’s saved content** retries them without losing
-local content to later cloud reads. The account remains enabled in this case.
-Cloud mode requires internet for
-changes; successful cloud reads and changes also update the device copy.
+## Synchronization
 
-Turning sync off first downloads and durably saves the cloud workspace, then
-removes the account's cloud tasks, notes, schedules and notification registrations
-in a transaction. A revision fence prevents clearing content changed by another
-device after the download. This affects the whole account's cloud workspace.
-Other devices retain their saved copies and return to local mode when the server
-reports that Cloud Sync is disabled. Existing installations' cloud content is
-preserved until the user enables sync or selects **Move existing cloud data to
-this device**. A preference refresh never turns Cloud Sync off on the server or
-deletes cloud data. Only the device explicitly disabling sync is guaranteed to
-download the final cloud workspace; disconnected devices keep their own caches.
+Cloud Sync is optional and off by default. Enabling it uploads device changes; pausing it leaves both device and cloud content intact. The preference remains account-wide. The old full-snapshot endpoint remains for older-client migration, with tombstone protection; the current app does not use it for ordinary synchronization or disabling Cloud Sync.
 
-Google sign-in copies a guest's local workspace to the signed-in account on the
-same device, preserving the source for recovery; it does not enable the account's
-Cloud Sync preference. If that account already enabled sync elsewhere, its saved
-preference applies on this device too.
-Account deletion removes that account's current device workspace and its linked
-guest recovery copies, as well as its server records. Unrelated signed-out or
-inaccessible guest copies are not erased implicitly.
+Each operation has a UUID retry key, the existing cryptographic 24-hex record ID, and its known server version. Unsent operations for one record can coalesce; a sent operation remains immutable after ambiguous network failures. Definite atomic 4xx rejections can be corrected or deleted with a fresh operation key. A lost response can be retried without duplicating its server effects.
 
-AI still requires the backend and a provider connection. In local mode the current
-workspace accompanies the request, tools operate on request-scoped memory, and the
-result is saved back to the originating device. Content is not persisted to Atlas.
-An account or workspace change during the request prevents stale actions from
-overwriting newer data. AI quota and request-id records remain server-side and do
-not contain message text, audio or workspace content. Provider processing and
-retention remain separate from Alfred's persistence choice.
+Sync uploads pending operations in batches bounded by both count (100) and encoded size (6 MB) and incrementally downloads a monotonic per-account change feed. Account-scoped receipts deduplicate retries. Content, receipts, versions and tombstones commit in one MongoDB transaction. Initial legacy-data indexing is also bounded to 200 records per transaction. Changes enter the same feed from ordinary CRUD, assistant tools, bulk deletes, legacy snapshot migration and guest-account migration.
 
-Cloud reminder delivery, including Android background alarms and push, requires
-Cloud Sync. Local mode does not register notification devices or upload reminder
-preferences. The settings explain this limitation instead of silently uploading
-schedules. Desktop and Android assistant documents share their device's account
-workspace; cross-document invalidation refreshes foreground lists.
+Device acknowledgements, pulled changes and the pull cursor commit atomically. Pending local edits cannot be overwritten by downloaded rows, including online history responses. Coalesced edits retain the version of the content the user saw. An interrupted initial download keeps previously saved records until the full bootstrap reconciliation completes. A cross-document renewable lease coordinates foreground app/overlay documents; abandoned leases expire. Content revisions are distinct from sync bookkeeping revisions.
 
-Atlas still holds account/Google or guest identifiers, session/security state,
-onboarding and the Cloud Sync flag, and AI usage metadata needed for sign-in and
-quota enforcement. New Google accounts no longer persist name, email or picture
-fields. Older profile metadata is not silently purged. “Cloud storage” labels refer
-to the existing content quota; this is not a claim that the entire Atlas database
-contains only a single account-ID field.
+Sync runs on app open, reconnection, returning to the foreground, visible periodic checks, shortly after edits, and manual refresh. Only a complete successful drain/pull advances the last-synced time. The header shows pending changes, pause state, errors and sign-in recovery. A failed upload does not undo a local save or remove its outbox entry.
 
-Beta 6 adds an editable account name and profile photo in Settings. Google name
-and photo arrive through a short-lived sign-in ticket whose profile fields are
-cleared on consumption. Guests default to Guest. Custom profiles remain in the
-device workspace until Cloud Sync is enabled; cloud profiles count toward the
-same storage quota and are downloaded before cloud opt-out. Uploaded photos are
-cropped and resized on the device and kept out of local AI workspace requests.
+## Deletions and conflicts
 
-Validate with `MODE=development`: `npm test`, `npm run lint`,
-`npm --prefix Alfred_Backend run check`, `npm --prefix Alfred_Backend test`,
-`node scripts/verify-storage-ui.ts` and `npm run build:development`.
-Integration tests use temporary MongoDB replica sets, fake IndexedDB and stub
-providers, never the normal application database.
+Server-arrival order wins task and event edits. Durable deletion markers prevent stale offline edits from recreating deleted originals. Notes preserve conflicting incoming writing as separate conflict copies. A stale deletion encountering newer note writing keeps the newer original, rather than allocating a copy that could make deletion fail at the storage quota. The app reports preserved note conflicts. Opening a note only changes local viewing metadata and does not enqueue its full content.
+
+Cloud accounting applies to content/conflict copies. Operational receipts contain compact identifiers and acknowledgement metadata, not a permanent copy of every note edit. Account deletion clears operational sync metadata, and guest migration carries deletion markers and pending device intents without changing the user's cloud-storage choice.
+
+## Cache and history
+
+After sync, the ordinary device cache keeps open tasks, all notes and events from 30 days before today through 90 days ahead. Pending edits/deletions are never evicted. Explicitly loaded online history gets a temporary cache lease, and open task/event editors retain their source snapshot when saving. Cache eviction never deletes server history.
+
+The task page can load completed-task history online and return to saved tasks. Calendar and Timeline fetch dates outside the normal window online. Such history cannot be newly fetched offline. When Cloud Sync is paused, local unsent content is preserved even outside the normal window.
+
+When Cloud Sync is paused, clear actions explicitly describe saved device content; unloaded cloud history is kept. Cloud-enabled “clear all” first synchronizes and hydrates the requested history, then queues deletion markers for those specific IDs. It does not delete records created later on another device. Clearing all cloud history requires a connection; individual saved records remain editable/deletable offline.
+
+## Assistant and connectivity
+
+The assistant, first-time account creation/sign-in and uncached history require the backend. Readiness uses the backend `/ready` response, not Wi-Fi status alone. Offline status grays the header logos without covering the workspace. Only the Assistant section shows the compact connection notice.
+
+Cloud-backed assistant requests drain pending device changes first and synchronize again after the assistant response. Local-only requests send the current device workspace for request-scoped processing and apply the returned changes only if device content has not changed concurrently; those changes also enter the outbox for a future opt-in. Sync metadata updates alone do not invalidate a local assistant request.
+
+Saved identity remains available for local access during expiration and outages. The queue stays account-scoped until sign-in recovers. Explicit sign-out, device revocation and account deletion remain distinct security actions. Profile/preferences retain their separate cloud reconciliation paths; profiles are not silently uploaded before opt-in.
+
+## Browser application shell
+
+Production web builds generate a service worker that precaches public application assets and the root document after an initial online visit. API responses, authentication flows, workspace data and audio are never stored in the service-worker cache. Native builds already bundle their application files. Normal worker activation preserves existing open tabs until an update can activate safely.

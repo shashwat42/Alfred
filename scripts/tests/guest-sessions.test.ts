@@ -37,7 +37,7 @@ test("parallel unauthorized requests share guest renewal and retry once with the
     return new Headers(init?.headers).get("Authorization") === "Bearer renewed-token" ? Response.json([]) : Response.json({}, { status: 401 });
   };
   try {
-    const responses = await Promise.all([apiFetch("/api/tasks"), apiFetch("/api/notes")]);
+    const responses = await Promise.all([apiFetch("/api/account"), apiFetch("/api/account/preferences")]);
     assert.ok(responses.every(response => response.ok)); assert.equal(renewals, 1); assert.equal(creates, 0);
     assert.equal(getSession()?.account.id, guest.account.id);
   } finally { globalThis.fetch = originalFetch; values.clear(); }
@@ -46,7 +46,7 @@ test("unrecoverable credentials remain saved and unauthorized requests cannot lo
   saveGuest(); const calls: string[] = [];
   globalThis.fetch = async url => { calls.push(String(url)); return Response.json({}, { status: 401 }); };
   try {
-    assert.equal((await apiFetch("/api/tasks")).status, 401); assert.equal(calls.length, 2);
+    assert.equal((await apiFetch("/api/account")).status, 401); assert.equal(calls.length, 2);
     assert.equal(getSession()?.token, guest.token); assert.ok(calls.every(url => !url.endsWith("/auth/guest")));
   } finally { globalThis.fetch = originalFetch; values.clear(); }
 });
@@ -62,7 +62,7 @@ test("explicit guest continuation preserves the old credential and failed creati
 });
 test("backend outages preserve existing credentials without starting another account", async () => {
   saveGuest(); globalThis.fetch = async () => Response.json({}, { status: 503 });
-  try { await assert.rejects(restoreAuthSession(guest), /temporarily unavailable/); assert.equal(getSession()?.token, guest.token); }
+  try { assert.equal((await restoreAuthSession(guest)).account.id,guest.account.id); assert.equal(getSession()?.token, guest.token); }
   finally { globalThis.fetch = originalFetch; values.clear(); }
 });
 test("late guest renewal cannot overwrite an account switch", async () => {

@@ -1,3 +1,4 @@
+import { emptySyncResponse } from "../test-fixtures/empty-sync.ts";
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { apiFetch } from "../../src/lib/api.ts";
@@ -122,6 +123,7 @@ test("assistant requests keep expired account sessions instead of provisioning a
   values.set(AUTH_STORAGE_KEY, JSON.stringify({ token: "unit-test-token", account: { id: "account-a", type: "user" } }));
   let calls = 0;
   globalThis.fetch = async (_url, init) => {
+    const sync=emptySyncResponse(_url,init);if(sync)return sync;
     calls++;
     assert.equal(new Headers(init?.headers).get("Authorization"), "Bearer unit-test-token");
     return new Response("{}", { status: 401 });
@@ -180,7 +182,7 @@ test("an empty successful AI response becomes a retryable failure", async () => 
   const originalFetch = globalThis.fetch;
   values.set("alfred_cloud_sync_account-a", "true");
   values.set(AUTH_STORAGE_KEY, JSON.stringify({ token: "unit-test-token", account: { id: "account-a", type: "user" } }));
-  globalThis.fetch = async () => Response.json({ message: { role: "assistant", content: "  " } });
+  globalThis.fetch = async (url,init) => emptySyncResponse(url,init) ?? Response.json({ message: { role: "assistant", content: "  " } });
   try { await assert.rejects(sendChatMessage([{ role: "user", content: "hello" }]), /empty response/i); }
   finally { globalThis.fetch = originalFetch; values.clear(); }
 });
@@ -196,7 +198,7 @@ test("expired app sessions never downgrade to a new guest", async () => {
     return new Response("{}", { status: 401 });
   };
   try {
-    assert.equal((await apiFetch("/api/tasks")).status, 401);
+    assert.equal((await apiFetch("/api/account")).status, 401);
     assert.equal(calls, 2);
     assert.equal(getSession()?.account.id, "old-account");
   } finally { globalThis.fetch = originalFetch; values.clear(); }
@@ -209,6 +211,7 @@ test("voice upload uses the exact Blob and retains earlier audio for follow-up t
   const recording = decodeNativeSpeech(btoa(String.fromCharCode(0, 128, 0, 0, 255, 127)), 16000);
   let calls = 0;
   globalThis.fetch = async (url, init) => {
+    const sync=emptySyncResponse(url,init);if(sync)return sync;
     calls++;
     assert.ok(String(url).endsWith("/api/ai/chat/audio"));
     assert.ok(init?.body instanceof FormData);

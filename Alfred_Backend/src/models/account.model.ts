@@ -15,6 +15,9 @@ export interface IAccount {
     revokedDeviceSessions?: Array<{ hash: string; expiresAt: Date }>;
     migratedTo?: mongoose.Types.ObjectId;
     guestWriteVersion?: number;
+    syncVersion?: number;
+    syncInitialized?: boolean;
+    syncBootstrap?: {kind:number;after:string};
     storageBytes?: number;
     cloudSyncEnabled?: boolean;
     onboardingCompleted?: boolean;
@@ -34,6 +37,9 @@ const accountSchema = new Schema<IAccount>(
         revokedDeviceSessions: { type: [{ _id: false, hash: String, expiresAt: Date }], default: undefined },
         migratedTo: { type: Schema.Types.ObjectId, ref: "Account" },
         guestWriteVersion: { type: Number, default: 0 },
+        syncVersion: { type: Number, default: 0 },
+        syncInitialized: { type: Boolean, default: false },
+        syncBootstrap: { kind: {type:Number,default:0}, after:{type:String,default:""} },
         storageBytes: { type: Number, default: 0 },
         cloudSyncEnabled: { type: Boolean, default: false },
         onboardingCompleted: { type: Boolean, default: false },

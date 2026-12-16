@@ -1,3 +1,5 @@
+import { cloudSyncEnabled } from "../../lib/localWorkspace.ts";
+import { WorkspaceSyncStatus } from "./WorkspaceSyncStatus.tsx";
 import { memo, useState, type Dispatch, type SetStateAction } from "react";
 import { useMobileLayout } from "../../hooks/useMobileLayout.ts";
 import { RefreshCw, Plus, ArrowLeft, CalendarClock, CalendarDays, Trash2 } from "lucide-react";
@@ -7,6 +9,8 @@ import { StructuredDialog } from "../dialogs/StructuredDialog.tsx";
 import type { DashboardView, TaskItem } from "../../types/dashboard.ts";
 
 function DashboardHeaderComponent({
+    accountId,
+    onRecoverSession,
     homeName = "there",
     showScheduleTimeline = false,
     onToggleScheduleTimeline,
@@ -39,6 +43,8 @@ function DashboardHeaderComponent({
     onAddSchedule,
     onAddNote,
 }: {
+    accountId?: string;
+    onRecoverSession?: () => void;
     homeName?: string;
     showScheduleTimeline?: boolean;
     onToggleScheduleTimeline?: () => void;
@@ -118,12 +124,13 @@ function DashboardHeaderComponent({
                     if (onAddSchedule) { onAddSchedule(); return; }
                     setScheduleError(""); setNewScheduleDate(scheduleDate); setIsScheduleDialogOpen(true);
                 }}><Plus size={20} aria-hidden="true" /><span>Add event</span></button>}
-                {isTasksView && <button type="button" className="section-header-button section-header-clear" aria-label="Clear all tasks" title="Clear all tasks" onClick={handleClearAllTasks} disabled={activeTasks.length === 0}><Trash2 size={20} aria-hidden="true" /></button>}
+                {isTasksView && <button type="button" className="section-header-button section-header-clear" aria-label={accountId&&!cloudSyncEnabled(accountId)?"Clear saved tasks":"Clear all tasks"} title={accountId&&!cloudSyncEnabled(accountId)?"Clear saved tasks":"Clear all tasks"} onClick={handleClearAllTasks} disabled={activeTasks.length === 0}><Trash2 size={20} aria-hidden="true" /></button>}
                 {activeView === "schedule" && <button type="button" className="section-header-button section-header-clear" aria-label="Clear schedule" title="Clear schedule" aria-haspopup="dialog" aria-expanded={clearOptionsOpen} disabled={isScheduleClearing} onClick={() => setClearOptionsOpen(true)}><Trash2 size={20} aria-hidden="true" /></button>}
                 {(activeView === "notes" || activeView === "mails") && onAddNote && <button type="button" className="section-header-button section-header-add section-add-trigger" aria-label="Add note" onClick={onAddNote}><Plus size={20} aria-hidden="true" /><span>Add note</span></button>}
                 {refreshButton}
                 </HeaderActions>
                 </div>
+                <WorkspaceSyncStatus accountId={accountId} onSignIn={onRecoverSession} />
                 </div>
             </div>
 
@@ -140,7 +147,7 @@ function DashboardHeaderComponent({
             {activeView === "schedule" && clearOptionsOpen && <StructuredDialog title="Clear schedule" description="Choose which events to clear. You’ll confirm before anything is deleted." onClose={() => setClearOptionsOpen(false)} className="schedule-clear-options-dialog">
                 <div className="schedule-clear-options">
                     <button type="button" disabled={isScheduleClearing || !hasScheduleForDate} onClick={() => { setClearOptionsOpen(false); onClearScheduleDay(); }}><CalendarDays size={20} aria-hidden="true" /><span><strong>Clear day</strong><small>{scheduleSelectedDate.toLocaleDateString(undefined, { weekday: "short", month: "short", day: "numeric" })}</small></span></button>
-                    <button type="button" disabled={isScheduleClearing} onClick={() => { setClearOptionsOpen(false); onClearScheduleAll(); }}><Trash2 size={20} aria-hidden="true" /><span><strong>Clear all dates</strong><small>All scheduled events</small></span></button>
+                    <button type="button" disabled={isScheduleClearing} onClick={() => { setClearOptionsOpen(false); onClearScheduleAll(); }}><Trash2 size={20} aria-hidden="true" /><span><strong>{accountId&&!cloudSyncEnabled(accountId)?"Clear saved dates":"Clear all dates"}</strong><small>{accountId&&!cloudSyncEnabled(accountId)?"Events saved on this device":"All scheduled events"}</small></span></button>
                 </div>
             </StructuredDialog>}
             {activeView === "schedule" && (

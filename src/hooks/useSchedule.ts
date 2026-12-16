@@ -1,3 +1,5 @@
+import { retainEditingRecord } from "../lib/localWorkspace.ts";
+import type { WorkspaceRecord } from "../../Alfred_Backend/src/workspace/data.ts";
 import type { FormEvent } from "react";
 import { useLoadState } from "./useLoadState";
 import { httpMessage } from "../lib/requestError";
@@ -125,7 +127,10 @@ export function useSchedule(accountId: string | undefined, todayDateStr: string)
         const generation = loadGeneration.current;
         try {
             const data = await fetchSchedule(`/api/schedule?date=${scheduleDate}`, accountId!);
-            if (generation === loadGeneration.current) setTimelineSchedule(data);
+            if (generation === loadGeneration.current) {
+                setTimelineSchedule(data);
+                setAllSchedules(curr=>({accountId:accountId!,items:[...(curr && curr.accountId===accountId?curr.items:[]).filter(item=>item.date!==scheduleDate),...data]}));
+            }
         } catch (error) {
             console.error("Could not load timeline schedule:", error);
             throw error;
@@ -171,7 +176,10 @@ export function useSchedule(accountId: string | undefined, todayDateStr: string)
             const generation = loadGeneration.current;
             try {
                 const data = await run(() => fetchSchedule(`/api/schedule?date=${scheduleDate}`, accountId!));
-                if (isMounted && generation === loadGeneration.current) setTimelineSchedule(data);
+                if (isMounted && generation === loadGeneration.current) {
+                    setTimelineSchedule(data);
+                    setAllSchedules(curr=>({accountId:accountId!,items:[...(curr && curr.accountId===accountId?curr.items:[]).filter(item=>item.date!==scheduleDate),...data]}));
+                }
             } catch (error) {
                 console.error("Could not load timeline schedule:", error);
             }
@@ -238,6 +246,7 @@ export function useSchedule(accountId: string | undefined, todayDateStr: string)
 
         setScheduleError("");
         try {
+            if(accountId&&editingSchedule)await retainEditingRecord(accountId,"schedule",editingSchedule as unknown as WorkspaceRecord);
             const response = await apiFetch(editingSchedule ? `/api/schedule/${editingSchedule._id}` : "/api/schedule", {
                 method: editingSchedule ? "PATCH" : "POST",
                 body: JSON.stringify({ schedule: { time, topic, date: newScheduleDate, endTime: newScheduleEndTime.trim(), description: newScheduleDescription.trim() } }),

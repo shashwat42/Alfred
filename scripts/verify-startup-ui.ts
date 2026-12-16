@@ -20,6 +20,7 @@ let nextGuest = guest;
 globalThis.fetch = async url => {
   const path = new URL(String(url)).pathname;
   requests.push(path);
+  if (path === "/ready") return Response.json({status:"ok"});
   if (path === "/health") return Response.json({ mode: "development" });
   if (path === "/auth/guest") return Response.json(nextGuest);
   if (path === "/auth/session") return sessionExpired ? Response.json({ error: "Expired credential" }, { status: 401 }) : Response.json(guest);
@@ -107,45 +108,17 @@ try {
   assert.equal(main().querySelector("[data-active-account]")!.getAttribute("data-active-account"), nextGuest.account.id);
   assert.match(document.getElementById("overlay")!.textContent!, /Overlay ready/);
 
-  // Recovery must survive the auth-change event emitted before a guest choice
-  // is confirmed, rather than briefly routing through the first-run welcome.
-  await unmount(); localStorage.clear(); sessionExpired = true;
-  const expiredUser = { token: "expired-user-token", account: { id: "expired-user", type: "user" } };
-  auth.setSession(expiredUser);
-  await mount();
-  assert.match(main().textContent!, /Your session has expired/);
-  await act(async () => { choice("Login Again").click(); });
-  await act(async () => { choice("Continue with Google").click(); await settle(); });
-  assert.match(main().textContent!, /Welcome back to Alfred/);
-  assert.match(main().textContent!, /Google unavailable/);
-  assert.equal(main().querySelector(".welcome-screen"), null);
-  await act(async () => { auth.setSession(nextGuest); });
-  assert.match(main().textContent!, /Welcome back to Alfred/);
-  assert.equal(main().querySelector(".welcome-screen"), null, "An unconfirmed recovery session must not reopen welcome");
-  await act(async () => { auth.confirmGuestAccount(nextGuest); auth.dispatchAuthChange(nextGuest); await settle(); });
-  assert.equal(main().querySelector(".recovery-screen"), null);
-  assert.equal(main().querySelector(".welcome-screen"), null);
-  assert.equal(main().querySelector("[data-active-account]")!.getAttribute("data-active-account"), nextGuest.account.id);
-
-  await unmount(); localStorage.clear(); auth.setSession(expiredUser);
-  await mount();
-  await act(async () => { choice("Login Again").click(); });
-  await act(async () => { choice("Continue as guest").click(); await settle(); });
-  assert.equal(main().querySelector(".welcome-screen"), null);
-  assert.equal(main().querySelector(".recovery-screen"), null);
-  assert.equal(main().querySelector("[data-active-account]")!.getAttribute("data-active-account"), nextGuest.account.id);
-
-  await unmount(); localStorage.clear(); auth.setSession(expiredUser);
-  await mount();
-  await act(async () => { choice("Login Again").click(); });
-  // Clearing the recovery error to start Google must keep the same login step.
-  await act(async () => { window.dispatchEvent(new CustomEvent(auth.AUTH_CHANGE_EVENT, { detail: null })); });
-  assert.match(main().textContent!, /Welcome back to Alfred/);
-  assert.equal(main().querySelector(".welcome-screen"), null);
-  await act(async () => { auth.setSession({ token: "recovered-google", account: { id: "recovered-user", type: "user" } }); await settle(); });
-  assert.equal(main().querySelector(".welcome-screen"), null);
-  assert.equal(main().querySelector(".recovery-screen"), null);
-  assert.equal(main().querySelector("[data-active-account]")!.getAttribute("data-active-account"), "recovered-user");
+  // Expired credentials preserve the saved device workspace and never force a recovery screen.
+  await unmount(); localStorage.clear(); sessionExpired=true;
+  const expiredUser={token:'expired-user-token',account:{id:'expired-user',type:'user'}};
+  auth.setSession(expiredUser);await mount();
+  assert.equal(main().querySelector('.recovery-screen'),null);
+  assert.equal(main().querySelector('[data-active-account]')!.getAttribute('data-active-account'),expiredUser.account.id);
+  await act(async()=>window.dispatchEvent(new CustomEvent(auth.AUTH_INVALID_EVENT,{detail:'Session needs renewal'})));
+  assert.equal(main().querySelector('.recovery-screen'),null,'Authentication recovery never blocks saved local data');
+  await act(async()=>auth.clearRevokedSession(expiredUser.token));await act(settle);
+  assert.equal(auth.getSession(),null,'Explicit device revocation still ends the session');
+  assert.ok(main().querySelector('.welcome-screen'),'A revoked device needs an explicit account choice');
   console.log("PASS: startup choice, guest reload/recovery, Google sign-in and fresh guest logout across main/overlay.");
 } finally {
   await act(async () => { roots.forEach(root => root.unmount()); });

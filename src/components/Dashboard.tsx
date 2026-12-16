@@ -1,3 +1,4 @@
+import { cloudSyncEnabled } from "../lib/localWorkspace.ts";
 import { QuickCapture } from "./dashboard/QuickCapture.tsx";
 import { useMobileLayout } from "../hooks/useMobileLayout.ts";
 import { useEffect, useState, useCallback, useMemo, useRef } from "react";
@@ -36,7 +37,7 @@ interface DashboardProps {
 }
 
 export default function Dashboard({ currentView = "home", onViewChange }: DashboardProps) {
-    const { session } = useAuth();
+    const { session, loginWithGoogle } = useAuth();
     const profile = useAccountProfile(session);
     const accountId = session?.account?.id;
     const [localView, setLocalView] = useState<DashboardView>(currentView);
@@ -97,6 +98,8 @@ export default function Dashboard({ currentView = "home", onViewChange }: Dashbo
         handleDeleteTask,
         handleClearAllTasks,
         refreshTasks,
+        loadTaskHistory,
+        historyMode: taskHistoryMode,
         isLoading: tasksLoading, loadError: tasksLoadError, hasLoaded: tasksLoaded,
         isSubmitting: taskSubmitting,
     } = useTasks(accountId);
@@ -343,6 +346,8 @@ export default function Dashboard({ currentView = "home", onViewChange }: Dashbo
                     <div className={`dashboard-main-card is-view-${activeView} ${["workspace", "schedule", "notes", "mails", "tasks", "todo", "settings"].includes(activeView) ? "is-section-workspace" : ""} ${isAbsorbing ? "is-absorbing" : isExpanding ? "is-expanding" : ""}`}>
                 <div className="dashboard-content-area">
                     <DashboardHeader
+                        accountId={accountId}
+                        onRecoverSession={()=>void loginWithGoogle?.()}
                         homeName={profile.name}
                         showScheduleTimeline={showScheduleTimeline}
                         onToggleScheduleTimeline={() => setShowScheduleTimeline(value => !value)}
@@ -431,6 +436,8 @@ export default function Dashboard({ currentView = "home", onViewChange }: Dashbo
                     {(activeView === "tasks" || activeView === "todo") && tasksLoaded && (!tasksLoadError || activeTasks.length > 0) && (
                         <TodoView
                             showEmptyArt={showEmptyArt}
+                            historyMode={taskHistoryMode}
+                            onLoadHistory={loadTaskHistory}
                             visibleTasks={visibleTasks}
                             totalTasks={activeTasks.length}
                             taskPage={taskPage}
@@ -475,8 +482,8 @@ export default function Dashboard({ currentView = "home", onViewChange }: Dashbo
             )}
 
             {eventDetails && <ScheduleEventDetails item={eventDetails.item} anchor={eventDetails.anchor} onClose={closeEventDetails} onEdit={handleEditSchedule} onDelete={handleDeleteSchedule} />}
-            {clearScheduleScope && <Modal destructive title={clearScheduleScope === "all" ? "Clear all schedule dates?" : "Clear this day’s schedule?"} onClose={() => { if (!scheduleClearing) setClearScheduleScope(null); }}>
-                <p>{clearScheduleScope === "all" ? "This permanently deletes every event in your schedule, across all dates." : `This permanently deletes all your events on ${clearScheduleScope}. Other dates are kept.`} This cannot be undone.</p>
+            {clearScheduleScope && <Modal destructive title={clearScheduleScope === "all" ? (accountId&&!cloudSyncEnabled(accountId)?"Clear saved schedule dates?":"Clear all schedule dates?") : "Clear this day’s schedule?"} onClose={() => { if (!scheduleClearing) setClearScheduleScope(null); }}>
+                <p>{clearScheduleScope === "all" ? (accountId&&!cloudSyncEnabled(accountId)?"This permanently deletes events saved on this device. Unloaded cloud history is kept.":"This permanently deletes every event in your schedule, across all dates.") : `This permanently deletes all your events on ${clearScheduleScope}. Other dates are kept.`} This cannot be undone.</p>
                 <div className="schedule-clear-confirm-actions"><button type="button" disabled={scheduleClearing} onClick={() => setClearScheduleScope(null)}>Cancel</button><button type="button" className="danger" disabled={scheduleClearing} onClick={async () => { if (await handleClearSchedules(clearScheduleScope === "all" ? "all" : "date", clearScheduleScope === "all" ? undefined : clearScheduleScope)) setClearScheduleScope(null); }}>{scheduleClearing ? "Clearing…" : clearScheduleScope === "all" ? "Clear all dates" : "Clear day"}</button></div>
             </Modal>}
             {isCalendarOpen && (

@@ -1,3 +1,4 @@
+import { SyncRecord, SyncReceipt } from "../modules/sync/models.ts";
 import { Account } from "../models/account.model.ts";
 import { CloudProfile } from "../models/profile.model.ts";
 import { OAuthState } from "../models/oauthState.model.ts";
@@ -9,6 +10,7 @@ import { NotificationSettings, NotificationDevice, NotificationDelivery } from "
 import mongoose from "mongoose";
 import { AiRequest, AiWindow } from "./aiUsage.ts";
 
+export const syncModels = [SyncRecord, SyncReceipt];
 export const tenantModels = [Task, Note, Schedule, CloudProfile, NotificationSettings, NotificationDevice, NotificationDelivery];
 
 export async function requireTransactionTopology() {
@@ -21,7 +23,7 @@ export async function requireTransactionTopology() {
 // Explicit deployment/startup system operation, never a tenant API. Additive only:
 // do not syncIndexes() or drop indexes that may be required by older deployments.
 export async function initializeSecurityIndexes() {
-    for (const model of [Account, OAuthState, AuthTicket, AiRequest, AiWindow, ...tenantModels]) {
+    for (const model of [Account, OAuthState, AuthTicket, AiRequest, AiWindow, ...tenantModels, ...syncModels]) {
         await model.createIndexes();
     }
 }

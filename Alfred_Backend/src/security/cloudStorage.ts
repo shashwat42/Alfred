@@ -1,3 +1,5 @@
+import { SyncRecord } from "../modules/sync/models.ts";
+import { recordChange } from "../modules/sync/changes.ts";
 import mongoose from "mongoose";
 import { workspaceSchema } from "../workspace/schema.ts";
 export { workspaceSchema };
@@ -38,10 +40,17 @@ export async function setCloudStorage(accountId: string, enabled: boolean, expec
       if (profile) await CloudProfile.findOneAndUpdate({ accountId }, { $set: profile }, { upsert: true, runValidators: true, session: session!, timestamps: false });
       for (const kind of ["tasks", "notes", "schedule"] as const) {
         const model = models[kind] as unknown as mongoose.Model<Record<string, unknown>>;
+        const previous = await model.find({ accountId, guestId: { $exists: false } }).session(session!).lean();
         await model.deleteMany({ accountId, guestId: { $exists: false } }, { session: session! });
-        for (const row of data![kind]) await model.create([{ ...row, accountId }], { session: session!, timestamps: false });
+        for (const row of previous) if (!data![kind].some(next => next._id === String(row._id))) await recordChange(accountId, kind, String(row._id), null, session!);
+        for (const row of data![kind]) {
+          if(await SyncRecord.exists({accountId,kind,recordId:row._id,deleted:true}).session(session!))continue;
+          await model.create([{ ...row, accountId }], { session: session!, timestamps: false });
+          await recordChange(accountId, kind, row._id, row, session!);
+        }
       }
     } else {
+      for (const kind of ['tasks','notes','schedule'] as const) for (const row of await (models[kind] as unknown as mongoose.Model<Record<string,unknown>>).find({accountId}).session(session!).lean()) await recordChange(accountId,kind,String(row._id),null,session!);
       for (const model of tenantModels as unknown as mongoose.Model<Record<string, unknown>>[]) await model.deleteMany({ accountId }, { session: session! });
     }
     await Account.updateOne({ _id: accountId }, { $set: { cloudSyncEnabled: enabled } }, { session: session! });
@@ -58,4 +67,9 @@ export async function saveCloudProfile(accountId: string, profile: AccountProfil
 export async function readCloudProfile(accountId: string) {
   const profile = await tenantRepository(CloudProfile, accountId).findOne();
   return profile ? { ...(profile.name ? { name: profile.name } : {}), ...(profile.picture !== undefined ? { picture: profile.picture } : {}), updatedAt: profile.updatedAt.toISOString() } : null;
+}
+
+/** Preference changes pause/resume replication without removing cloud history. */
+export async function setCloudSyncPreference(accountId:string,enabled:boolean){
+  await withTenantWrite(accountId,session=>Account.updateOne({_id:accountId},{$set:{cloudSyncEnabled:enabled}},{session:session!}));
 }

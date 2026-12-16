@@ -23,8 +23,8 @@ import {
 import { AuthContext } from "./authContext.ts";
 
 export function AuthProvider({ children }: { children: React.ReactNode }) {
-  const [session, setSession] = useState<AuthSession | null>(null);
-  const [loading, setLoading] = useState<boolean>(true);
+  const [session, setSession] = useState<AuthSession | null>(getSession);
+  const [loading, setLoading] = useState<boolean>(() => !getSession());
   const [error, setError] = useState<string | null>(null);
   const [confirmedGuestId, setConfirmedGuestId] = useState(confirmedGuestAccount);
   // Incrementing this counter re-triggers the auth init effect.
@@ -65,12 +65,13 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       .catch((err: unknown) => {
         if (!cancelled) {
           console.error("Authentication initialization failed:", err);
-          setSession(null);
-          setError(
+          const saved=getSession();
+          setSession(saved);
+          setError(saved ? null : (
             err instanceof Error
               ? err.message
               : "Failed to initialize authentication session."
-          );
+          ));
           setLoading(false);
         }
       });
@@ -93,7 +94,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     };
     window.addEventListener("storage", handleStorage);
     const handleInvalidSession = (event: Event) => {
-      if (!cancelled) { setError((event as CustomEvent<string>).detail); setLoading(false); }
+      if (!cancelled) { if(!getSession())setError((event as CustomEvent<string>).detail); setLoading(false); }
     };
     window.addEventListener(AUTH_INVALID_EVENT, handleInvalidSession);
 

@@ -1,3 +1,5 @@
+import { syncWorkspace } from "../lib/workspaceSync.ts";
+import { cloudSyncEnabled } from "../lib/localWorkspace.ts";
 import { useState, useEffect, useRef, useCallback } from "react";
 import { loadAccountProfile, PROFILE_CHANGED_EVENT } from "../lib/accountProfile.ts";
 import { syncAccountPreferences } from "../lib/accountPreferences.ts";
@@ -72,6 +74,7 @@ export function useDashboardAutoRefresh({
 
         const promise = (async () => {
             try {
+                if(cloudSyncEnabled(accountId) && navigator.onLine!==false) {try{await syncWorkspace(accountId);}catch{/* Sync status exposes queued errors; local refresh must still work. */}}
                 window.dispatchEvent(new Event("alfred:refresh-account"));
                 // Execute all datasets in parallel using existing hook refresh mechanisms
                 await Promise.all([

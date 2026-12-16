@@ -1,3 +1,4 @@
+import syncRouter from "./src/modules/sync/routes.ts";
 import express from "express";
 import accountRouter from "./src/modules/auth/account.routes.ts";
 import { sendPolicyError } from "./src/security/errors.ts";
@@ -39,11 +40,13 @@ app.get("/auth/google/callback", (req, res, next) => {
 app.use("/api/account/cloud-sync", express.json({ limit: "12mb" }));
 app.use("/api/account/profile", express.json({ limit: "400kb" }));
 app.use("/api/ai/chat", express.json({ limit: "12mb" }));
+app.use("/api/sync", express.json({ limit: "8mb" }));
 app.use(express.json());
 app.use("/auth", authRouter);
 app.use("/api", apiRateLimiter);
 app.post("/api/presence", authMiddleware, (_req, res) => { res.sendStatus(204); });
 app.use("/api/account", accountRouter);
+app.use("/api/sync", syncRouter);
 app.use("/api/schedule", scheduleRouter);
 app.use("/api/tasks", taskRouter);
 app.use("/api/notes", notesRouter);

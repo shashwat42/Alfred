@@ -1,3 +1,6 @@
+import { syncWorkspace } from "./workspaceSync.ts";
+import { enqueueDiff } from "./workspaceOutbox.ts";
+import { LOCAL_WORKSPACE_EDIT_EVENT } from "./localWorkspace.ts";
 import type { RecordingResult } from "../types/audio.ts";
 import { MAX_AUDIO_BYTES } from "./audio.ts";
 import { apiFetch } from "./api.ts";
@@ -127,8 +130,12 @@ export async function sendChatMessage(
   signal?: AbortSignal,
   options?: { preserveAccount?: boolean; expectedAccountId?: string; recording?: RecordingResult; requestId?: string }
 ): Promise<ChatCompletionResponse> {
+  if(navigator.onLine===false)throw new Error("Assistant is offline. Your message is preserved.");
   const wireMessages = messages.map(({ role, content }) => ({ role, content }));
   const accountId = options?.expectedAccountId ?? getSession()?.account.id;
+  if(accountId && cloudSyncEnabled(accountId)) {
+    do { await syncWorkspace(accountId); } while((await readLocalWorkspace(accountId)).sync?.outbox.length);
+  }
   const local = accountId && !cloudSyncEnabled(accountId) ? await readLocalWorkspace(accountId) : null;
   const context = { timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC", messages: wireMessages, ...(local ? { localWorkspace: local.data } : {}) };
   let body: BodyInit = JSON.stringify(context);
@@ -195,9 +202,13 @@ export async function sendChatMessage(
     if (!result.localWorkspace) throw new Error("The server needs an update to support local storage. No cloud content was saved.");
     await updateLocalWorkspace(accountId, workspace => {
       if (getSession()?.account.id !== accountId || cloudSyncEnabled(accountId)) throw new Error("Storage or account changed. The assistant changes were not saved.");
-      if (workspace.revision !== local.revision) throw new Error("Your workspace changed during this request. The assistant changes were not saved; please retry.");
+      if ((workspace.contentRevision ?? 0) !== (local.contentRevision ?? 0)) throw new Error("Your workspace changed during this request. The assistant changes were not saved; please retry.");
+      const before=structuredClone(workspace.data);
       workspace.data = result.localWorkspace!;
+      enqueueDiff(workspace,before,false);
     });
   }
+  if(local)window.dispatchEvent(new Event(LOCAL_WORKSPACE_EDIT_EVENT));
+  else if(accountId && cloudSyncEnabled(accountId))await syncWorkspace(accountId);
   return result;
 }

@@ -1,3 +1,5 @@
+import { useAssistantAvailability } from "../lib/assistantAvailability.ts";
+import { AssistantConnectionNotice } from "./reliability/ConnectionStatus.tsx";
 import { useAccountProfile } from "../hooks/useAccountProfile.ts";
 import { AssistantHeaderContent } from "./AndroidAppHeader.tsx";
 import { BowMark } from "./reliability/States.tsx";
@@ -338,8 +340,9 @@ export default function Chat({
     adjustTextareaHeight(textareaRef.current);
   }, [inputPrompt]);
 
+  const assistantOffline=useAssistantAvailability()==='offline';
   const handleSendMessage = async (textToSend?: string, voiceSessionId?: number, recording?: RecordingResult): Promise<boolean> => {
-    if (sendingRef.current) return false;
+    if (sendingRef.current || assistantOffline) return false;
 
     const rawText = textToSend !== undefined ? textToSend : inputPrompt;
     recording ??= pendingRecordingRef.current ?? (failedPrompt === rawText.trim() ? messagesRef.current.at(-1)?.recording : undefined);
@@ -711,7 +714,7 @@ export default function Chat({
 
   return (
     <section className={`Chat ${isCollapsed ? "is-collapsed" : ""} ${hasMessages ? "has-active-conversation" : ""}`}>
-      <ErrorNotice message={voiceModeState === "error" ? voiceModeError || "Voice connection failed." : null} title="Voice unavailable" />
+      <ErrorNotice message={!assistantOffline && voiceModeState === "error" ? voiceModeError || "Voice connection failed." : null} title="Voice unavailable" />
       {/* Top Sidebar Header: Controls & Alfred Branding */}
       <AssistantHeaderContent target={androidHeaderTarget}><div className="chat-top-header">
         <div className="chat-actions-group">
@@ -739,7 +742,7 @@ export default function Chat({
 
           <>
               <VoiceModeButton voiceModeState={voiceModeState} modelLoadingText={modelLoadingText} voiceModeAudioLevel={voiceModeAudioLevel} isMuted={isVoiceMuted}
-                onToggle={handleToggleVoiceMode} disabled={isLoading || isRecordingPushToTalk || isTranscribingAudio} />
+                onToggle={handleToggleVoiceMode} disabled={(assistantOffline && voiceModeState === "off") || isLoading || isRecordingPushToTalk || isTranscribingAudio} />
 
               <div className="chat-action-btn-wrapper chat-new-chat-wrapper chat-tooltip-start">
                 <button
@@ -770,6 +773,7 @@ export default function Chat({
 
       {/* Main Sidebar Content Area (Hidden via CSS when collapsed, preserving conversation state) */}
       <div className="chat-body-content">
+        <AssistantConnectionNotice />
 
         {voiceModeState !== "off" && isLogoCentered ? (
           <div className="chat-main-content chat-start-screen chat-voice-start-screen">
@@ -824,7 +828,7 @@ export default function Chat({
                     className={`chat-composer-btn ${isRecordingPushToTalk ? "recording" : ""}`}
                     title={isRecordingPushToTalk ? "Stop recording" : "Record a voice message"}
                     aria-label={isRecordingPushToTalk ? "Stop recording" : "Record a voice message"}
-                    disabled={isLoading || isTranscribingAudio}
+                    disabled={assistantOffline || isLoading || isTranscribingAudio}
                     onClick={handleTogglePushToTalk}
                   >
                     <Mic size={16} strokeWidth={2} />
@@ -832,7 +836,7 @@ export default function Chat({
                   <button
                     type="submit"
                     className="chat-prompt-send-btn"
-                    disabled={isLoading || !hasComposerContent}
+                    disabled={assistantOffline || isLoading || !hasComposerContent}
                     title="Send message"
                     aria-label={isLoading ? "Alfred is thinking" : "Send message"} aria-busy={isLoading}
                   >
@@ -872,7 +876,7 @@ export default function Chat({
         ) : !hasMessages ? (
           <div className="chat-main-content chat-start-screen">
             <div className="chat-start-intro">
-            <VoiceModeBow voiceModeState="off" onToggle={handleToggleVoiceMode} disabled={isLoading || isTranscribingAudio || isRecordingPushToTalk} />
+            <VoiceModeBow voiceModeState="off" onToggle={handleToggleVoiceMode} disabled={assistantOffline || isLoading || isTranscribingAudio || isRecordingPushToTalk} />
             <h2 className="chat-start-title">What’s on your mind?</h2>
             <p className="chat-prompt-label">
               {isRecordingPushToTalk
@@ -925,7 +929,7 @@ export default function Chat({
                 className={`chat-composer-btn ${isRecordingPushToTalk ? "recording" : ""}`}
                 title={isRecordingPushToTalk ? "Stop recording" : "Record a voice message"}
                 aria-label={isRecordingPushToTalk ? "Stop recording" : "Record a voice message"}
-                disabled={isLoading || isTranscribingAudio}
+                disabled={assistantOffline || isLoading || isTranscribingAudio}
                 onClick={handleTogglePushToTalk}
               >
                 <Mic size={16} strokeWidth={2} />
@@ -933,7 +937,7 @@ export default function Chat({
               <button
                 type="submit"
                 className="chat-prompt-send-btn"
-                disabled={isLoading || !hasComposerContent}
+                disabled={assistantOffline || isLoading || !hasComposerContent}
                 title="Send message"
                 aria-label={isLoading ? "Alfred is thinking" : "Send message"} aria-busy={isLoading}
               >
@@ -979,7 +983,7 @@ export default function Chat({
                     <div>{msg.recording ? <VoiceNote recording={msg.recording} /> : msg.content}</div>
                   )}
 
-                  <ErrorNotice message={msg.error} retry={handleRetry} title="Message could not be sent" />
+                  <ErrorNotice message={assistantOffline ? null : msg.error} retry={handleRetry} title="Message could not be sent" />
                 </div>
               ))}
               {isLoading && <div className="chat-thinking-status" role="status" aria-label="Alfred is thinking"><ThinkingDots /><span>Thinking…</span></div>}
@@ -1031,7 +1035,7 @@ export default function Chat({
                       className={`chat-composer-btn ${isRecordingPushToTalk ? "recording" : ""}`}
                       title={isRecordingPushToTalk ? "Stop recording" : "Record a voice message"}
                       aria-label={isRecordingPushToTalk ? "Stop recording" : "Record a voice message"}
-                      disabled={isLoading || isTranscribingAudio}
+                      disabled={assistantOffline || isLoading || isTranscribingAudio}
                       onClick={handleTogglePushToTalk}
                     >
                       <Mic size={16} strokeWidth={2} />
@@ -1039,7 +1043,7 @@ export default function Chat({
                     <button
                       type="submit"
                       className="chat-prompt-send-btn"
-                      disabled={isLoading || !hasComposerContent}
+                      disabled={assistantOffline || isLoading || !hasComposerContent}
                       title="Send message"
                       aria-label={isLoading ? "Alfred is thinking" : "Send message"} aria-busy={isLoading}
                     >
@@ -1118,7 +1122,7 @@ export default function Chat({
                     className={`chat-composer-btn ${isRecordingPushToTalk ? "recording" : ""}`}
                     title={isRecordingPushToTalk ? "Stop recording" : "Record a voice message"}
                     aria-label={isRecordingPushToTalk ? "Stop recording" : "Record a voice message"}
-                    disabled={isLoading || isTranscribingAudio}
+                    disabled={assistantOffline || isLoading || isTranscribingAudio}
                     onClick={handleTogglePushToTalk}
                   >
                     <Mic size={16} strokeWidth={2} />
@@ -1127,7 +1131,7 @@ export default function Chat({
                   <button
                     type="submit"
                     className="chat-composer-btn chat-composer-send-btn"
-                    disabled={isLoading || !hasComposerContent}
+                    disabled={assistantOffline || isLoading || !hasComposerContent}
                     title="Send message"
                     aria-label={isLoading ? "Alfred is thinking" : "Send message"} aria-busy={isLoading}
                   >

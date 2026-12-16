@@ -141,7 +141,8 @@ export async function apiFetch(
     }
     if (accountId && response.ok) {
       try {
-        await storage.rememberCloudResponse(accountId, input, init, response);
+        const merged = await storage.rememberCloudResponse(accountId, input, init, response);
+        if (merged) return merged;
         window.dispatchEvent(new CustomEvent("alfred:storage-warning", { detail: "" }));
       } catch {
         window.dispatchEvent(new CustomEvent("alfred:storage-warning", { detail: "The cloud request succeeded, but its device copy could not be updated. Free device space before turning Cloud Sync off." }));

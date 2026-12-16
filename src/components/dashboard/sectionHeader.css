@@ -107,3 +107,9 @@
 @media(prefers-reduced-motion:reduce) {
   .App .Dashboard .is-compact-actions .header-actions-list > button { transition:none; }
 }
+
+.App .Dashboard .workspace-sync-status { margin:0; font-size:11px; line-height:1.5; color:var(--alfred-muted); overflow-wrap:anywhere; }
+
+.App .Dashboard .workspace-sync-status button { margin-left:8px; padding:2px 4px; border:0; background:transparent; color:var(--alfred-text); font:inherit; text-decoration:underline; cursor:pointer; }
+
+.App .Dashboard .workspace-sync-error-detail { display:block; padding-top:4px; }

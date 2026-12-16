@@ -1,3 +1,4 @@
+import { offlineShell } from "./scripts/offline-shell.ts"
 import { fileURLToPath } from "node:url"
 import tailwindcss from "@tailwindcss/vite"
 import react from "@vitejs/plugin-react"
@@ -14,6 +15,7 @@ export default defineConfig(({ mode, command }) => {
   plugins: [
     react(),
     tailwindcss(),
+    offlineShell(),
   ],
 
   worker: {

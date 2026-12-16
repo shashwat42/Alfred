@@ -33,6 +33,7 @@ export const listScheduleSchema = {
         .object({
             date: calendarDateSchema.optional(),
             all: z.literal("true").optional(),
+            history: z.literal("true").optional(),
         })
         .strict(),
 };

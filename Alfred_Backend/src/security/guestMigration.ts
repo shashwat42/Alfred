@@ -1,3 +1,5 @@
+import { recordChange, modelKind } from "../modules/sync/changes.ts";
+import { SyncRecord, SyncReceipt } from "../modules/sync/models.ts";
 import mongoose from "mongoose";
 import { AiRequest, AiWindow } from "./aiUsage.ts";
 import { measureStorage } from "./storage.ts";
@@ -31,8 +33,23 @@ export async function migrateGuest(sourceId: mongoose.Types.ObjectId, targetId: 
         }, { session });
         if (claimed.modifiedCount !== 1) throw new Error("Guest migration conflict");
         const transfer = async <T>(model: mongoose.Model<T>) => {
+            const moved = await model.find({ accountId: sourceId, guestId: { $exists: false } }).session(session).lean();
             await model.updateMany({ accountId: sourceId, guestId: { $exists: false } }, { $set: { accountId: targetId } }, { session, timestamps: false });
+            const kind=modelKind(model.modelName);
+            if(kind)for(const row of moved) {
+                if(await SyncRecord.exists({accountId:targetId,kind,recordId:String(row._id),deleted:true}).session(session)) {
+                    await model.deleteOne({_id:row._id,accountId:targetId},{session});continue;
+                }
+                await recordChange(String(targetId),kind,String(row._id),row,session);
+            }
         };
+        for(const tombstone of await SyncRecord.find({accountId:sourceId,deleted:true}).session(session)) {
+            const model=tombstone.kind==='tasks'?Task:tombstone.kind==='notes'?Note:Schedule;
+            await (model as unknown as mongoose.Model<Record<string,unknown>>).deleteOne({_id:tombstone.recordId,accountId:targetId},{session});
+            await recordChange(String(targetId),tombstone.kind,tombstone.recordId,null,session);
+        }
+        await SyncRecord.deleteMany({accountId:sourceId},{session});
+        await SyncReceipt.deleteMany({accountId:sourceId},{session});
         await transfer(Task);
         await transfer(Note);
         await transfer(Schedule);
