@@ -1,7 +1,7 @@
 import { useMobileLayout } from "./hooks/useMobileLayout.ts";
 import { ErrorNotice } from "./components/reliability/Notifications";
 import { useState, useEffect, useLayoutEffect, useRef, useCallback } from "react";
-import Chat, { VoiceModeHeaderIndicator, type VoiceHeaderState } from "./components/Chat";
+import Chat, { type VoiceHeaderState } from "./components/Chat";
 import Dashboard from "./components/Dashboard";
 import type { DashboardView } from "./types/dashboard.ts";
 import Header from "./components/Header";
@@ -272,23 +272,11 @@ const App = () => {
 
       {/* Top Black Header with Alfred Branding (Android/Mobile only, consistent across destinations) */}
       {!isAndroidDevice && <header className="mobile-top-header" role="banner">
-        {voiceHeaderState && voiceHeaderState.voiceModeState !== "off" && !voiceHeaderState.isLogoCentered ? (
-          <VoiceModeHeaderIndicator
-            voiceModeState={voiceHeaderState.voiceModeState}
-            modelLoadingText={voiceHeaderState.modelLoadingText}
-            voiceModeError={voiceHeaderState.voiceModeError}
-            voiceModeAudioLevel={voiceHeaderState.voiceModeAudioLevel}
-            isMuted={voiceHeaderState.isVoiceMuted}
-            isAnimatingIn={voiceHeaderState.isAnimatingIn}
-            onRetry={voiceHeaderState.onRetry}
-          />
-        ) : (
           <div className="mobile-top-header-brand" onClick={handleGoHome} role="button" tabIndex={0}>
             <img src={Logo} alt="Alfred Logo" className="mobile-top-logo" />
             <span className="mobile-top-title">ALFRED</span>
             <StateControl />
           </div>
-        )}
       </header>}
 
       <ErrorNotice message={error} retry={retry} />

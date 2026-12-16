@@ -1030,3 +1030,25 @@ html[data-android-keyboard="true"] .App.is-android .Chat :is(.chat-start-intro,.
 .App .Chat .chat-voice-hero-orb-wrap .chat-thinking-dots > span { width:10px; height:10px; }
 @keyframes chat-thinking-dot { 0%,70%,100% { opacity:.35; transform:translateY(0); } 35% { opacity:1; transform:translateY(-4px); } }
 @media(prefers-reduced-motion:reduce) { .App .Chat .chat-thinking-dots > span { animation:none; opacity:.8; } }
+
+/* One persistent voice control carries both status and mode switching. */
+.App .Chat .chat-voice-mode-action-btn .voice-waveform { width:26px; height:26px; }
+.App .Chat .chat-voice-button-status { position:absolute; width:1px; height:1px; padding:0; overflow:hidden; clip-path:inset(50%); white-space:nowrap; }
+.App .Chat .chat-voice-mode-action-btn.muted { color:var(--alfred-muted) !important; }
+
+
+/* Both voice controls share the same state palette. */
+.App .Chat :is(.chat-bow-toggle,.chat-voice-mode-action-btn) { --voice-state-color:var(--alfred-text); }
+.App .Chat :is(.chat-bow-toggle,.chat-voice-mode-action-btn):is(.state-starting,.state-transcribing) { --voice-state-color:#f59e0b; }
+.App .Chat :is(.chat-bow-toggle,.chat-voice-mode-action-btn).state-listening { --voice-state-color:#ff8589; }
+.App .Chat :is(.chat-bow-toggle,.chat-voice-mode-action-btn).state-thinking { --voice-state-color:#dc2626; }
+.App .Chat :is(.chat-bow-toggle,.chat-voice-mode-action-btn).state-error { --voice-state-color:#ef4444; }
+.App .Chat :is(.chat-bow-toggle,.chat-voice-mode-action-btn).muted { --voice-state-color:var(--alfred-muted); }
+.App .Chat .chat-voice-mode-action-btn.active,
+.App .Chat .chat-voice-mode-action-btn.active:hover:not(:disabled) { color:var(--voice-state-color) !important; border-color:var(--voice-state-color) !important; background:color-mix(in srgb,var(--voice-state-color) 12%,#242426) !important; }
+.App .Chat .chat-voice-mode-action-btn .voice-waveform { color:inherit; }
+.App .Chat .chat-bow-toggle { color:var(--voice-state-color); }
+.App .Chat .chat-bow-toggle :is(.alfred-bow-shape,.alfred-bow-knot) { background:var(--voice-state-color); transition:background-color 180ms ease; }
+.App .Chat .chat-bow-toggle[aria-pressed="true"] { border-color:var(--voice-state-color); }
+.App .Chat .chat-bow-toggle:focus-visible { outline:2px solid var(--voice-state-color); outline-offset:5px; }
+@media(prefers-reduced-motion:reduce) { .App .Chat .chat-bow-toggle :is(.alfred-bow-shape,.alfred-bow-knot) { transition:none; } }

@@ -2,7 +2,7 @@ import { useAccountProfile } from "../hooks/useAccountProfile.ts";
 import { AssistantHeaderContent } from "./AndroidAppHeader.tsx";
 import { BowMark } from "./reliability/States.tsx";
 import { ErrorNotice } from "./reliability/Notifications";
-import { useState, useRef, useEffect, useCallback } from "react";
+import { useState, useRef, useEffect, useCallback, useId } from "react";
 import { StateControl } from "./reliability/StateControl";
 import { useAuth } from "../auth/authContext.ts";
 import { PanelLeftClose, PanelLeftOpen, Plus, AudioLines, Mic, MicOff, CircleAlert, X } from "lucide-react";
@@ -67,77 +67,57 @@ function VoiceSpinner({ size = 15 }: { size?: number }) {
   );
 }
 
-export function VoiceModeHeaderIndicator({
-  voiceModeState,
-  modelLoadingText,
-  voiceModeError,
-  voiceModeAudioLevel,
-  isMuted,
-  isAnimatingIn = false,
-  onRetry,
-}: {
+export function VoiceModeButton({ voiceModeState, modelLoadingText, voiceModeAudioLevel, isMuted, disabled = false, onToggle }: {
   voiceModeState: VoiceModeState;
   modelLoadingText: string;
-  voiceModeError: string | null;
   voiceModeAudioLevel: number;
   isMuted: boolean;
-  isAnimatingIn?: boolean;
-  onRetry: () => void;
+  disabled?: boolean;
+  onToggle: () => void;
 }) {
-  const statusLabel = voiceModeState === "starting" ? "Initializing…"
+  const statusId = useId();
+  const active = voiceModeState !== "off";
+  const status = voiceModeState === "starting" ? `Initializing… ${modelLoadingText}`
     : voiceModeState === "listening" ? (isMuted ? "Microphone Muted" : "Listening…")
     : voiceModeState === "transcribing" ? "Preparing audio…"
     : voiceModeState === "thinking" ? "Alfred is thinking…"
-    : voiceModeState === "error" ? "Voice paused" : "Voice mode off";
-  return (
-    <div
-      className={`chat-voice-header-indicator state-${voiceModeState} ${isMuted ? "muted" : ""} ${isAnimatingIn ? "fade-in" : ""}`}
-      role="status"
-      aria-live="polite"
-      aria-label={statusLabel}
-    >
-      <ErrorNotice message={voiceModeState === "error" ? voiceModeError || "Voice connection failed." : null} retry={onRetry} title="Voice unavailable" />
-      <div className="chat-voice-header-logo-wrap" aria-hidden="true">
-        {voiceModeState === "listening" ? (isMuted ? <MicOff size={28} /> : <VoiceWaveform level={voiceModeAudioLevel} active />)
-          : voiceModeState === "thinking" ? <ThinkingDots />
-          : voiceModeState === "error" ? <CircleAlert size={28} />
-          : <VoiceSpinner size={28} />}
-      </div>
+    : voiceModeState === "error" ? "Voice paused. Toggle off and on to try again." : "Voice mode off";
+  return <div className="chat-action-btn-wrapper chat-voice-mode-wrapper">
+    <button type="button" className={`chat-action-btn chat-voice-mode-action-btn state-${voiceModeState} ${active ? "active" : ""} ${isMuted ? "muted" : ""}`}
+      onClick={onToggle} disabled={!active && disabled} aria-label={active ? "Stop Voice Mode" : "Voice Mode"} aria-pressed={active} aria-describedby={statusId}>
+      {voiceModeState === "listening" ? (isMuted ? <MicOff size={24} aria-hidden="true" /> : <VoiceWaveform level={voiceModeAudioLevel} active />)
+        : voiceModeState === "thinking" ? <ThinkingDots />
+        : voiceModeState === "error" ? <CircleAlert size={24} aria-hidden="true" />
+        : voiceModeState === "starting" || voiceModeState === "transcribing" ? <VoiceSpinner size={24} />
+        : <AudioLines size={24} strokeWidth={1.9} aria-hidden="true" />}
+    </button>
+    <span id={statusId} className="chat-voice-button-status" role="status" aria-live="polite">{status}</span>
+    <div className="chat-btn-tooltip" role="tooltip">{active ? `${status} Click to stop voice mode` : "Voice Mode"}</div>
+  </div>;
+}
 
-      <div className="chat-voice-header-text">
-        <span className="chat-voice-header-title">
-          {statusLabel}
-        </span>
-        <span className="chat-voice-header-sub">
-          {voiceModeState === "starting" && modelLoadingText}
-          {voiceModeState === "listening" && (isMuted ? "Tap mic to unmute" : "Speak when ready")}
-          {voiceModeState === "transcribing" && "Preparing recording"}
-          {voiceModeState === "thinking" && "Generating answer…"}
-          {voiceModeState === "error" && "Try again when ready"}
-        </span>
-      </div>
-
-
-    </div>
-  );
+export function VoiceModeBow({ voiceModeState, isMuted = false, disabled = false, onToggle }: {
+  voiceModeState: VoiceModeState; isMuted?: boolean; disabled?: boolean; onToggle: () => void;
+}) {
+  const active = voiceModeState !== "off";
+  return <button type="button" className={`chat-start-logo chat-bow-toggle ${active ? "chat-voice-hero-orb-wrap" : ""} state-${voiceModeState} ${isMuted ? "muted" : ""}`}
+    onClick={onToggle} disabled={!active && disabled} aria-label={active ? "Stop Voice Mode" : "Start Voice Mode"} aria-pressed={active}>
+    <BowMark animated={false} />
+  </button>;
 }
 
 function VoiceModeHeroIndicator({
   voiceModeState,
   modelLoadingText,
-  voiceModeError,
-  voiceModeAudioLevel,
+  onToggle,
   isMuted,
   isAnimatingToHeader,
-  onRetry,
 }: {
   voiceModeState: VoiceModeState;
   modelLoadingText: string;
-  voiceModeError: string | null;
-  voiceModeAudioLevel: number;
+  onToggle: () => void;
   isMuted: boolean;
   isAnimatingToHeader: boolean;
-  onRetry: () => void;
 }) {
   return (
     <div
@@ -145,14 +125,8 @@ function VoiceModeHeroIndicator({
       role="status"
       aria-live="polite"
     >
-      <div
-        className={`chat-voice-hero-orb-wrap state-${voiceModeState} ${isMuted ? "muted" : ""}`}
-        aria-hidden="true"
-      >
-        {voiceModeState === "thinking" ? <ThinkingDots /> : <VoiceWaveform level={voiceModeAudioLevel} active={voiceModeState === "listening" && !isMuted} />}
-      </div>
+      <VoiceModeBow voiceModeState={voiceModeState} isMuted={isMuted} onToggle={onToggle} />
 
-      <ErrorNotice message={voiceModeState === "error" ? voiceModeError || "Voice connection failed." : null} retry={onRetry} title="Voice unavailable" />
       <div className="chat-voice-hero-text">
         <h2 className="chat-voice-hero-title">
           {voiceModeState === "starting" && "Initializing…"}
@@ -633,7 +607,7 @@ export default function Chat({
   };
 
   const handleToggleVoiceMode = useCallback(async () => {
-    if (voiceModeActiveRef.current) {
+    if (voiceModeState !== "off" || voiceModeActiveRef.current) {
       handleExitVoiceMode();
     } else {
       if (isRecordingPushToTalk) {
@@ -649,7 +623,7 @@ export default function Chat({
       setVoiceModeState("starting");
       void runVoiceModeLoop(newSessionId);
     }
-  }, [handleExitVoiceMode, isRecordingPushToTalk]);
+  }, [handleExitVoiceMode, isRecordingPushToTalk, voiceModeState]);
 
   const handleRetryVoiceMode = useCallback(() => {
     setVoiceModeError(null);
@@ -737,6 +711,7 @@ export default function Chat({
 
   return (
     <section className={`Chat ${isCollapsed ? "is-collapsed" : ""} ${hasMessages ? "has-active-conversation" : ""}`}>
+      <ErrorNotice message={voiceModeState === "error" ? voiceModeError || "Voice connection failed." : null} title="Voice unavailable" />
       {/* Top Sidebar Header: Controls & Alfred Branding */}
       <AssistantHeaderContent target={androidHeaderTarget}><div className="chat-top-header">
         <div className="chat-actions-group">
@@ -763,26 +738,8 @@ export default function Chat({
           <StateControl />
 
           <>
-              <div className="chat-action-btn-wrapper chat-voice-mode-wrapper">
-                <button
-                  type="button"
-                  className={`chat-action-btn chat-voice-mode-action-btn ${voiceModeState !== "off" ? "active" : ""}`}
-                  onClick={handleToggleVoiceMode}
-                  disabled={isLoading || isRecordingPushToTalk}
-                  aria-label={voiceModeState !== "off" ? "Stop Voice Mode" : "Voice Mode"}
-                  aria-pressed={voiceModeState !== "off"}
-                >
-                  {voiceModeState === "starting" ? (
-                    <VoiceSpinner size={16} />
-                  ) : (
-                    <AudioLines size={24} strokeWidth={1.9} />
-                  )}
-                  <span className="chat-action-label">{voiceModeState !== "off" ? "Stop voice" : "Voice mode"}</span>
-                </button>
-                <div className="chat-btn-tooltip" role="tooltip">
-                  {voiceModeState !== "off" ? "Stop Voice Mode" : "Voice Mode"}
-                </div>
-              </div>
+              <VoiceModeButton voiceModeState={voiceModeState} modelLoadingText={modelLoadingText} voiceModeAudioLevel={voiceModeAudioLevel} isMuted={isVoiceMuted}
+                onToggle={handleToggleVoiceMode} disabled={isLoading || isRecordingPushToTalk || isTranscribingAudio} />
 
               <div className="chat-action-btn-wrapper chat-new-chat-wrapper chat-tooltip-start">
                 <button
@@ -807,12 +764,6 @@ export default function Chat({
           </>
         </div>
 
-        {voiceModeState !== "off" && !isLogoCentered && <div className="chat-voice-status">
-          <VoiceModeHeaderIndicator voiceModeState={voiceModeState} modelLoadingText={modelLoadingText}
-            voiceModeError={voiceModeError} voiceModeAudioLevel={voiceModeAudioLevel} isMuted={isVoiceMuted}
-            isAnimatingIn={isLogoAnimatingToHeader} onRetry={handleRetryVoiceMode} />
-        </div>}
-
         {/* Symmetry spacer to balance action buttons in expanded view */}
         <div className="chat-header-spacer" aria-hidden="true" />
       </div></AssistantHeaderContent>
@@ -825,11 +776,9 @@ export default function Chat({
             <VoiceModeHeroIndicator
               voiceModeState={voiceModeState}
               modelLoadingText={modelLoadingText}
-              voiceModeError={voiceModeError}
-              voiceModeAudioLevel={voiceModeAudioLevel}
+              onToggle={handleToggleVoiceMode}
               isMuted={isVoiceMuted}
               isAnimatingToHeader={isLogoAnimatingToHeader}
-              onRetry={handleRetryVoiceMode}
             />
             <div ref={floatingRef} className="chat-active-composer" style={{ marginTop: "auto", width: "100%" }}>
               <div className="chat-composer-voice-row">
@@ -917,26 +866,13 @@ export default function Chat({
                     <Mic size={18} strokeWidth={2.2} />
                   )}
                 </button>
-
-                <button
-                  type="button"
-                  className="chat-voice-close-btn"
-                  onClick={handleExitVoiceMode}
-                  aria-label="Exit Voice Mode"
-                  title="Exit Voice Mode"
-                >
-                  <X size={18} strokeWidth={2.5} />
-                </button>
               </div>
             </div>
           </div>
         ) : !hasMessages ? (
           <div className="chat-main-content chat-start-screen">
             <div className="chat-start-intro">
-            <button type="button" className="chat-start-logo" aria-label="Start Voice Mode" onClick={handleToggleVoiceMode} disabled={isLoading || isTranscribingAudio || isRecordingPushToTalk}>
-              <BowMark animated={false} />
-              <span className="chat-start-logo-label" aria-hidden="true">Start Voice Mode</span>
-            </button>
+            <VoiceModeBow voiceModeState="off" onToggle={handleToggleVoiceMode} disabled={isLoading || isTranscribingAudio || isRecordingPushToTalk} />
             <h2 className="chat-start-title">What’s on your mind?</h2>
             <p className="chat-prompt-label">
               {isRecordingPushToTalk
@@ -1136,16 +1072,6 @@ export default function Chat({
                     ) : (
                       <Mic size={18} strokeWidth={2.2} />
                     )}
-                  </button>
-
-                  <button
-                    type="button"
-                    className="chat-voice-close-btn"
-                    onClick={handleExitVoiceMode}
-                    aria-label="Exit Voice Mode"
-                    title="Exit Voice Mode"
-                  >
-                    <X size={18} strokeWidth={2.5} />
                   </button>
                 </div>
               ) : (

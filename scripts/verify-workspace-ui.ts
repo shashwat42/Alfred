@@ -258,14 +258,19 @@ try {
   await act(async () => root.render(createElement(AndroidAppHeader, { ...headerProps, assistantActive: true })));
   assert.equal(document.querySelectorAll(".android-app-header .android-header-home").length,1,"Assistant retains the same shared brand header");
   assert.equal(document.querySelector<HTMLElement>("#android-assistant-header")!.hidden,false,"Assistant controls have a slot in the shared header");
-  const { VoiceModeHeaderIndicator } = await server.ssrLoadModule("/src/components/Chat.tsx");
-  const voice = { voiceModeState: "listening", modelLoadingText: "", voiceModeError: null, voiceModeAudioLevel: .5, isMuted: false, onRetry() {} };
-  for (const [props, label] of [[voice,"Listening"],[{ ...voice,isMuted:true },"Microphone Muted"],[{ ...voice,voiceModeState:"thinking" },"Alfred is thinking"],[{ ...voice,voiceModeState:"starting" },"Initializing"]] as const) {
-    await act(async () => root.render(createElement(VoiceModeHeaderIndicator, props)));
-    assert.match(document.querySelector(".chat-voice-header-indicator")!.textContent!, new RegExp(label));
-    assert.ok(document.querySelector(props.voiceModeState === "thinking" ? ".chat-voice-header-logo-wrap .chat-thinking-dots" : ".chat-voice-header-logo-wrap svg"));
-    assert.equal(document.querySelector(".chat-voice-header-indicator img"),null);
+  const { VoiceModeButton } = await server.ssrLoadModule("/src/components/Chat.tsx");
+  let toggles = 0;
+  const voice = { voiceModeState: "listening", modelLoadingText: "Preparing microphone", voiceModeAudioLevel: .5, isMuted: false, disabled: true, onToggle() { toggles++; } };
+  for (const [props, label] of [[voice,"Listening"],[{ ...voice,isMuted:true },"Microphone Muted"],[{ ...voice,voiceModeState:"thinking" },"Alfred is thinking"],[{ ...voice,voiceModeState:"starting" },"Initializing"],[{ ...voice,voiceModeState:"transcribing" },"Preparing audio"],[{ ...voice,voiceModeState:"error" },"Voice paused"]] as const) {
+    await act(async () => root.render(createElement(VoiceModeButton, props)));
+    assert.match(document.querySelector(".chat-voice-button-status")!.textContent!, new RegExp(label));
+    const button = document.querySelector<HTMLButtonElement>(".chat-voice-mode-action-btn")!;
+    assert.equal(document.querySelectorAll('button').length,1,"Status and toggle remain one button in every state");
+    assert.equal(button.disabled,false,"Active voice mode can always be stopped, including while thinking or starting");
+    assert.equal(button.getAttribute('aria-pressed'),'true');
+    await act(async () => button.click());
   }
+  assert.equal(toggles,6);
   await act(async () => root.render(createElement(AndroidAppHeader, headerProps)));
 
   assert.equal(document.querySelector(".chat-voice-header-indicator"), null, "Dashboard header does not show assistant state");
