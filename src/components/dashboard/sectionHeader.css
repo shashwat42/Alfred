@@ -1,14 +1,15 @@
 /* One header hierarchy on desktop and Android: back, title, add, resync. */
 .App .Dashboard .dashboard-main-card .dashboard-content-header.dashboard-section-header {
   --sync-width:44px; --sync-height:44px;
-  display:flex; flex-direction:column !important; align-items:stretch !important;
-  flex-wrap:nowrap; gap:16px; width:100%; min-height:44px; margin:0 0 20px;
+  display:grid; grid-template-columns:minmax(0,1fr); grid-auto-rows:max-content;
+  align-items:stretch !important; flex:0 0 auto;
+  gap:16px; width:100%; height:auto; min-height:44px; margin:0 0 20px;
   padding:0; border:0; box-sizing:border-box;
 }
-.App .Dashboard .dashboard-section-header .content-header-title-row,
+.App .Dashboard .dashboard-main-card .dashboard-section-header .content-header-title-row,
 .App .Dashboard .dashboard-section-header .dashboard-title-group {
-  display:flex; flex-direction:column; align-items:stretch; flex:1 1 auto;
-  width:100%; min-width:0; min-height:0; gap:8px; padding:0;
+  display:flex; flex-direction:column; align-items:stretch; flex:0 0 auto;
+  width:100%; min-width:0; min-height:44px; gap:8px; padding:0;
 }
 .App .Dashboard .dashboard-section-header .dashboard-title-row {
   display:flex; align-items:center; width:100%; min-width:0; min-height:44px; gap:12px;
@@ -35,9 +36,9 @@
 .App .Dashboard .section-header-button:hover:not(:disabled) { background:var(--alfred-heading-strip); border-color:var(--alfred-muted); }
 .App .Dashboard .section-header-button:focus-visible { outline:2px solid var(--alfred-red); outline-offset:3px; }
 .App .Dashboard .section-header-button:disabled { opacity:.45; cursor:default; }
-.App .Dashboard .dashboard-section-header :is(.section-header-actions,.schedule-header-actions) {
+.App .Dashboard .dashboard-main-card .dashboard-section-header :is(.section-header-actions,.schedule-header-actions) {
   display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap;
-  width:100%; min-width:0; gap:12px; margin:0; padding:0;
+  flex:0 0 auto; width:100%; min-width:0; min-height:44px; gap:12px; margin:0; padding:0;
 }
 .App .Dashboard .dashboard-section-header .schedule-timeline-toolbar { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; width:100%; gap:12px; }
 .App.is-android .Dashboard .dashboard-section-header .dashboard-title-row .section-header-add { width:44px; padding:0; }
