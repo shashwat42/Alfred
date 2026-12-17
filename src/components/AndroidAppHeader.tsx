@@ -14,7 +14,7 @@ export function AndroidAppHeader({ assistantActive, onGoHome, onAssistantHeaderM
   }, []);
   return <header className="android-app-header" aria-label="Alfred">
     <button type="button" className="android-header-home" onClick={onGoHome} aria-label="Alfred dashboard"><img src={Logo} alt="" /><span>ALFRED</span></button>
-    <div id="android-assistant-header" ref={onAssistantHeaderMount} hidden={!assistantActive} />
+    <div id="android-assistant-header" ref={onAssistantHeaderMount} hidden={!assistantActive} inert={!assistantActive} />
   </header>;
 }
 

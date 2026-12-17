@@ -32,11 +32,12 @@ import { NOTIFICATION_OPEN_EVENT } from "../lib/scheduleNotifications.ts";
 const EMPTY_ARRAY: never[] = [];
 
 interface DashboardProps {
+    isActive?: boolean;
     currentView?: DashboardView;
     onViewChange?: (view: DashboardView) => void;
 }
 
-export default function Dashboard({ currentView = "home", onViewChange }: DashboardProps) {
+export default function Dashboard({ currentView = "home", onViewChange, isActive = true }: DashboardProps) {
     const { session, loginWithGoogle } = useAuth();
     const profile = useAccountProfile(session);
     const accountId = session?.account?.id;
@@ -334,7 +335,7 @@ export default function Dashboard({ currentView = "home", onViewChange }: Dashbo
     }, [activeView, showScheduleTimeline, scheduleDate, todayDateStr, currentHourRef]);
 
     return (
-        <section className={`Dashboard ${isFocusSessionOpen ? "is-focus-mode" : ""} ${isAbsorbing ? "is-absorbing-mode" : ""}`}>
+        <section className={`Dashboard ${isFocusSessionOpen ? "is-focus-mode" : ""} ${isAbsorbing ? "is-absorbing-mode" : ""}`} hidden={!isActive} inert={!isActive}>
             {isFocusSessionOpen ? (
                 <FocusSession
                     returnDestination={activeView === "workspace" ? "Workspace" : "Dashboard"}

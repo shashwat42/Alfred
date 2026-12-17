@@ -1,8 +1,61 @@
-.alfred-notifications{position:fixed;top:40px;left:50%;right:auto;transform:translateX(-50%);width:min(340px,calc(100vw - 64px));z-index:10000;display:flex;flex-direction:column;gap:8px;pointer-events:none;font-family:inherit}
-.alfred-error-toast{display:flex;align-items:flex-start;gap:9px;padding:10px 12px;border:1px solid #6e2525;border-radius:9px;background:#301313;color:#ffb0b0;box-shadow:0 6px 20px #0003;pointer-events:auto;text-align:left;letter-spacing:0}
-.alfred-error-toast>svg{flex-shrink:0;margin-top:1px}.alfred-error-toast>div{flex:1;min-width:0}.alfred-error-toast strong{display:block;color:inherit;font-size:12px;font-weight:650;line-height:1.4}.alfred-error-toast p{color:inherit;font-size:11px;line-height:1.5;margin:3px 0 0;overflow-wrap:anywhere}
-.alfred-error-toast button{color:inherit;font-family:inherit;cursor:pointer}.alfred-error-toast .alfred-toast-dismiss{display:grid;place-items:center;padding:3px;margin:0;border:0;border-radius:4px;background:none;flex-shrink:0}.alfred-error-toast .alfred-toast-retry{display:inline-flex;align-items:center;font-size:11px;padding:3px 8px;margin:8px 0 0;border:1px solid #854040;border-radius:5px;background:#4a2020}.alfred-error-toast button:hover{background:#602525}.alfred-error-toast button:focus-visible{outline:2px solid #ff8585;outline-offset:2px}
-@media(max-width:768px){.alfred-notifications{top:64px;width:min(340px,calc(100vw - 32px))}}
-.is-overlay .alfred-notifications{top:12px;width:min(340px,calc(100vw - 24px))}
-
-.dashboard-section-body,.account-usage-card{position:relative}
+.alfred-notifications {
+  --toast-background:#29292c; --toast-border:#414146; --toast-text:#f3f2f1;
+  --toast-muted:#b4b4bd; --toast-accent:#ff858f;
+  position:fixed; left:50%; bottom:20px; transform:translateX(-50%);
+  width:min(380px,calc(100vw - 32px)); max-width:calc(100vw - 32px);
+  z-index:10000; pointer-events:none; font-family:"Geist Variable",Inter,system-ui,sans-serif;
+  color:var(--toast-text); text-align:left; letter-spacing:0;
+}
+.alfred-notifications *, .alfred-notifications *::before, .alfred-notifications *::after { box-sizing:border-box; }
+.alfred-notifications [hidden] { display:none!important; }
+.alfred-notifications button { font:inherit; cursor:pointer; margin:0; text-transform:none; letter-spacing:0; box-shadow:none; }
+.alfred-toast-stack { position:relative; isolation:isolate; padding-top:calc(var(--toast-depth) * 6px); }
+.alfred-toast-edge {
+  position:absolute; top:calc((var(--toast-depth) - var(--toast-layer)) * 6px);
+  left:calc(var(--toast-layer) * 8px); right:calc(var(--toast-layer) * 8px);
+  height:42px; border:1px solid var(--toast-border); border-radius:28px;
+  background:#222225; z-index:calc(0 - var(--toast-layer)); pointer-events:none;
+}
+.alfred-error-toast { color:var(--toast-text); font-family:inherit; }
+.alfred-toast-pill {
+  display:flex; align-items:center; gap:2px; min-height:54px; padding:4px 7px 4px 5px;
+  background:var(--toast-background); border:1px solid var(--toast-border); border-radius:28px;
+  box-shadow:0 8px 28px #0004; pointer-events:auto;
+}
+.alfred-notifications :is(.alfred-toast-stack,.alfred-toast-list) .alfred-toast-open {
+  display:flex; align-items:center; gap:10px; flex:1; min-width:0; min-height:44px;
+  padding:8px; border:0; border-radius:22px; background:transparent; color:inherit; text-align:left;
+}
+.alfred-toast-open > svg, .alfred-toast-row > svg { flex-shrink:0; color:var(--toast-accent); }
+.alfred-toast-open > span, .alfred-toast-text { flex:1; min-width:0; }
+.alfred-error-toast strong { display:block; color:inherit; font-size:12px; font-weight:550; line-height:1.4; overflow-wrap:anywhere; }
+.alfred-error-toast p { color:var(--toast-muted); font-size:11px; line-height:1.5; margin:4px 0 0; overflow-wrap:anywhere; }
+.alfred-error-toast small { display:block; color:var(--toast-muted); font-size:10px; line-height:1.4; margin-top:3px; }
+.alfred-notifications :is(.alfred-toast-stack,.alfred-toast-list) .alfred-toast-dismiss {
+  display:grid; place-items:center; width:30px; min-height:40px; padding:5px; flex-shrink:0;
+  border:0; border-radius:14px; background:transparent; color:var(--toast-muted);
+}
+.alfred-notifications :is(.alfred-toast-stack,.alfred-toast-list) .alfred-toast-retry {
+  display:inline-flex; align-items:center; justify-content:center; min-height:40px; width:auto;
+  padding:8px; flex-shrink:0; border:0; border-radius:12px; background:transparent;
+  color:var(--toast-accent); font-size:11px; font-weight:550;
+}
+.alfred-notifications button:hover:not(:disabled) { background:#ffffff09; }
+.alfred-notifications button:disabled { opacity:.55; cursor:default; }
+.alfred-notifications button:focus-visible { outline:2px solid var(--toast-accent); outline-offset:2px; }
+.alfred-toast-list {
+  max-height:var(--notification-max-height,440px); display:flex; flex-direction:column;
+  border:1px solid var(--toast-border); border-radius:18px; background:var(--toast-background);
+  box-shadow:0 8px 28px #0004; padding:0 13px; pointer-events:auto; overflow:hidden;
+}
+.alfred-toast-list > header { display:flex; align-items:center; justify-content:space-between; gap:12px; padding:8px 0; border-bottom:1px solid var(--toast-border); }
+.alfred-toast-list > header > strong { font-size:12px; font-weight:550; }
+.alfred-notifications .alfred-toast-list .alfred-toast-collapse { min-height:36px; padding:8px 5px; width:auto; border:0; border-radius:8px; background:transparent; color:var(--toast-muted); font-size:11px; }
+.alfred-toast-rows { min-height:0; overflow-y:auto; overscroll-behavior:contain; padding:0 2px; }
+.alfred-toast-row { display:flex; align-items:center; gap:10px; padding:13px 0; min-height:72px; border-bottom:1px solid var(--toast-border); }
+.alfred-toast-row:last-child { border-bottom:0; }
+.alfred-toast-announcement { position:absolute; width:1px; height:1px; padding:0; overflow:hidden; clip-path:inset(50%); white-space:nowrap; }
+@media(max-width:400px) { .alfred-toast-row { gap:7px; } .alfred-toast-list { padding-inline:10px; } .alfred-notifications :is(.alfred-toast-stack,.alfred-toast-list) .alfred-toast-retry { padding-inline:6px; } }
+@media(pointer:coarse) { .alfred-notifications :is(.alfred-toast-dismiss,.alfred-toast-retry,.alfred-toast-collapse) { min-height:44px; } .alfred-notifications :is(.alfred-toast-stack,.alfred-toast-list) .alfred-toast-dismiss { width:36px; } }
+@media(prefers-reduced-motion:no-preference) { .alfred-toast-pill { animation:alfred-quiet-toast-enter 160ms ease-out; } @keyframes alfred-quiet-toast-enter { from { opacity:0; transform:translateY(6px); } to { opacity:1; transform:translateY(0); } } }
+.dashboard-section-body,.account-usage-card { position:relative; }

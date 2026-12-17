@@ -1,7 +1,7 @@
 {
   "name": "alfred-frontend",
   "private": true,
-  "version": "1.4.1",
+  "version": "1.4.2",
   "type": "module",
   "scripts": {
     "dev": "vite",
@@ -46,7 +46,8 @@
     "release:linux": "node scripts/release-linux.js",
     "release:check": "node scripts/check-release-version.js",
     "prebuild": "npm run release:check",
-    "prebuild:development": "npm run release:check"
+    "prebuild:development": "npm run release:check",
+    "test:notifications-ui": "node scripts/verify-notifications-ui.ts"
   },
   "dependencies": {
     "@base-ui/react": "^1.8.0",

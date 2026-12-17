@@ -713,7 +713,7 @@ export default function Chat({
   };
 
   return (
-    <section className={`Chat ${isCollapsed ? "is-collapsed" : ""} ${hasMessages ? "has-active-conversation" : ""}`}>
+    <section className={`Chat ${isCollapsed ? "is-collapsed" : ""} ${hasMessages ? "has-active-conversation" : ""}`} hidden={!isActiveView} inert={!isActiveView}>
       <ErrorNotice message={!assistantOffline && voiceModeState === "error" ? voiceModeError || "Voice connection failed." : null} title="Voice unavailable" />
       {/* Top Sidebar Header: Controls & Alfred Branding */}
       <AssistantHeaderContent target={androidHeaderTarget}><div className="chat-top-header">

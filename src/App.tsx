@@ -315,7 +315,7 @@ const App = () => {
                 navigateSafely(() => { navigateTo("settings"); });
               }}
             />
-            <Dashboard key={session?.account.id} currentView={currentView} onViewChange={navigateTo} />
+            <Dashboard key={session?.account.id} isActive={mobileTab === "dashboard"} currentView={currentView} onViewChange={navigateTo} />
           </main>
           {isAndroidDevice && !noteOpen && <MobileBottomNav
             activeDestination={mobileTab === "assistant" ? "assistant" : currentView === "home" ? "dashboard" : currentView === "settings" ? "settings" : "workspace"}

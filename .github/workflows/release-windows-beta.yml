@@ -46,6 +46,7 @@ jobs:
           npm --prefix Alfred_Backend test
           npm run test:recovery-ui
           npm run test:reliability-ui
+          npm run test:notifications-ui
           npm run test:updates-ui
           npm run test:startup-ui
           npm run test:overlay-lifecycle

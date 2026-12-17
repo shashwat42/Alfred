@@ -36,6 +36,7 @@ jobs:
       - run: npm run linux:check
       - run: npm test
       - run: npm run test:updates-ui
+      - run: npm run test:notifications-ui
       - run: npm run test:overlay-shortcut-ui
       - run: npm run test:overlay-loading-ui
       - run: npm run test:overlay-logo-ui

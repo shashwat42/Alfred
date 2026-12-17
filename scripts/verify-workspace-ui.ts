@@ -603,11 +603,25 @@ try {
     assert.equal(rootBack.defaultPrevented, false, "Every root delegates to Android double-Back exit");
     assert.equal(document.querySelector(".android-header-home"), brand, "The shared logo node survives every tab switch");
     assert.equal(document.querySelectorAll(".android-header-home").length, 1);
+    const assistantActive=label === "Assistant";
+    const chat=document.querySelector<HTMLElement>(".Main > .Chat")!;
+    const dashboard=document.querySelector<HTMLElement>(".Main > .Dashboard")!;
+    assert.equal(chat.hidden,!assistantActive,"Inactive Assistant is removed from layout immediately");
+    assert.equal(chat.hasAttribute("inert"),!assistantActive,"Inactive Assistant cannot retain focus or receive clicks");
+    assert.equal(dashboard.hidden,assistantActive,"Exactly one screen is visible");
+    assert.equal(dashboard.hasAttribute("inert"),assistantActive);
+    assert.equal(document.querySelector<HTMLElement>("#android-assistant-header")!.hidden,!assistantActive,"Portaled Assistant controls disappear with their page");
   }
   assert.ok(animations.length >= 4);
   assert.ok(animations.every(options => JSON.stringify(options) === JSON.stringify(animations[0])), "All tab transitions use identical motion");
   assert.ok(document.querySelector("#android-assistant-header .chat-top-header"), "Assistant actions use the persistent header");
   assert.equal(document.querySelector(".Main > .Chat .chat-top-header"), null);
+  const preservedChat=document.querySelector(".Main > .Chat");
+  const assistantDraft=document.querySelector<HTMLTextAreaElement>(".Main > .Chat textarea")!;
+  await act(async()=>{const setter=Object.getOwnPropertyDescriptor(dom.HTMLTextAreaElement.prototype,"value")!.set!;setter.call(assistantDraft,"Draft survives navigation");assistantDraft.dispatchEvent(new dom.Event("input",{bubbles:true}));});
+  for(const label of ["Dashboard","Assistant","Settings","Assistant","Workspace","Assistant"]){await click(`.mobile-bottom-nav [aria-label="${label}"]`);assert.equal(document.querySelector(".Main > .Chat"),preservedChat,"Tab changes preserve the mounted conversation");}
+  assert.equal(document.querySelector<HTMLTextAreaElement>(".Main > .Chat textarea")!.value,"Draft survives navigation","Switching screens preserves the unsent message");
+
   await back();
   assert.equal(document.querySelector('.mobile-bottom-nav [aria-selected="true"]')?.getAttribute("aria-label"), "Assistant", "Back at a root does not replay visited tabs");
   await click('.mobile-bottom-nav [aria-label="Workspace"]');
