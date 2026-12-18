@@ -41,7 +41,9 @@
   .App .Chat .assistant-textarea { font-size: 16px; }
 }
 @media (prefers-reduced-motion: reduce) { .App .Chat .assistant-live-wave line { transition: none; } }
-.App .Chat .assistant-composer-anchor { max-width: 720px; left: 50%; right: auto; transform: translateX(-50%); }
+/* Explicitly beat the shared anchor's margin reset, regardless of CSS import order.
+   Automatic side margins center both narrow and wide composers without translation. */
+.App .Chat .chat-active-composer.assistant-composer-anchor { max-width: 720px; left: 0; right: 0; transform: none; margin-left: auto !important; margin-right: auto !important; }
 .App .Chat .assistant-start-screen .chat-start-intro .chat-start-logo.muted { box-shadow: none !important; }
 
 /* Voice states must not restore the former logo container's border. */
