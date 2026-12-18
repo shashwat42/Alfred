@@ -203,16 +203,16 @@ class AlfredAssistantSession(context: Context) : VoiceInteractionSession(context
     }
     private fun panelParams(height: Int): FrameLayout.LayoutParams {
         val availableWidth = ((root?.width?.takeIf { it > 0 } ?: context.resources.displayMetrics.widthPixels)
-            - (root?.paddingLeft ?: 0) - (root?.paddingRight ?: 0) - dp(24)).coerceAtLeast(1)
+            - (root?.paddingLeft ?: 0) - (root?.paddingRight ?: 0)).coerceAtLeast(1)
         return FrameLayout.LayoutParams(availableWidth, height, Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL).apply {
-            setMargins(dp(12), dp(8), dp(12), dp(8))
+            setMargins(0, 0, 0, 0)
         }
     }
     private fun resizePanel() {
         val parent = root ?: return
         val child = browser ?: return
         if (parent.height <= 0) return
-        val available = (parent.height - parent.paddingTop - parent.paddingBottom - dp(16)).coerceAtLeast(1)
+        val available = (parent.height - parent.paddingTop - parent.paddingBottom).coerceAtLeast(1)
         child.layoutParams = panelParams(available)
         loadingView?.layoutParams = panelParams(available)
     }
@@ -306,7 +306,7 @@ class AlfredAssistantSession(context: Context) : VoiceInteractionSession(context
     private fun setSurfaceOpacity(value: Float) {
         surfaceOpacity = value
         root?.alpha = value
-        window.window?.setDimAmount(0.7f * value)
+        window.window?.setDimAmount(0.4f * value)
     }
 
     private fun cancelSurfaceAnimation() {

@@ -1,0 +1,25 @@
+.overlay-dock-wrap { width: min(100%, 560px); flex: 0 0 auto; align-self: center; order: 3; color: #f3eff0; font-family: inherit; }
+.overlay-dock-wrap.is-voice { width: min(100%, 296px); }
+.overlay-dock { display: flex; align-items: center; gap: 6px; width: 100%; height: 62px; padding: 8px; box-sizing: border-box; border: 1px solid #62595c; border-radius: 999px; background: #1c1819; box-shadow: 0 16px 34px #0005; }
+.overlay-dock button { display: inline-flex; justify-content: center; align-items: center; flex: 0 0 auto; padding: 0; border: 0; border-radius: 50%; cursor: pointer; font: inherit; }
+.overlay-dock .overlay-dock-logo { width: 30px; height: 30px; margin-right: 1px; border: 1.5px solid #ff3545; background: #0c0c0e; }
+.overlay-dock-logo img { width: 76%; height: 76%; object-fit: contain; }
+.overlay-dock .overlay-dock-action, .overlay-dock .overlay-dock-close { width: 44px; height: 44px; background: #2c2628; color: #f3eff0; }
+.overlay-dock .overlay-dock-close { background: transparent; }
+.overlay-dock .is-accent { background: #ff3545; color: #171314; }
+.overlay-dock svg { width: 20px; height: 20px; stroke-width: 1.9; }
+.overlay-dock .overlay-dock-action:hover { filter: brightness(1.15); }
+.overlay-dock button:active { transform: scale(.96); }
+.overlay-dock button:disabled { cursor: default; }
+.overlay-dock button:focus-visible { outline: 2px solid #fff; outline-offset: 3px; }
+.overlay-dock-input { display: flex; align-items: center; flex: 1; min-width: 0; height: 44px; border: 1px solid #ff3545; border-radius: 999px; background: #2a2426; }
+.overlay-dock-input:focus-within { box-shadow: 0 0 0 1px #ff354533; }
+.overlay-dock-input input { width: 100%; min-width: 0; height: 100%; padding: 0 16px; border: 0; outline: 0; background: transparent; color: #f3eff0; font: inherit; font-size: 16px; box-sizing: border-box; }
+.overlay-dock-input input::placeholder { color: #9b9699; opacity: 1; }
+.overlay-dock-status { flex: 1; min-width: 0; text-align: center; font-size: 15px; white-space: nowrap; }
+.overlay-greeting { align-self: center; flex: 0 0 auto; order: 2; width: max-content; max-width: 100%; margin: 0 0 10px; padding: 15px 18px; box-sizing: border-box; border: 1px solid #62595c; border-radius: 21px; background: #1c1819; color: #f3eff0; font-family: inherit; font-size: 16px; line-height: 1.4; text-align: center; box-shadow: 0 14px 34px #0004; }
+.overlay-dock-error { padding: 10px 14px; border-radius: 12px; background: #301719; color: #fecaca; font-size: 13px; }
+.overlay-dock-spinner { animation: overlay-dock-spin 1s linear infinite; }
+@keyframes overlay-dock-spin { to { transform: rotate(360deg); } }
+@media (max-width: 370px) { .overlay-dock { gap: 5px; padding: 7px; } .overlay-dock .overlay-dock-action, .overlay-dock .overlay-dock-close { width: 38px; height: 38px; } .overlay-dock-input { height: 42px; } .overlay-dock-input input { padding: 0 12px; } .overlay-greeting { font-size: 14px; padding: 15px; } }
+@media (prefers-reduced-motion: reduce) { .overlay-dock-spinner { animation: none; } }

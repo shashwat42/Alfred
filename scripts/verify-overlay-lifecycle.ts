@@ -99,17 +99,17 @@ try {
   await act(async () => { handlers.get('alfred:overlay-summon')!.forEach(handler => handler()); await settle(); });
   assert.ok(starts > beforeSummon, 'summoning must restart voice mode');
   assert.ok(container.querySelector('[aria-label="Mute microphone"]'));
-  const dock = container.querySelector('.desktop-overlay-dock')!;
-  assert.equal(dock.firstElementChild?.getAttribute('aria-label'), 'Clear chat');
-  assert.equal(dock.lastElementChild?.getAttribute('aria-label'), 'Switch to text mode');
+  const dock = container.querySelector('.overlay-dock')!;
+  assert.equal(dock.firstElementChild?.getAttribute('aria-label'), 'Open Alfred app');
+  assert.equal(dock.lastElementChild?.getAttribute('aria-label'), 'Close overlay');
   assert.equal(container.querySelector('[aria-label="Dismiss overlay (Esc)"]'), null);
   await act(async () => { resolveRecording?.({ audio: new Blob(['stub'], { type: 'audio/wav' }), durationMs: 1000 }); await settle(); });
-  assert.ok(container.querySelector('.desktop-overlay-activity .desktop-overlay-spinner'), 'Thinking replaces recording wave');
+  assert.ok(container.querySelector('.overlay-dock-action .overlay-dock-spinner'), 'Thinking replaces recording wave');
   await click('Clear chat');
   await act(async () => { harness.replies.shift()?.({ message: { content: 'stale reply' } }); await settle(); });
   assert.ok(!container.textContent?.includes('stale reply'), 'Cleared voice requests cannot restore old history');
   await click('Mute microphone');
-  await click('Clear chat');
+  await expireIdle();
   assert.ok(container.querySelector('[aria-label="Unmute microphone"]'), 'Clearing chat preserves mute');
   await click('Unmute microphone');
   await act(async () => { resolveRecording?.({ audio: new Blob(['stub'], { type: 'audio/wav' }), durationMs: 1000 }); await settle(); });
@@ -118,13 +118,12 @@ try {
   await click('Switch to text mode');
   assert.ok(container.textContent?.includes('retained reply'), 'Mode switch retains chat');
   assert.equal(harness.closes, 0, 'Mode switch does not dismiss');
-  const textDock = container.querySelector('.desktop-overlay-dock')!;
-  assert.equal(textDock.firstElementChild?.getAttribute('aria-label'), 'Clear chat');
-  assert.equal(textDock.lastElementChild?.getAttribute('aria-label'), 'Switch to voice mode');
+  const textDock = container.querySelector('.overlay-dock')!;
+  assert.equal(textDock.firstElementChild?.getAttribute('aria-label'), 'Open Alfred app');
+  assert.equal(textDock.lastElementChild?.getAttribute('aria-label'), 'Close overlay');
   await expireIdle();
   assert.ok(!container.textContent?.includes('retained reply'), 'One minute of inactivity clears the conversation');
-  await click('Clear chat');
-  assert.ok(container.querySelector('input[aria-label="Ask Alfred"]'));
+  assert.equal(document.activeElement, container.querySelector('input[aria-label="Ask Alfred"]'), 'Typing mode focuses the prompt automatically');
   await act(async () => { window.dispatchEvent(new dom.KeyboardEvent('keydown', { key: 'Escape', bubbles: true })); await settle(); });
   // Quick input handles Escape on its focused input.
   await act(async () => { container.querySelector('input')!.dispatchEvent(new dom.KeyboardEvent('keydown', { key: 'Escape', bubbles: true })); await settle(); });
@@ -138,7 +137,8 @@ try {
   const surface = createRoot(container);
   try {
     await act(async () => { surface.render(createElement(OverlayRoot)); await settle(); });
-    await click('Clear chat');
+    assert.equal(document.activeElement, container.querySelector('input'), 'Saved typing default opens with the prompt focused');
+    await act(async () => { container.querySelector<HTMLInputElement>('input')!.click(); await settle(); });
     assert.equal(harness.closes, 1, 'Clicks on overlay controls leave the window open');
     await act(async () => { container.querySelector<HTMLElement>('.overlay-root')!.click(); await settle(); });
     assert.equal(harness.closes, 2, 'Clicking a transparent area dismisses the overlay');

@@ -20,17 +20,11 @@ import {
   setSavedOverlayMode,
   OVERLAY_MODE_CHANGED_EVENT,
 } from "../lib/overlayMode.ts";
-import Logo from "../assets/Alfred_Logo.svg";
+import { OverlayDock, OverlayGreeting } from "../components/OverlayDock.tsx";
 import { SafeMarkdown } from "../components/SafeMarkdown.tsx";
 import "./overlay.css";
 import {
-  SendHorizontal,
-  AudioLines,
-  Mic,
-  MicOff,
-  X,
   Sparkles,
-  Loader2,
   Trash2,
 } from "lucide-react";
 
@@ -52,36 +46,6 @@ async function dismissOverlayWindow(): Promise<void> {
 }
 
 /**
- * Standardized Mode-Switch Button
- * Circular control matching the clear-chat button in both modes.
- */
-export function OverlayModeSwitchButton({
-  targetMode,
-  onClick,
-}: {
-  targetMode: DesktopOverlayMode;
-  onClick: () => void;
-}) {
-  const isTargetingVoice = targetMode === "voice";
-  return (
-    <button
-      type="button"
-      onClick={onClick}
-      title={isTargetingVoice ? "Switch to voice mode" : "Switch to text mode"}
-      aria-label={isTargetingVoice ? "Switch to voice mode" : "Switch to text mode"}
-      className="desktop-overlay-circle"
-      data-overlay-content
-    >
-      {isTargetingVoice ? <AudioLines size={24} /> : <X size={32} />}
-    </button>
-  );
-}
-
-function ClearChatButton({ onClick }: { onClick: () => void }) {
-  return <button type="button" className="desktop-overlay-circle" data-overlay-content title="Clear chat" aria-label="Clear chat" onClick={onClick}><Trash2 size={22} /></button>;
-}
-
-/**
  * Unified Overlay Conversation List Component
  * Renders all user and assistant turns chronologically with identical bubble design,
  * typography, and smooth auto-scrolling across both modes.
@@ -100,7 +64,6 @@ export function OverlayConversationList({
   onUserActivity?: () => void;
 }) {
   const scrollContainerRef = useRef<HTMLDivElement>(null);
-  const conversationEndRef = useRef<HTMLDivElement>(null);
   const isNearBottomRef = useRef<boolean>(true);
 
   // Track user scroll position
@@ -115,7 +78,8 @@ export function OverlayConversationList({
   // Auto-scroll when messages or status change if user was near bottom
   useEffect(() => {
     if (isNearBottomRef.current) {
-      conversationEndRef.current?.scrollIntoView({ behavior: "smooth" });
+      const container = scrollContainerRef.current;
+      container?.scrollTo({ top: container.scrollHeight, behavior: "smooth" });
     }
   }, [messages, isLoading, statusLabel, errorMessage]);
 
@@ -166,7 +130,6 @@ export function OverlayConversationList({
 
       <ErrorNotice message={errorMessage} />
 
-      <div ref={conversationEndRef} />
       </div>
     </div>
   );
@@ -377,24 +340,13 @@ export function QuickInputOverlay({
 
   return (
     <div className="desktop-overlay-panel font-sans select-none pointer-events-auto">
-      <div className="desktop-overlay-dock">
-        <ClearChatButton onClick={handleClear} />
-        <form className="desktop-overlay-pill desktop-overlay-composer" data-overlay-content onSubmit={handleSubmit}>
-          <input
-            ref={inputRef}
-            type="text"
-            aria-label="Ask Alfred"
-            value={prompt}
-            onChange={(event) => { onUserActivity(); setPrompt(event.target.value); }}
-            onKeyDown={handleKeyDown}
-            placeholder={isLoading ? "Ask a follow-up..." : "Ask Alfred"}
-            title="Enter to send or queue a follow-up; Escape to close"
-            autoFocus
-          />
-          {isLoading ? <span role="status" aria-label="Alfred is thinking" className="desktop-overlay-send"><Loader2 size={25} className="desktop-overlay-spinner" /></span> : <button type="submit" className="desktop-overlay-send" disabled={!prompt.trim()} title="Submit prompt" aria-label="Submit prompt"><SendHorizontal size={28} /></button>}
-        </form>
-        <OverlayModeSwitchButton targetMode="voice" onClick={onSwitchMode} />
-      </div>
+      {messages.length === 0 && !isLoading && <OverlayGreeting />}
+      <OverlayDock onSubmit={handleSubmit} onSwitchMode={onSwitchMode} onDismiss={onDismiss} busy={isLoading} canSend={Boolean(prompt.trim())} input={
+        <input ref={inputRef} type="text" aria-label="Ask Alfred" value={prompt}
+          onChange={event => { onUserActivity(); setPrompt(event.target.value); }} onKeyDown={handleKeyDown}
+          placeholder={isLoading ? "Ask a follow-up..." : "Ask Alfred"} autoFocus />
+      } />
+      {messages.length > 0 && <button className="overlay-clear-chat" data-overlay-content onClick={handleClear} aria-label="Clear chat"><Trash2 size={14} /> Clear chat</button>}
 
       {/* 2. Unified Conversation Display */}
       <OverlayConversationList
@@ -606,21 +558,11 @@ export function VoiceOverlay({
 
   return (
     <div className="desktop-overlay-panel font-sans select-none pointer-events-auto">
-      <div className="desktop-overlay-dock">
-        <ClearChatButton onClick={onClearSession} />
-        <div className="desktop-overlay-pill desktop-overlay-voice" data-overlay-content>
-          <span className={`desktop-overlay-logo state-${voiceState}${isMuted ? " is-muted" : ""}`}>
-            <img src={Logo} alt="Alfred" />
-          </span>
-          <span className="desktop-overlay-activity" role="status" aria-label={isMuted ? "Microphone muted" : voiceState}>
-            {!isMuted && (isThinkingOrTranscribing || voiceState === "starting") ? <Loader2 size={30} className="desktop-overlay-spinner" /> : <span className={`desktop-overlay-wave${voiceState === "listening" && !isMuted ? " is-recording" : ""}`} style={{ "--voice-level": voiceState === "listening" && !isMuted ? Math.min(1, audioLevel * 4) : 0 } as React.CSSProperties} aria-hidden="true">{[12, 25, 17, 34, 24, 40, 28, 18, 30, 14].map((height, index) => <i key={index} style={{ height, animationDelay: `${index * -0.09}s` }} />)}</span>}
-          </span>
-          <button type="button" className="desktop-overlay-mic" onClick={handleToggleMute} aria-pressed={!isMuted} title={isMuted ? "Unmute microphone" : "Mute microphone"} aria-label={isMuted ? "Unmute microphone" : "Mute microphone"}>
-            {isMuted ? <MicOff size={28} /> : <Mic size={28} />}
-          </button>
-        </div>
-        <OverlayModeSwitchButton targetMode="quick_input" onClick={onSwitchMode} />
-      </div>
+      {messages.length === 0 && <OverlayGreeting />}
+      <OverlayDock voice onSwitchMode={onSwitchMode} onDismiss={onDismiss} onToggleMic={handleToggleMute}
+        muted={isMuted} busy={isThinkingOrTranscribing || voiceState === "starting"} level={audioLevel}
+        status={voiceState === "listening" ? "Listening" : voiceState === "starting" ? "Starting" : voiceState === "thinking" ? "Thinking" : voiceState === "transcribing" ? "Preparing" : voiceState === "error" ? "Retry voice" : "Ready"} />
+      {messages.length > 0 && <button className="overlay-clear-chat" data-overlay-content onClick={onClearSession} aria-label="Clear chat"><Trash2 size={14} /> Clear chat</button>}
 
       {/* 2. Unified Conversation Display */}
       <OverlayConversationList
@@ -753,7 +695,7 @@ export default function OverlayApp() {
   if (!positioned) return <OverlayLoading />;
 
   return (
-    <div key={appearance} style={{ visibility: visible ? "visible" : "hidden" }} className="overlay-root w-screen h-screen flex flex-col items-center justify-start pt-2 px-4 pb-4 bg-transparent overflow-hidden">
+    <div key={appearance} style={{ visibility: visible ? "visible" : "hidden" }} className="overlay-root desktop-overlay-root">
       {mode === "quick_input" ? (
         <QuickInputOverlay
           key={sessionVersion}

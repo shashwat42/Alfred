@@ -1,55 +1,6 @@
-html.is-android-assistant, html.is-android-assistant body, html.is-android-assistant #root {
-    width: 100%; height: 100%; min-height: 0; margin: 0; background: transparent !important; overflow: hidden;
-}
-.android-assistant {
-    height: 100%; width: 100%; min-width: 0; box-sizing: border-box;
-    display: flex; flex-direction: column; justify-content: flex-end; gap: 8px; padding: 4px;
-    color: #f4f4f5; background: transparent; border: 0; font-family: Inter, system-ui, sans-serif;
-}
-.android-assistant button {
-    display: inline-flex; align-items: center; justify-content: center;
-    width: 40px; height: 44px; flex-shrink: 0; padding: 0;
-    background: transparent; color: #a1a1aa; border: 0; border-radius: 9px; cursor: pointer;
-}
-.android-assistant button:hover { color: white; background: #ffffff15; }
-.android-assistant button:disabled { opacity: .3; cursor: default; }
-.android-assistant button:focus-visible { outline: 2px solid #f87171; outline-offset: -2px; }
-/* Compact bottom dock shared by the two Android assistant modes. */
-.android-assistant-dock { display: flex; align-items: center; gap: 14px; order: 3; width: min(100%, 620px); align-self: center; flex-shrink: 0; }
-.android-assistant-dock[hidden] { display: none; }
-.android-assistant-composer, .android-assistant-voice-bar { display: flex; align-items: center; justify-content: space-between; flex: 1; min-width: 0; height: 48px; box-sizing: border-box; padding: 0 12px; border-radius: 999px; background: #080808; }
-.android-assistant .android-assistant-mode-switch { width: 44px; height: 44px; border-radius: 50%; color: #202024; background: #fff; }
-.android-assistant .android-assistant-mode-switch:hover { background: #ededed; color: #080808; }
-.android-assistant-logo-slot { display: inline-flex; align-items: center; justify-content: center; width: 44px; height: 44px; flex-shrink: 0; }
-.android-assistant-activity { display: flex; align-items: center; justify-content: center; min-width: 48px; height: 44px; color: #fff; }
-.android-assistant-wave { display: flex; align-items: center; gap: 2px; height: 40px; opacity: .4; }
-.android-assistant-wave i { display: block; width: 3px; border-radius: 3px; background: #fff; transform: scaleY(.3); }
-.android-assistant-wave.is-recording { opacity: 1; }
-.android-assistant-wave.is-recording i { animation: android-assistant-wave .65s ease-in-out infinite alternate; }
-@keyframes android-assistant-wave { from { transform: scaleY(.25); } to { transform: scaleY(calc(.5 + var(--voice-level, 0) * .5)); } }
-.android-assistant .android-assistant-mic { color: #a51c22; border-radius: 50%; }
-.android-assistant .android-assistant-mic[aria-pressed=false] { opacity: .65; }
-.android-assistant-logo { position: relative; display: inline-flex; align-items: center; justify-content: center; width: 40px; height: 40px; flex: 0 0 auto; margin: 0 4px; box-sizing: border-box; border: 2px solid #ffffff26; border-radius: 50%; background: #141416; transition: transform 80ms ease-out, box-shadow 150ms ease-out, border-color 150ms ease-out; }
-.android-assistant-logo img { width: 24px; height: 24px; object-fit: contain; }
-.android-assistant-composer .android-assistant-logo { width: 28px; height: 28px; margin: 0 2px; border-width: 1px; }
-.android-assistant-composer .android-assistant-logo img { width: 20px; height: 20px; }
-.android-assistant-logo.state-listening { border-color: #ef4444; transform: scale(calc(1 + var(--voice-level, 0) * .14)); box-shadow: 0 0 calc(8px + var(--voice-level, 0) * 18px) #ef444499; }
-.android-assistant-logo.state-preparing-voice::before, .android-assistant-logo.state-transcribing::before { content: ""; position: absolute; inset: -4px; border: 2px dashed #f59e0bd9; border-radius: 50%; animation: android-assistant-spin 2.5s linear infinite; }
-.android-assistant-logo.state-preparing-voice { border-color: #ef444455; }
-.android-assistant-logo.state-preparing-voice::before { border-style: solid; border-color: #ef4444 transparent transparent; animation-duration: 1s; }
-.android-assistant-logo.state-transcribing { border-color: #f59e0b; box-shadow: 0 0 14px #f59e0b88; }
-.android-assistant-logo.state-thinking { border: 3px double #dc2626; animation: android-assistant-response 1.8s ease-in-out infinite; }
-.android-assistant-logo.state-speaking { border-color: #fca5a5; box-shadow: 0 0 12px #ef444488; }
-.android-assistant-logo.state-speaking::after { content: ""; position: absolute; inset: -5px; border: 1px solid #fca5a5; border-radius: 50%; animation: android-assistant-speak 1.4s ease-out infinite; }
-.android-assistant-logo.state-paused { border-color: #a1a1aa; }
-@keyframes android-assistant-response { 0%, 100% { box-shadow: 0 0 6px #dc262655; } 50% { box-shadow: 0 0 18px #ef4444cc; } }
-@keyframes android-assistant-speak { from { transform: scale(.9); opacity: .8; } to { transform: scale(1.25); opacity: 0; } }
-.android-assistant-composer input { flex: 1; min-width: 0; height: 44px; background: transparent; border: 0; outline: 0; padding: 0 8px 0 16px; color: #fff; font: inherit; font-size: 18px; text-overflow: ellipsis; }
-.android-assistant-composer input::placeholder { color: #fff; opacity: 1; }
-.android-assistant-composer:focus-within { outline: 1px solid #ef444466; }
-.android-assistant-composer button[type=submit], .android-assistant .android-assistant-stop { background: transparent; color: #a51c22; }
-.android-assistant { position: relative; }
-.android-assistant-messages { display: flex; flex-direction: column; align-items: flex-start; gap: 12px; flex: 1; order: 1; min-height: 0; overflow-y: auto; overflow-x: hidden; overscroll-behavior: contain; padding: 12px 4px; scrollbar-width: thin; scrollbar-color: #ffffff33 transparent; }
+html.is-android-assistant, html.is-android-assistant body, html.is-android-assistant #root { width: 100%; height: 100%; min-height: 0; margin: 0; background: transparent !important; overflow: hidden; }
+.android-assistant { position: relative; height: 100%; width: 100%; min-width: 0; box-sizing: border-box; display: flex; flex-direction: column; justify-content: flex-end; padding: 12px 12px max(12px, env(safe-area-inset-bottom)); color: #f4f4f5; background: transparent; font-family: inherit; }
+.android-assistant-messages { display: flex; flex-direction: column; align-items: flex-start; gap: 12px; flex: 1; order: 1; width: min(100%, 620px); align-self: center; min-height: 0; overflow-y: auto; overflow-x: hidden; overscroll-behavior: contain; padding: 12px 4px; scrollbar-width: thin; scrollbar-color: #ffffff33 transparent; }
 .android-assistant-messages:empty { display: none; }
 .android-assistant-messages > :first-child { margin-top: auto; }
 .android-assistant-thread { display: flex; flex-direction: column; gap: 12px; flex-shrink: 0; width: 100%; }
@@ -65,19 +16,5 @@ html.is-android-assistant, html.is-android-assistant body, html.is-android-assis
 .android-assistant-error p { margin: 0 0 10px; }
 .android-assistant-error .android-assistant-retry { width: auto; height: 36px; gap: 7px; padding: 0 12px; background: #dc2626; color: #fff; font-size: 12px; font-weight: 600; }
 .android-assistant-hint { color: #a1a1aa; font-size: 11px; line-height: 1.5; margin: 0; padding: 0 8px 4px; flex-shrink: 0; }
-.android-assistant-spinner { animation: android-assistant-spin 1s linear infinite; }
-@keyframes android-assistant-spin { to { transform: rotate(360deg); } }
-@media (max-width: 359px) {
-    .android-assistant-dock { gap: 10px; }
-    .android-assistant-composer, .android-assistant-voice-bar { padding: 0 8px; }
-    .android-assistant-composer input { padding-left: 12px; font-size: 16px; }
-}
-@media (prefers-reduced-motion: reduce) {
-    .android-assistant-spinner, .android-assistant-wave i, .android-assistant-logo, .android-assistant-logo::before, .android-assistant-logo::after { animation: none !important; transition: none; }
-    .android-assistant-logo.state-listening { transform: none; }
-    .android-assistant-wave.is-recording i { transform: scaleY(calc(.4 + var(--voice-level, 0) * .6)); }
-}
 
-.android-assistant-logo, .android-assistant-logo::before, .android-assistant-logo::after { animation:none !important; transform:none !important; box-shadow:none !important; }
-.android-assistant-wave.is-recording i { animation:none; transform:scaleY(calc(.08 + var(--voice-level,0) * .92)); transition:transform 65ms linear; }
-@media(prefers-reduced-motion:reduce) { .android-assistant-wave.is-recording i { transition:none; } }
+.android-assistant.is-voice { padding-bottom: max(32px, env(safe-area-inset-bottom)); }

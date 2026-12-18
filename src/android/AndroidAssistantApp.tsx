@@ -1,8 +1,8 @@
 import { getSavedOverlayMode } from "../lib/overlayMode.ts";
 import { ErrorNotice } from "../components/reliability/Notifications";
-import { useCallback, useEffect, useRef, useState, type CSSProperties } from "react";
-import { AudioLines, SendHorizontal, Mic, MicOff, LoaderCircle, Square, X, Sparkles } from "lucide-react";
-import Logo from "../assets/Alfred_Logo.svg";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { Sparkles } from "lucide-react";
+import { OverlayDock, OverlayGreeting } from "../components/OverlayDock.tsx";
 import { AUTH_CHANGE_EVENT, AUTH_STORAGE_KEY, getSession } from "../auth/auth.ts";
 import { SafeMarkdown } from "../components/SafeMarkdown.tsx";
 import { boundVoiceResources, buildSafeChatContext, MAX_MESSAGE_CHAR_LIMIT, sendChatMessage, type ChatMessage } from "../lib/aiChat.ts";
@@ -19,15 +19,6 @@ type State = "Ready" | "Preparing voice" | "Listening" | "Preparing audio" | "Th
 let messageSequence = 0;
 const messageId = () => `${Date.now()}-${++messageSequence}`;
 
-function ModeSwitchButton({ voice, disabled, onClick }: { voice: boolean; disabled?: boolean; onClick: () => void }) {
-  return <button type="button" className="android-assistant-mode-switch" data-overlay-content aria-label={voice ? "Switch to text mode" : "Switch to voice mode"} title={voice ? "Switch to text mode" : "Switch to voice mode"} disabled={disabled} onClick={onClick}>{voice ? <X size={36} strokeWidth={2.5} /> : <AudioLines size={24} />}</button>;
-}
-
-function AssistantLogo({ state }: { state: State }) {
-  const phase = state.toLowerCase().replaceAll(" ", "-");
-  return <span className={`android-assistant-logo state-${phase}`} style={{ "--voice-level": 0 } as CSSProperties} aria-hidden="true"><img src={Logo} alt="" /></span>;
-}
-
 /** Dedicated document inside Android's system-assistant session. No Tauri IPC or stored conversation. */
 export default function AndroidAssistantApp() {
   const [messages, setMessages] = useState<ChatMessage[]>([]);
@@ -38,7 +29,7 @@ export default function AndroidAssistantApp() {
   const busyRef = useRef(false);
   const [error, setError] = useState("");
   const [retryPrompt, setRetryPrompt] = useState<string | null>(null);
-  const [voice, setVoice] = useState(false);
+  const [voice, setVoice] = useState(() => getSavedOverlayMode() === "voice");
   const voiceRef = useRef(false);
   const [micMuted, setMicMuted] = useState(false);
   const micMutedRef = useRef(false);
@@ -47,6 +38,7 @@ export default function AndroidAssistantApp() {
   const abort = useRef<AbortController | null>(null);
   const [audioLevel, setAudioLevel] = useState(0);
   const list = useRef<HTMLDivElement>(null);
+  const nearLatest = useRef(true);
   const account = useRef(getSession()?.account.id);
   const speechDone = useRef<(() => void) | null>(null);
   const bridgeAvailable = hasAndroidAssistantBridge();
@@ -89,7 +81,10 @@ export default function AndroidAssistantApp() {
     };
   }, [stop]);
 
-  useEffect(() => { list.current?.scrollTo({ top: list.current.scrollHeight, behavior: "smooth" }); }, [messages, state]);
+  useEffect(() => {
+    const pane = list.current;
+    if (pane && nearLatest.current) pane.scrollTo({ top: pane.scrollHeight, behavior: "smooth" });
+  }, [messages, state]);
 
   const send = async (raw: string, recording?: RecordingResult): Promise<string> => {
     const text = raw.trim();
@@ -207,33 +202,25 @@ export default function AndroidAssistantApp() {
   return <main className={`android-assistant${voice ? " is-voice" : ""}`} aria-label="Alfred floating assistant" onClick={event => {
     if (bridgeAvailable && !(event.target as Element).closest("[data-overlay-content]")) dismiss();
   }}>
-    {voice && <div className="android-assistant-dock">
-      <div className="android-assistant-voice-bar" data-overlay-content>
-        <span className="android-assistant-logo-slot"><AssistantLogo state={state} /></span>
-        <span className="android-assistant-activity" role="status" aria-label={state}>
-          {state === "Thinking" || state === "Preparing audio" || state === "Preparing voice" ? <LoaderCircle className="android-assistant-spinner" size={30} /> : <span className={`android-assistant-wave${state === "Listening" && !micMuted ? " is-recording" : ""}`} style={{ "--voice-level": state === "Listening" && !micMuted ? Math.min(1, audioLevel * 4) : 0 } as CSSProperties} aria-hidden="true">{[12, 25, 17, 34, 24, 40, 28, 18, 30, 14].map((height, index) => <i key={index} style={{ height, animationDelay: `${index * -0.09}s` }} />)}</span>}
-        </span>
-        <button className="android-assistant-mic" aria-label={micMuted || state === "Paused" ? "Turn microphone on" : "Turn microphone off"} aria-pressed={!micMuted && state !== "Paused"} onClick={toggleMic}>{micMuted || state === "Paused" ? <MicOff size={28} /> : <Mic size={28} />}</button>
-      </div>
-      <ModeSwitchButton voice onClick={stop} />
-    </div>}
-    <form className="android-assistant-dock" hidden={voice} onSubmit={(event) => {
-      event.preventDefault(); if (voice || busyRef.current || !prompt.trim()) return;
-      const text = prompt; setPrompt("");
-      void send(text).catch((err: unknown) => { setPrompt(text); setError(err instanceof Error ? err.message : "Could not connect. Check your network and try again."); });
-    }}>
-      <div className="android-assistant-composer" data-overlay-content>
-        <input aria-label="Ask Alfred" placeholder="Ask Alfred" maxLength={MAX_MESSAGE_CHAR_LIMIT} value={prompt} onChange={(event) => setPrompt(event.target.value)} disabled={voice} />
-        {busy ? <button type="button" className="android-assistant-stop" aria-label="Stop response" onClick={stop}><Square size={20} /></button> : <button type="submit" aria-label="Send message" disabled={voice || !prompt.trim()}><SendHorizontal size={30} /></button>}
-      </div>
-      <ModeSwitchButton voice={false} disabled={busy} onClick={() => void toggleVoice()} />
-    </form>
+    {messages.length === 0 && !busy && <OverlayGreeting />}
+    <OverlayDock voice={voice} onDismiss={dismiss} onSwitchMode={() => { if (voice) stop(); else if (!busyRef.current) void toggleVoice(); }}
+      onToggleMic={toggleMic} muted={micMuted || state === "Paused"} level={audioLevel}
+      status={state} busy={busy || state === "Preparing voice" || state === "Preparing audio"}
+      canSend={Boolean(prompt.trim())} onStop={stop}
+      onSubmit={event => {
+        event.preventDefault(); if (voice || busyRef.current || !prompt.trim()) return;
+        const text = prompt; setPrompt("");
+        void send(text).catch((err: unknown) => { setPrompt(text); setError(err instanceof Error ? err.message : "Could not connect. Check your network and try again."); });
+      }} input={<input autoFocus={!voice} aria-label="Ask Alfred" placeholder="Ask Alfred" maxLength={MAX_MESSAGE_CHAR_LIMIT} value={prompt} onChange={event => setPrompt(event.target.value)} disabled={voice} />} />
     <ErrorNotice message={error || (!bridgeAvailable ? "Assistant preview only. Install the Android app to use system controls." : null)} title="Assistant unavailable" retry={bridgeAvailable && error && !busy ? () => {
       if (voice) { void toggleVoice(retryPrompt ?? undefined); }
       else if (retryPrompt) { void send(retryPrompt).catch((err: unknown) => setError(err instanceof Error ? err.message : "Please retry.")); }
       else setError("");
     } : undefined} />
-    <div className="android-assistant-messages" ref={list} role="log" aria-label="Conversation" data-overlay-conversation tabIndex={0}>
+    <div className="android-assistant-messages" ref={list} onScroll={() => {
+      const pane = list.current;
+      if (pane) nearLatest.current = pane.scrollHeight - pane.scrollTop - pane.clientHeight < 80;
+    }} role="log" aria-label="Conversation" data-overlay-conversation tabIndex={0}>
       {(messages.length > 0 || busy || state === "Preparing audio") && <div className="android-assistant-thread" data-overlay-messages>
       {messages.map((message) => <article key={message.id} data-overlay-content className={`android-assistant-message is-${message.role}`} aria-label={message.role === "user" ? "You" : "Alfred"}>{message.role === "assistant" ? <SafeMarkdown content={message.content} /> : <p>{message.recording ? <VoiceNote recording={message.recording} /> : message.content}</p>}</article>)}
       {messages.length === 0 && (busy || state === "Preparing audio") && <div className="android-assistant-thinking" role="status" data-overlay-content><Sparkles size={14} />{state === "Preparing audio" ? "Preparing audio…" : "Alfred is thinking…"}</div>}

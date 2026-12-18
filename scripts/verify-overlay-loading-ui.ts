@@ -52,7 +52,7 @@ try {
   const render = async (surface: string) => { await act(async () => { root.render(createElement(WindowSurface, { surface })); await settle(); }); };
   const chrome = () => {
     assert.ok(container.querySelector('.overlay-dimmer[aria-hidden="true"]'));
-    assert.ok(container.querySelector('button[aria-label="Open Alfred app"]'));
+    assert.equal(container.querySelector('.overlay-launcher-anchor'), null, "Launcher stays in the dock, not in the loading chrome");
     assert.equal(container.querySelector('.overlay-active-border'), null);
   };
   await render("desktop-overlay");
@@ -70,7 +70,7 @@ try {
   await render("android-assistant");
   chrome();
   assert.ok(container.querySelector(".overlay-loading.is-android"));
-  assert.equal(container.querySelectorAll(".overlay-skeleton-circle").length, 1);
+  assert.equal(container.querySelectorAll(".overlay-skeleton-circle").length, 2);
   assert.equal(harness.nativeCalls.at(-1), "ready", "Native startup skeleton hands over once the React skeleton is mounted");
   await act(async () => { gates.android.resolve(); await settle(); });
   chrome();
