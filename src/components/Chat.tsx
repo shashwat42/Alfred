@@ -1,3 +1,4 @@
+import "./assistantComposer.css";
 import { MicrophoneControls } from "./MicrophoneControls.tsx";
 import { VoiceListeningStatus } from "./VoiceListeningStatus.tsx";
 import { useMicrophoneInput } from "../hooks/useMicrophoneInput.ts";
@@ -7,10 +8,10 @@ import { useAccountProfile } from "../hooks/useAccountProfile.ts";
 import { AssistantHeaderContent } from "./AndroidAppHeader.tsx";
 import { BowMark } from "./reliability/States.tsx";
 import { ErrorNotice } from "./reliability/Notifications";
-import { useState, useRef, useEffect, useCallback, useId } from "react";
+import { useState, useRef, useEffect, useCallback, useId, type CSSProperties } from "react";
 import { StateControl } from "./reliability/StateControl";
 import { useAuth } from "../auth/authContext.ts";
-import { PanelLeftClose, PanelLeftOpen, Plus, AudioLines, Mic, MicOff, CircleAlert, X } from "lucide-react";
+import { PanelLeftClose, PanelLeftOpen, Plus, AudioLines, Mic, MicOff, CircleAlert, X, ArrowUp, Keyboard } from "lucide-react";
 import {
   type ChatMessage,
   boundVoiceResources,
@@ -109,49 +110,6 @@ export function VoiceModeBow({ voiceModeState, isMuted = false, disabled = false
     onClick={onToggle} disabled={!active && disabled} aria-label={active ? "Stop Voice Mode" : "Start Voice Mode"} aria-pressed={active}>
     <BowMark animated={false} />
   </button>;
-}
-
-function VoiceModeHeroIndicator({
-  voiceModeState,
-  modelLoadingText,
-  onToggle,
-  isMuted,
-  isAnimatingToHeader,
-  voiceModeAudioLevel,
-}: {
-  voiceModeState: VoiceModeState;
-  modelLoadingText: string;
-  onToggle: () => void;
-  isMuted: boolean;
-  isAnimatingToHeader: boolean;
-  voiceModeAudioLevel: number;
-}) {
-  return (
-    <div
-      className={`chat-voice-hero-container ${isAnimatingToHeader ? "animating-to-header" : ""}`}
-      role="status"
-      aria-live="polite"
-    >
-      <VoiceModeBow voiceModeState={voiceModeState} isMuted={isMuted} onToggle={onToggle} />
-
-      <div className="chat-voice-hero-text">
-        <h2 className="chat-voice-hero-title">
-          <VoiceListeningStatus variant="badge" level={voiceModeAudioLevel} active={voiceModeState === "listening" && !isMuted}
-            state={isMuted ? "muted" : voiceModeState === "starting" || voiceModeState === "thinking" || voiceModeState === "transcribing" ? "busy" : voiceModeState === "error" ? "error" : "listening"}
-            label={isMuted ? "Mic muted" : voiceModeState === "starting" ? "Starting" : voiceModeState === "thinking" ? "Thinking" : voiceModeState === "transcribing" ? "Preparing audio" : voiceModeState === "error" ? "Voice error" : "Listening"} />
-        </h2>
-        <p className="chat-voice-hero-sub">
-          {voiceModeState === "starting" && !isMuted && modelLoadingText}
-          {isMuted ? "Voice mode stays on. Unmute when ready." : voiceModeState === "listening" ? "Speak when ready" : null}
-          {voiceModeState === "transcribing" && "Preparing recording"}
-          {voiceModeState === "thinking" && "Generating answer…"}
-          {voiceModeState === "error" && "Try again when ready"}
-        </p>
-      </div>
-
-
-    </div>
-  );
 }
 
 function adjustTextareaHeight(el: HTMLTextAreaElement | null) {
@@ -597,25 +555,6 @@ export default function Chat({
     if (next) audioRecorder.cancel(true);
   };
 
-  const handleSendVoiceModeText = async () => {
-    if (!hasComposerContent || isLoading) return;
-    const textToSend = inputPrompt;
-    setInputPrompt("");
-    audioRecorder.cancel();
-    if (voiceModeActiveRef.current) {
-      setVoiceModeState("thinking");
-    }
-    const currentSessionId = voiceSessionIdRef.current;
-    await handleSendMessageRef.current(textToSend, currentSessionId);
-    if (
-      voiceModeActiveRef.current &&
-      voiceSessionIdRef.current === currentSessionId &&
-      voiceModeState !== "off"
-    ) {
-      setVoiceModeState(isVoiceMutedRef.current ? "listening" : "starting");
-    }
-  };
-
   const handleToggleVoiceMode = useCallback(async () => {
     if (voiceModeState !== "off" || voiceModeActiveRef.current) {
       handleExitVoiceMode();
@@ -709,15 +648,44 @@ export default function Chat({
     }
   };
 
-  const handleVoiceKeyDown = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
-    if ((e.key === "Enter" || e.keyCode === 13 || e.which === 13) && !e.shiftKey) {
-      e.preventDefault();
-      e.stopPropagation();
-      if (hasComposerContent && !isLoading) {
-        void handleSendVoiceModeText();
-      }
-    }
+  const voiceOn = voiceModeState !== "off";
+  const voiceBusy = voiceModeState === "starting" || voiceModeState === "transcribing" || voiceModeState === "thinking";
+  const voiceLabel = isVoiceMuted ? "Mic muted" : voiceModeState === "starting" ? "Starting" : voiceModeState === "thinking" ? "Thinking" : voiceModeState === "transcribing" ? "Preparing audio" : voiceModeState === "error" ? "Voice error" : "Listening";
+  const liveVoice = voiceOn && !isVoiceMuted && voiceModeState === "listening";
+  const sendVoiceTurn = () => {
+    if (isVoiceMutedRef.current || !voiceModeActiveRef.current || !audioRecorder.isRecording()) return;
+    setVoiceModeState("transcribing");
+    // The existing recordTurn promise sends this capture once, then resumes the loop.
+    void audioRecorder.stop().catch(() => {});
   };
+  const composer = <div ref={floatingRef} className="chat-active-composer assistant-composer-anchor">
+    {voiceOn ? <div className={`assistant-composer is-voice state-${voiceModeState}`} style={{ "--assistant-level": liveVoice ? voiceModeAudioLevel : 0 } as CSSProperties}>
+      <MicrophoneControls muted={isVoiceMuted} onToggleMute={handleToggleVoiceMute}
+        devices={microphone.devices} selectedDevice={microphone.selectedDevice} onSelectDevice={microphone.selectDevice}
+        onRefresh={() => void microphone.refresh()} loading={microphone.loading} error={microphone.error} />
+      <VoiceListeningStatus variant="badge" level={voiceModeAudioLevel} active={liveVoice}
+        state={isVoiceMuted ? "muted" : voiceBusy ? "busy" : voiceModeState === "error" ? "error" : "listening"} label={voiceLabel}/>
+      <svg className="assistant-live-wave" viewBox="0 0 100 32" preserveAspectRatio="none" aria-hidden="true" data-active={liveVoice}>
+        {Array.from({length: 23}, (_, i) => {
+          const amplitude = liveVoice ? Math.sqrt(Math.max(0, Math.min(1, voiceModeAudioLevel))) : 0;
+          const height = 2 + amplitude * (8 + (Math.sin(i * 1.9) + 1) * 10);
+          return <line key={i} x1={3+i*4.2} x2={3+i*4.2} y1={16-height/2} y2={16+height/2}/>;
+        })}
+      </svg>
+      {voiceModeState === "error" ? <button type="button" className="assistant-send" aria-label="Retry voice" title="Retry voice" onClick={handleRetryVoiceMode}><AudioLines size={17}/></button>
+        : <button type="button" className="assistant-send" aria-label="Send voice message" title="Send voice message" disabled={assistantOffline || voiceBusy || isVoiceMuted || voiceModeState !== "listening"} onClick={sendVoiceTurn}><ArrowUp size={17}/></button>}
+      <button type="button" className="assistant-mode" aria-label="Switch to typing mode" title="Switch to typing mode" onClick={handleExitVoiceMode} disabled={isLoading}><Keyboard size={17}/></button>
+    </div> : <form className="assistant-composer is-typing" onSubmit={event => {
+      event.preventDefault(); event.stopPropagation(); if (hasComposerContent && !isLoading) void handleSendMessage();
+    }}>
+      {pendingRecording ? <div className="chat-pending-recording"><VoiceNote recording={pendingRecording}/><button type="button" className="assistant-mode" aria-label="Discard recording" onClick={() => setPendingRecording(undefined)}><X size={14}/></button></div>
+        : <textarea autoFocus ref={bindTextarea} rows={1} className="assistant-textarea" aria-label="Ask Alfred" placeholder={isRecordingPushToTalk ? "Listening… click mic when done" : isTranscribingAudio ? "Preparing audio…" : "Ask Alfred…"} value={inputPrompt} onChange={event => setInputPrompt(event.target.value)} onKeyDown={handleKeyDown} enterKeyHint="send" disabled={isLoading}/>}
+      <button type="button" className={`assistant-mode assistant-record${isRecordingPushToTalk ? " recording" : ""}`} aria-label={isRecordingPushToTalk ? "Stop recording" : "Record a voice message"} title={isRecordingPushToTalk ? "Stop recording" : "Record a voice message"} disabled={assistantOffline || isLoading || isTranscribingAudio} onClick={handleTogglePushToTalk}><Mic size={16}/></button>
+      <button type="submit" className="assistant-send" aria-label={isLoading ? "Alfred is thinking" : "Send message"} title="Send message" aria-busy={isLoading} disabled={assistantOffline || isLoading || !hasComposerContent}>{isLoading ? <ThinkingDots/> : <ArrowUp size={17}/>}</button>
+      <button type="button" className="assistant-mode" aria-label="Switch to voice mode" title="Switch to voice mode" onClick={handleToggleVoiceMode} disabled={assistantOffline || isLoading || isTranscribingAudio || isRecordingPushToTalk}><AudioLines size={17}/></button>
+    </form>}
+    <p className="assistant-composer-caption">A thought, a question, a place to start.</p>
+  </div>;
 
   return (
     <section className={`Chat ${isCollapsed ? "is-collapsed" : ""} ${hasMessages ? "has-active-conversation" : ""}`} hidden={!isActiveView} inert={!isActiveView}>
@@ -782,179 +750,16 @@ export default function Chat({
       <div className="chat-body-content">
         <AssistantConnectionNotice />
 
-        {voiceModeState !== "off" && isLogoCentered ? (
-          <div className="chat-main-content chat-start-screen chat-voice-start-screen">
-            <VoiceModeHeroIndicator
-              voiceModeState={voiceModeState}
-              modelLoadingText={modelLoadingText}
-              onToggle={handleToggleVoiceMode}
-              isMuted={isVoiceMuted}
-              isAnimatingToHeader={isLogoAnimatingToHeader}
-              voiceModeAudioLevel={voiceModeAudioLevel}
-            />
-            <div ref={floatingRef} className="chat-active-composer" style={{ marginTop: "auto", width: "100%" }}>
-              <div className="chat-composer-voice-row">
-                <form
-                  className="chat-prompt-input-wrapper"
-                  onSubmit={(e) => {
-                    e.preventDefault();
-                    e.stopPropagation();
-                    if (hasComposerContent && !isLoading) {
-                      void handleSendVoiceModeText();
-                    }
-                  }}
-                >
-                  {pendingRecording ? (
-                    <div className="chat-pending-recording">
-                      <VoiceNote recording={pendingRecording} />
-                      <button type="button" className="chat-composer-btn" aria-label="Discard recording" title="Discard recording" onClick={() => setPendingRecording(undefined)}>
-                        <X size={14} />
-                      </button>
-                    </div>
-                  ) : (
-                  <textarea
-                    ref={bindTextarea}
-                    rows={1}
-                    className="chat-prompt-input"
-                    aria-label="Ask Alfred while in Voice Mode"
-                    placeholder="Ask Alfred..."
-                    value={inputPrompt}
-                    onChange={(e) => {
-                      setPendingRecording(undefined);
-                      setInputPrompt(e.target.value);
-                      if (voiceModeActiveRef.current && voiceModeState === "listening") {
-                        audioRecorder.cancel();
-                      }
-                    }}
-                    onKeyDown={handleVoiceKeyDown}
-                    enterKeyHint="send"
-                    disabled={isLoading}
-                  />
-                  )}
-                  <button
-                    type="button"
-                    className={`chat-composer-btn ${isRecordingPushToTalk ? "recording" : ""}`}
-                    title={isRecordingPushToTalk ? "Stop recording" : "Record a voice message"}
-                    aria-label={isRecordingPushToTalk ? "Stop recording" : "Record a voice message"}
-                    disabled={assistantOffline || isLoading || isTranscribingAudio}
-                    onClick={handleTogglePushToTalk}
-                  >
-                    <Mic size={16} strokeWidth={2} />
-                  </button>
-                  <button
-                    type="submit"
-                    className="chat-prompt-send-btn"
-                    disabled={assistantOffline || isLoading || !hasComposerContent}
-                    title="Send message"
-                    aria-label={isLoading ? "Alfred is thinking" : "Send message"} aria-busy={isLoading}
-                  >
-                    {isLoading ? <ThinkingDots /> : <svg
-                      width="14"
-                      height="14"
-                      viewBox="0 0 24 24"
-                      fill="none"
-                      stroke="currentColor"
-                      strokeWidth="2.5"
-                      strokeLinecap="round"
-                      strokeLinejoin="round"
-                      aria-hidden="true"
-                    >
-                      <line x1="12" y1="19" x2="12" y2="5" />
-                      <polyline points="5 12 12 5 19 12" />
-                    </svg>}
-                  </button>
-                </form>
-
-                <MicrophoneControls muted={isVoiceMuted} onToggleMute={handleToggleVoiceMute}
-                  devices={microphone.devices} selectedDevice={microphone.selectedDevice} onSelectDevice={microphone.selectDevice}
-                  onRefresh={() => void microphone.refresh()} loading={microphone.loading} error={microphone.error} />
-              </div>
-            </div>
-          </div>
-        ) : !hasMessages ? (
-          <div className="chat-main-content chat-start-screen">
+        {!hasMessages ? (
+          <div className={`chat-main-content chat-start-screen assistant-start-screen${voiceOn ? " chat-voice-start-screen" : ""}`}>
             <div className="chat-start-intro">
-            <VoiceModeBow voiceModeState="off" onToggle={handleToggleVoiceMode} disabled={assistantOffline || isLoading || isTranscribingAudio || isRecordingPushToTalk} />
-            <h2 className="chat-start-title">What’s on your mind?</h2>
-            <p className="chat-prompt-label">
-              {isRecordingPushToTalk
-                ? "Listening... click mic when done"
-                : isTranscribingAudio
-                ? "Preparing audio..."
-                : "Make a plan, save a thought, or just ask."}
-            </p>
+              <VoiceModeBow voiceModeState={voiceModeState} isMuted={isVoiceMuted} onToggle={handleToggleVoiceMode} disabled={assistantOffline || isLoading || isTranscribingAudio || isRecordingPushToTalk}/>
+              <span className="assistant-eyebrow">YOUR SPACE TO THINK</span>
+              <h2 className="chat-start-title">What’s on your mind?</h2>
+              <p className="chat-prompt-label">{isVoiceMuted ? "Voice mode stays on. Unmute when you’re ready." : voiceOn ? "Talk it through. We’ll find the next step." : "Write a question, an idea, or a place to start."}</p>
+              <div className="assistant-suggestions">{["Plan my day", "Untangle an idea"].map(suggestion => <button type="button" key={suggestion} onClick={() => { if (voiceOn) handleExitVoiceMode(); setInputPrompt(suggestion === "Plan my day" ? "Help me plan my day" : "Help me untangle an idea"); textareaRef.current?.focus(); }}>{suggestion}<span aria-hidden="true">↵</span></button>)}</div>
             </div>
-            <form
-              ref={floatingRef}
-              className="chat-prompt-input-wrapper"
-              onSubmit={(e) => {
-                e.preventDefault();
-                e.stopPropagation();
-                if (hasComposerContent && !isLoading) {
-                  void handleSendMessage();
-                }
-              }}
-            >
-              {pendingRecording ? (
-                <div className="chat-pending-recording">
-                  <VoiceNote recording={pendingRecording} />
-                  <button type="button" className="chat-composer-btn" aria-label="Discard recording" title="Discard recording" onClick={() => setPendingRecording(undefined)}>
-                    <X size={14} />
-                  </button>
-                </div>
-              ) : (
-              <textarea
-                ref={bindTextarea}
-                rows={1}
-                className="chat-prompt-input"
-                aria-label="Ask Alfred"
-                placeholder={
-                  isRecordingPushToTalk
-                    ? "Listening... click mic when done"
-                    : isTranscribingAudio
-                    ? "Preparing audio..."
-                    : "Ask Alfred anything..."
-                }
-                value={inputPrompt}
-                onChange={(e) => setInputPrompt(e.target.value)}
-                onKeyDown={handleKeyDown}
-                enterKeyHint="send"
-                disabled={isLoading}
-              />
-              )}
-              <button
-                type="button"
-                className={`chat-composer-btn ${isRecordingPushToTalk ? "recording" : ""}`}
-                title={isRecordingPushToTalk ? "Stop recording" : "Record a voice message"}
-                aria-label={isRecordingPushToTalk ? "Stop recording" : "Record a voice message"}
-                disabled={assistantOffline || isLoading || isTranscribingAudio}
-                onClick={handleTogglePushToTalk}
-              >
-                <Mic size={16} strokeWidth={2} />
-              </button>
-              <button
-                type="submit"
-                className="chat-prompt-send-btn"
-                disabled={assistantOffline || isLoading || !hasComposerContent}
-                title="Send message"
-                aria-label={isLoading ? "Alfred is thinking" : "Send message"} aria-busy={isLoading}
-              >
-                {isLoading ? <ThinkingDots /> : <svg
-                  width="14"
-                  height="14"
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth="2.5"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  aria-hidden="true"
-                >
-                  <line x1="12" y1="19" x2="12" y2="5" />
-                  <polyline points="5 12 12 5 19 12" />
-                </svg>}
-              </button>
-            </form>
+            {composer}
           </div>
         ) : (
           <div className="chat-conversation-area">
@@ -987,159 +792,7 @@ export default function Chat({
               {isLoading && <div className="chat-thinking-status" role="status" aria-label="Alfred is thinking"><ThinkingDots /><span>Thinking…</span></div>}
             </div>
 
-            {/* Anchored Composer within Sidebar */}
-            <div ref={floatingRef} className="chat-active-composer">
-              {voiceModeState !== "off" ? (
-                <div className="chat-composer-voice-row">
-                  <form
-                    className="chat-prompt-input-wrapper"
-                    onSubmit={(e) => {
-                      e.preventDefault();
-                      e.stopPropagation();
-                      if (hasComposerContent && !isLoading) {
-                        void handleSendVoiceModeText();
-                      }
-                    }}
-                  >
-                    {pendingRecording ? (
-                      <div className="chat-pending-recording">
-                        <VoiceNote recording={pendingRecording} />
-                        <button type="button" className="chat-composer-btn" aria-label="Discard recording" title="Discard recording" onClick={() => setPendingRecording(undefined)}>
-                          <X size={14} />
-                        </button>
-                      </div>
-                    ) : (
-                    <textarea
-                      ref={bindTextarea}
-                      rows={1}
-                      className="chat-prompt-input"
-                      aria-label="Ask Alfred while in Voice Mode"
-                      placeholder="Ask Alfred..."
-                      value={inputPrompt}
-                      onChange={(e) => {
-                        setPendingRecording(undefined);
-                      setInputPrompt(e.target.value);
-                        if (voiceModeActiveRef.current && voiceModeState === "listening") {
-                          audioRecorder.cancel();
-                        }
-                      }}
-                      onKeyDown={handleVoiceKeyDown}
-                      enterKeyHint="send"
-                      disabled={isLoading}
-                    />
-                    )}
-                    <button
-                      type="button"
-                      className={`chat-composer-btn ${isRecordingPushToTalk ? "recording" : ""}`}
-                      title={isRecordingPushToTalk ? "Stop recording" : "Record a voice message"}
-                      aria-label={isRecordingPushToTalk ? "Stop recording" : "Record a voice message"}
-                      disabled={assistantOffline || isLoading || isTranscribingAudio}
-                      onClick={handleTogglePushToTalk}
-                    >
-                      <Mic size={16} strokeWidth={2} />
-                    </button>
-                    <button
-                      type="submit"
-                      className="chat-prompt-send-btn"
-                      disabled={assistantOffline || isLoading || !hasComposerContent}
-                      title="Send message"
-                      aria-label={isLoading ? "Alfred is thinking" : "Send message"} aria-busy={isLoading}
-                    >
-                      {isLoading ? <ThinkingDots /> : <svg
-                        width="14"
-                        height="14"
-                        viewBox="0 0 24 24"
-                        fill="none"
-                        stroke="currentColor"
-                        strokeWidth="2.5"
-                        strokeLinecap="round"
-                        strokeLinejoin="round"
-                        aria-hidden="true"
-                      >
-                        <line x1="12" y1="19" x2="12" y2="5" />
-                        <polyline points="5 12 12 5 19 12" />
-                      </svg>}
-                    </button>
-                  </form>
-
-                  <MicrophoneControls muted={isVoiceMuted} onToggleMute={handleToggleVoiceMute}
-                  devices={microphone.devices} selectedDevice={microphone.selectedDevice} onSelectDevice={microphone.selectDevice}
-                  onRefresh={() => void microphone.refresh()} loading={microphone.loading} error={microphone.error} />
-                </div>
-              ) : (
-                <form
-                  className="chat-composer-box"
-                  onSubmit={(e) => {
-                    e.preventDefault();
-                    e.stopPropagation();
-                    if (hasComposerContent && !isLoading) {
-                      void handleSendMessage();
-                    }
-                  }}
-                >
-                  {pendingRecording ? (
-                    <div className="chat-pending-recording">
-                      <VoiceNote recording={pendingRecording} />
-                      <button type="button" className="chat-composer-btn" aria-label="Discard recording" title="Discard recording" onClick={() => setPendingRecording(undefined)}>
-                        <X size={14} />
-                      </button>
-                    </div>
-                  ) : (
-                  <textarea
-                    ref={bindTextarea}
-                    className="chat-composer-textarea"
-                    placeholder={
-                      isRecordingPushToTalk
-                        ? "Listening... click mic when done"
-                        : isTranscribingAudio
-                        ? "Preparing audio..."
-                        : "Ask Alfred..."
-                    }
-                    rows={1}
-                    value={inputPrompt}
-                    onChange={(e) => setInputPrompt(e.target.value)}
-                    onKeyDown={handleKeyDown}
-                    enterKeyHint="send"
-                    disabled={isLoading}
-                    aria-label="Ask Alfred"
-                  />
-                  )}
-
-                  <button
-                    type="button"
-                    className={`chat-composer-btn ${isRecordingPushToTalk ? "recording" : ""}`}
-                    title={isRecordingPushToTalk ? "Stop recording" : "Record a voice message"}
-                    aria-label={isRecordingPushToTalk ? "Stop recording" : "Record a voice message"}
-                    disabled={assistantOffline || isLoading || isTranscribingAudio}
-                    onClick={handleTogglePushToTalk}
-                  >
-                    <Mic size={16} strokeWidth={2} />
-                  </button>
-
-                  <button
-                    type="submit"
-                    className="chat-composer-btn chat-composer-send-btn"
-                    disabled={assistantOffline || isLoading || !hasComposerContent}
-                    title="Send message"
-                    aria-label={isLoading ? "Alfred is thinking" : "Send message"} aria-busy={isLoading}
-                  >
-                    {isLoading ? <ThinkingDots /> : <svg
-                      width="14"
-                      height="14"
-                      viewBox="0 0 24 24"
-                      fill="none"
-                      stroke="currentColor"
-                      strokeWidth="2.5"
-                      strokeLinecap="round"
-                      strokeLinejoin="round"
-                    >
-                      <line x1="12" y1="19" x2="12" y2="5" />
-                      <polyline points="5 12 12 5 19 12" />
-                    </svg>}
-                  </button>
-                </form>
-              )}
-            </div>
+            {composer}
           </div>
         )}
       </div>

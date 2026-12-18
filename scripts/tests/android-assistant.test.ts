@@ -174,7 +174,12 @@ test("live voice levels update the logo without completing or replacing the capt
     await Promise.resolve();
     assert.equal(completed, false);
     assert.deepEqual(levels, [.7, 1]);
-    bridge.onmessage!({ data: JSON.stringify({ id: requestId, pcm: "AAAA", sampleRate: 16000 }) });
+    const recordingId = requestId;
+    const finish = androidAssistantRequest("finishVoice");
+    bridge.onmessage!({ data: JSON.stringify({ id: requestId, submitted: true }) });
+    assert.equal((await finish).submitted, true);
+    assert.equal(completed, false, "Finishing acknowledges Send without replacing or canceling the original capture promise");
+    bridge.onmessage!({ data: JSON.stringify({ id: recordingId, pcm: "AAAA", sampleRate: 16000 }) });
     assert.equal((await recording).sampleRate, 16000);
     assert.equal(completed, true);
   } finally { Object.defineProperty(globalThis, "window", savedWindow); }

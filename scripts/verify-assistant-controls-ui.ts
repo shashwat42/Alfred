@@ -22,7 +22,7 @@ const mocks: Record<string, string> = {
   '/lib/aiChat.ts': prefix + 'export const MAX_MESSAGE_CHAR_LIMIT=10000; export const boundVoiceResources=x=>x; export const buildSafeChatContext=x=>x; export const sendChatMessage=()=>new Promise(resolve=>{h.resolveReply=resolve;});',
   '/lib/audioRecorder.ts': prefix + 'export const audioRecorder={addLevelListener(){return ()=>{};},cancel(){h.cancels++; h.rejectRecording?.(new Error("Recording cancelled")); h.rejectRecording=undefined;}};',
   '/android/voiceCapture.ts': prefix + 'export const recordAssistantSpeech=()=>{h.recordings++; return new Promise((resolve,reject)=>{h.resolveRecording=resolve;h.rejectRecording=reject;});};',
-  '/android/assistantBridge.ts': prefix + `export const ASSISTANT_VOICE_LEVEL_EVENT="voice-level"; export const hasAndroidAssistantBridge=()=>true; export const announceAndroidActions=()=>{}; export const androidAssistantRequest=async(type)=>{h.commands.push(type);return type==='inputDevices'?{devices:[{id:'7',label:'USB microphone'}]}:{};};`,
+  '/android/assistantBridge.ts': prefix + `export const ASSISTANT_VOICE_LEVEL_EVENT="voice-level"; export const hasAndroidAssistantBridge=()=>true; export const announceAndroidActions=()=>{}; export const androidAssistantRequest=async(type)=>{h.commands.push(type);if(type==='finishVoice'){h.resolveRecording?.({audio:new Blob(['stub'],{type:'audio/wav'}),durationMs:1000});return {submitted:true};}return type==='inputDevices'?{devices:[{id:'7',label:'USB microphone'}]}:{};};`,
   '@tauri-apps/api/core': prefix + 'export async function invoke(command,args){h.commands.push(command); if(command==="get_launch_on_startup")return h.enabled; if(h.failWrite)throw new Error("Test registration denied"); h.enabled=args.enabled;return h.enabled;}',
 };
 const server = await createServer({ ssr: { noExternal: ['@tauri-apps/api'] }, mode: 'development', cacheDir: 'node_modules/.vite-assistant-ui-tests', optimizeDeps: { noDiscovery: true, entries: [], include: [] }, server: { middlewareMode: true, hmr: false, ws: false }, appType: 'custom', plugins: [{
@@ -56,7 +56,10 @@ try {
   await click('Unmute microphone');
   await act(async () => { await new Promise(resolve => setTimeout(resolve, 120)); });
   assert.equal(harness.recordings, 3, 'Mic resumes after recording cancellation');
-  await act(async () => { harness.resolveRecording?.({ audio: new Blob(['stub'], { type: 'audio/wav' }), durationMs: 1000 }); await settle(); });
+  await click('Send voice message');
+  assert.equal(harness.commands.filter(command => command === 'finishVoice').length, 1, 'Manual send finishes native capture without canceling voice mode');
+  assert.ok(container.querySelector('.is-voice'));
+  assert.equal(byLabel('Send voice message').disabled, true, 'Send is disabled while waiting for the reply');
   assert.ok(container.querySelector('.overlay-dock-status .voice-state-spinner'), 'Thinking replaces the waveform');
   await click('Mute microphone');
   await act(async () => { harness.resolveReply?.({ message: { content: 'Isolated test reply' } }); await settle(); });

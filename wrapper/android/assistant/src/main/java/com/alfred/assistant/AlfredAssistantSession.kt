@@ -138,6 +138,7 @@ class AlfredAssistantSession(context: Context) : VoiceInteractionSession(context
                     JSONObject().put("ok", true)
                 }
                 "inputDevices" -> voiceCapture?.inputDevices() ?: JSONObject().put("devices", org.json.JSONArray())
+                "finishVoice" -> JSONObject().put("submitted", voiceCapture?.finish() == true)
                 "cancelVoice" -> { nativePermission = null; voiceCapture?.cancel(); JSONObject().put("ok", true) }
                 "dismiss" -> { Handler(Looper.getMainLooper()).post { dismissAnimated() }; JSONObject().put("ok", true) }
                 "openApp" -> {

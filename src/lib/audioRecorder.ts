@@ -187,12 +187,13 @@ export class AudioRecorder {
       this.mediaRecorder = mediaRecorder;
 
       mediaRecorder.ondataavailable = (event) => {
-        if (event.data && event.data.size > 0 && !this.isCancelled) {
+        if (captureGeneration === this.captureGeneration && this.mediaRecorder === mediaRecorder && event.data && event.data.size > 0 && !this.isCancelled) {
           this.recordedChunks.push(event.data);
         }
       };
 
       mediaRecorder.onerror = (errEvent) => {
+        if (captureGeneration !== this.captureGeneration || this.mediaRecorder !== mediaRecorder || this.isCancelled) return;
         console.error("[AudioRecorder] MediaRecorder error:", errEvent);
         const recError = new AudioRecorderError("UNKNOWN", "MediaRecorder failed during capture.");
         this.cleanup();
@@ -215,7 +216,7 @@ export class AudioRecorder {
       const maxDuration = config.maxDurationMs || DEFAULT_MAX_DURATION_MS;
       this.maxDurationTimer = setTimeout(() => {
         console.info(`[AudioRecorder] Maximum recording limit (${maxDuration / 1000}s) reached.`);
-        if (this.state === "recording") {
+        if (captureGeneration === this.captureGeneration && this.mediaRecorder === mediaRecorder && this.state === "recording") {
           void this.stop().catch(() => {});
         }
       }, maxDuration);
@@ -417,12 +418,14 @@ export class AudioRecorder {
 
   private startLevelMonitoring() {
     if (!this.analyserNode) return;
+    const captureGeneration = this.captureGeneration;
     const dataArray = new Uint8Array(this.analyserNode.frequencyBinCount);
 
     const turnDetector = new SpeechTurnDetector(this.activeConfig);
     const enableVAD = Boolean(this.activeConfig.enableSilenceDetection);
 
     const update = () => {
+      if (captureGeneration !== this.captureGeneration) return;
       if (this.state !== "recording" || !this.analyserNode) {
         this.emitLevel(0);
         return;

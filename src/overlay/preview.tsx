@@ -106,7 +106,12 @@ export function Preview() {
         <div className="desktop-overlay-panel preview-chat-panel">
         {messages.length === 0 && <OverlayGreeting />}
         <OverlayConversationList messages={messages} />
-        <OverlayDock voice={voice} statusStyle={statusStyle} level={level} status={currentState.label} busy={voice && busy} microphoneControls={voice ? microphoneControls : undefined} onClearChat={() => setMessages([])} input={<input autoFocus aria-label="Ask Alfred" placeholder="Ask Alfred" value={prompt} onChange={e => setPrompt(e.target.value)} />}
+        <OverlayDock voice={voice} canSendVoice={voiceState === 'listening'} onSendVoice={() => {
+          setCycling(false); setVoiceState('preparing');
+          window.setTimeout(() => setVoiceState('thinking'), 600);
+          window.setTimeout(() => { setMessages(previous => [...previous, { id: `user-${Date.now()}`, role: 'user', content: 'This is a sample voice message.', timestamp: Date.now() }, { id: `reply-${Date.now()}`, role: 'assistant', content: 'Your voice message was sent. Voice mode stays on for your next question.', timestamp: Date.now() }]); setVoiceState('speaking'); }, 1800);
+          window.setTimeout(() => setVoiceState('listening'), 4000);
+        }} statusStyle={statusStyle} level={level} status={currentState.label} busy={voice && busy} microphoneControls={voice ? microphoneControls : undefined} onClearChat={() => setMessages([])} input={<input autoFocus aria-label="Ask Alfred" placeholder="Ask Alfred" value={prompt} onChange={e => setPrompt(e.target.value)} />}
           onSubmit={e => { e.preventDefault(); if (prompt.trim()) { setMessages(previous => [...previous, { id: `user-${Date.now()}`, role: 'user', content: prompt.trim(), timestamp: Date.now() }, { id: `reply-${Date.now()}`, role: 'assistant', content: 'This is a sample response so you can try the conversation layout. Your messages stay in the scrollable history above the pill.', timestamp: Date.now() }]); setPrompt(''); } }} canSend={Boolean(prompt.trim())}
           onSwitchMode={() => { setVoice(!voice); setVoiceState('listening'); setCycling(false); }} onDismiss={() => setClosed(true)}
           muted={muted} onToggleMic={() => { setCycling(false); setVoiceState(muted ? 'listening' : 'muted'); }} />

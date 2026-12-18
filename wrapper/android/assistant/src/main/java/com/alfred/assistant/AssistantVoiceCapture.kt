@@ -28,6 +28,15 @@ class AssistantVoiceCapture(context: Context) {
     })
     private val executor = Executors.newSingleThreadExecutor()
     private val generation = AtomicInteger()
+    private val recordingTurn = AtomicInteger(-1)
+    private val submittedTurn = AtomicInteger(-1)
+    @Volatile private var recordingStartedAt = 0L
+    fun finish(): Boolean {
+        val turn = recordingTurn.get()
+        if (turn < 0 || turn != generation.get() || SystemClock.elapsedRealtime() - recordingStartedAt < 250) return false
+        submittedTurn.set(turn)
+        return true
+    }
     private val main = Handler(Looper.getMainLooper())
 
     fun cancel() { generation.incrementAndGet() }
@@ -58,12 +67,14 @@ class AssistantVoiceCapture(context: Context) {
                 recorder.startRecording()
                 check(recorder.recordingState == AudioRecord.RECORDSTATE_RECORDING) { "Could not start the microphone. Please retry." }
                 val started = SystemClock.elapsedRealtime()
+                recordingStartedAt = started
+                recordingTurn.set(turn)
                 val detector = SpeechTurnDetector(silenceMs.coerceIn(1000, 2500))
                 val output = ByteArrayOutputStream()
                 val samples = ShortArray(320)
                 var lastLevelAt = 0L
                 var checkedRoute = false
-                while (turn == generation.get() && !Thread.currentThread().isInterrupted) {
+                while (turn == generation.get() && submittedTurn.get() != turn && !Thread.currentThread().isInterrupted) {
                     val elapsed = SystemClock.elapsedRealtime() - started
                     check(elapsed < 30000) { "Recording reached its limit. Please try a shorter question." }
                     val count = recorder.read(samples, 0, samples.size, AudioRecord.READ_NON_BLOCKING)
@@ -92,11 +103,12 @@ class AssistantVoiceCapture(context: Context) {
                     }
                 }
                 check(turn == generation.get()) { "Voice capture cancelled." }
-                check(detector.heardSpeech) { "No speech was detected. Please retry." }
+                check(detector.heardSpeech || (submittedTurn.get() == turn && output.size() >= RATE / 2)) { "No speech was detected. Please retry." }
                 result = JSONObject().put("pcm", Base64.encodeToString(output.toByteArray(), Base64.NO_WRAP)).put("sampleRate", RATE)
             } catch (error: Exception) {
                 result = JSONObject().put("error", error.message ?: "Voice capture failed. Please retry.")
             } finally {
+                recordingTurn.compareAndSet(turn, -1)
                 try { recorder?.stop() } catch (_: Exception) { }
                 recorder?.release()
             }

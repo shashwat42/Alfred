@@ -57,7 +57,10 @@ test('microphone mute releases capture but preserves the activated audio context
     createMediaStreamSource() { return { connect() {}, disconnect() {} }; }
     createAnalyser() { return { fftSize: 256, smoothingTimeConstant: 0, frequencyBinCount: 128, disconnect() {} }; }
   }
+  const instances: Recorder[] = [];
   class Recorder {
+    onerror?: (event: Event) => void;
+    constructor() { instances.push(this); }
     state = 'inactive'; static isTypeSupported() { return true; }
     start() { this.state = 'recording'; } stop() { this.state = 'inactive'; }
   }
@@ -75,8 +78,57 @@ test('microphone mute releases capture but preserves the activated audio context
     assert.equal(closed, 0, 'Mute does not lose the user-activated audio context');
     await recorder.start({ reuseAudioContext: true });
     assert.equal(contexts, 1, 'Unmute reuses the activated context');
+    instances[0].onerror?.(new Event('error'));
+    assert.equal(recorder.getState(), 'recording', 'A late error from the muted recording must not stop the replacement recording');
     recorder.cancel();
     assert.equal(stopped, 2); assert.equal(closed, 1, 'Exiting voice mode releases every audio resource');
+  } finally {
+    recorder.cancel();
+    names.forEach((name, i) => { if (saved[i]) Object.defineProperty(globalThis, name, saved[i]!); else Reflect.deleteProperty(globalThis, name); });
+  }
+});
+
+test('a canceled capture cannot append late audio chunks to the next voice turn', async () => {
+  const names = ['window', 'navigator', 'AudioContext', 'MediaRecorder', 'requestAnimationFrame', 'cancelAnimationFrame', 'performance'] as const;
+  const saved = names.map(name => Object.getOwnPropertyDescriptor(globalThis, name));
+  const instances: Recorder[] = [];
+  let clock = 0, decodedBytes = '';
+  class Context {
+    state = 'running';
+    async close() { this.state = 'closed'; }
+    createMediaStreamSource() { return { connect() {}, disconnect() {} }; }
+    createAnalyser() { return { fftSize: 256, smoothingTimeConstant: 0, frequencyBinCount: 128, disconnect() {} }; }
+    async decodeAudioData(bytes: ArrayBuffer) {
+      decodedBytes = new TextDecoder().decode(bytes);
+      return { duration: .7, numberOfChannels: 1, sampleRate: 16000, length: 11200, getChannelData: () => new Float32Array(11200).fill(.2) };
+    }
+  }
+  class Recorder {
+    state = 'inactive'; mimeType = 'audio/webm'; static isTypeSupported() { return true; }
+    ondataavailable?: (event: { data: Blob }) => void; onstop?: () => void;
+    constructor() { instances.push(this); }
+    start() { this.state = 'recording'; }
+    stop() { this.state = 'inactive'; queueMicrotask(() => this.onstop?.()); }
+  }
+  const fixtures = [
+    { AudioContext: Context, localStorage: { getItem: () => null }, dispatchEvent() {} },
+    { mediaDevices: { getUserMedia: async () => ({ getTracks: () => [{ enabled: true, stop() {} }] }) } },
+    Context, Recorder, () => 1, () => {}, { now: () => clock },
+  ];
+  const recorder = new AudioRecorder();
+  try {
+    names.forEach((name, i) => Object.defineProperty(globalThis, name, { configurable: true, value: fixtures[i] }));
+    const old = recorder.recordTurn();
+    const canceled = assert.rejects(old, /cancel/i);
+    await new Promise<void>(resolve => setImmediate(resolve));
+    recorder.cancel(true); await canceled;
+    const current = recorder.recordTurn();
+    await new Promise<void>(resolve => setImmediate(resolve));
+    instances[0].ondataavailable?.({ data: new Blob(['discarded old microphone']) });
+    instances[1].ondataavailable?.({ data: new Blob(['current microphone']) });
+    clock = 700;
+    await recorder.stop(); await current;
+    assert.equal(decodedBytes, 'current microphone', 'Only the current input reaches the finalized recording');
   } finally {
     recorder.cancel();
     names.forEach((name, i) => { if (saved[i]) Object.defineProperty(globalThis, name, saved[i]!); else Reflect.deleteProperty(globalThis, name); });

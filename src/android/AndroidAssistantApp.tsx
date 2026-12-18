@@ -208,6 +208,22 @@ export default function AndroidAssistantApp() {
       setState("Paused");
     }
   };
+  const sendVoice = async () => {
+    if (!voiceRef.current || micMutedRef.current || state !== "Listening") return;
+    const turn = generation.current;
+    const revision = micRevision.current;
+    try {
+      if (hasAndroidAssistantBridge()) {
+        const result = await androidAssistantRequest("finishVoice");
+        if (turn !== generation.current || revision !== micRevision.current) return;
+        if (!result.submitted) return; // Permission or microphone startup is still pending.
+      } else {
+        if (!audioRecorder.isRecording()) return;
+        void audioRecorder.stop().catch(() => {});
+      }
+      setState(previous => previous === "Listening" ? "Preparing audio" : previous);
+    } catch (err) { if (turn === generation.current) setError(err instanceof Error ? err.message : "Could not send voice. Please retry."); }
+  };
   const clearChat = () => {
     conversationRevision.current++; micRevision.current++;
     abort.current?.abort();
@@ -220,7 +236,7 @@ export default function AndroidAssistantApp() {
     if (bridgeAvailable && !(event.target as Element).closest("[data-overlay-content]")) dismiss();
   }}>
     {messages.length === 0 && !busy && <OverlayGreeting />}
-    <OverlayDock voice={voice} onClearChat={clearChat} microphoneControls={voice ? <MicrophoneControls muted={micMuted || state === "Paused"}
+    <OverlayDock voice={voice} canSendVoice={state === "Listening" && !micMuted} onSendVoice={() => void sendVoice()} onClearChat={clearChat} microphoneControls={voice ? <MicrophoneControls muted={micMuted || state === "Paused"}
       onToggleMute={toggleMic} devices={microphone.devices} selectedDevice={microphone.selectedDevice} onSelectDevice={microphone.selectDevice}
       onRefresh={() => void microphone.refresh()} loading={microphone.loading} error={microphone.error} /> : undefined} onDismiss={dismiss} onSwitchMode={() => { if (voice) stop(); else if (!busyRef.current) void toggleVoice(); }}
       onToggleMic={toggleMic} muted={micMuted || state === "Paused"} level={audioLevel}

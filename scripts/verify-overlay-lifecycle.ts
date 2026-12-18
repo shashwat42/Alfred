@@ -75,18 +75,27 @@ const click = async (label: string) => { const button = container.querySelector<
 const settle = () => new Promise(resolve => setTimeout(resolve, 25));
 try {
   const { audioRecorder } = await server.ssrLoadModule('/src/lib/audioRecorder.ts');
-  audioRecorder.recordTurn = () => {
+  let recordingActive = false;
+  let manualSends = 0;
+  audioRecorder.isRecording = () => recordingActive;
+  audioRecorder.stop = async () => {
+    assert.ok(recordingActive); recordingActive = false; manualSends++;
+    const result = { audio: new Blob(["stub"], { type: "audio/wav" }), durationMs: 1000 };
+    resolveRecording?.(result); return result;
+  };
+  audioRecorder.recordTurn = (config: { onRecordingStarted?: () => void }) => {
+    recordingActive = true; config?.onRecordingStarted?.();
     starts++;
     return new Promise((resolve, reject) => { resolveRecording = resolve; rejectRecording = reject; });
   };
   audioRecorder.cancel = () => {
-    cancels++;
+    recordingActive = false; cancels++;
     rejectRecording?.(new Error('Test recording cancelled'));
     rejectRecording = undefined;
   };
   localStorage.setItem('alfred_session', JSON.stringify({token:'fixture',account:{id:'111111111111111111111111',type:'guest'}}));
   localStorage.setItem('alfred_preferences_111111111111111111111111', JSON.stringify({values:{overlayMode:'voice'},pending:{}}));
-  const { default: OverlayApp } = await server.ssrLoadModule('/src/overlay/OverlayApp.tsx');
+  const { default: OverlayApp, VoiceOverlay } = await server.ssrLoadModule('/src/overlay/OverlayApp.tsx');
   await act(async () => { root.render(createElement(StrictMode, null, createElement(OverlayApp))); await settle(); });
   for (let attempt = 0; attempt < 100 && !container.querySelector('[aria-label="Mute microphone"]'); attempt++) await act(settle);
   assert.ok(container.querySelector('[aria-label="Mute microphone"]'), 'Voice opens after initial placement');
@@ -105,7 +114,11 @@ try {
   assert.equal(dock.lastElementChild?.getAttribute('aria-label'), 'Close overlay');
   assert.ok(dock.querySelector('[aria-label="Clear chat"] svg'), 'Clear chat is an icon inside the pill');
   assert.equal(container.querySelector('[aria-label="Dismiss overlay (Esc)"]'), null);
-  await act(async () => { resolveRecording?.({ audio: new Blob(['stub'], { type: 'audio/wav' }), durationMs: 1000 }); await settle(); });
+  const requestsBeforeSend = harness.signals.length;
+  await click('Send voice message');
+  assert.equal(manualSends, 1, 'Voice Send finalizes the active recording');
+  assert.equal(harness.signals.length, requestsBeforeSend + 1, 'Voice Send creates exactly one request');
+  assert.equal(container.querySelector<HTMLButtonElement>('[aria-label="Send voice message"]')!.disabled, true, 'Send is disabled while preparing or thinking');
   assert.ok(container.querySelector('.overlay-dock-status .voice-state-spinner'), 'Thinking replaces recording wave');
   await click('Clear chat');
   await act(async () => { harness.replies.shift()?.({ message: { content: 'stale reply' } }); await settle(); });
@@ -174,7 +187,36 @@ try {
   await positionOverlayAtTop();
   assert.deepEqual(harness.positions.pop(), { x: 1920, y: -120 }, 'Windows covers the current monitor at its actual origin');
   assert.deepEqual(harness.sizes.pop(), { width: 1920, height: 1080 });
-  console.log('PASS: chat lifecycle, outside dismissal, and desktop placement.');
+  const recovery = createRoot(container);
+  try {
+    const props = { messages: [], setMessages() {}, onDismiss() {}, onSwitchMode() {}, onClearSession() {}, onUserActivity() {} };
+    await act(async () => { recovery.render(createElement(VoiceOverlay, props)); await settle(); });
+    await act(async () => { rejectRecording?.(new Error('The selected microphone is unavailable. Choose another input device.')); await settle(); });
+    assert.match(container.textContent!, /Retry voice/);
+    const beforeInputRecovery = starts;
+    await click('Choose input device: USB microphone');
+    await click('System default');
+    for (let attempt = 0; attempt < 12 && starts === beforeInputRecovery; attempt++) await act(settle);
+    assert.ok(starts > beforeInputRecovery, 'Selecting a working input after a microphone error restarts the stopped voice loop');
+    await act(async () => { rejectRecording?.(new Error('Microphone permission was denied.')); await settle(); });
+    const beforeRetry = starts;
+    await act(async () => {
+      const retry = container.querySelector<HTMLButtonElement>('[aria-label="Retry voice"]');
+      assert.ok(retry, 'The Retry voice status is an actionable control');
+      retry.click(); retry.click();
+      assert.equal(starts, beforeRetry + 1, 'Retry starts capture inside the click and ignores duplicate clicks');
+      await settle();
+    });
+    assert.match(container.textContent!, /Starting|Listening/);
+    const beforeManualResume = starts;
+    await click('Send voice message');
+    await act(async () => { harness.replies.shift()?.({ message: { content: 'Manual voice reply' } }); await new Promise(resolve => nativeSetTimeout(resolve, 700)); });
+    assert.equal(starts, beforeManualResume + 1, 'Manual send resumes listening after the reply without reopening voice mode');
+    await click('Mute microphone');
+    assert.equal(container.querySelector<HTMLButtonElement>('[aria-label="Send voice message"]')!.disabled, true, 'Muted microphone cannot send a recording');
+
+  } finally { await act(async () => { recovery.unmount(); await settle(); }); }
+  console.log('PASS: chat lifecycle, error recovery, outside dismissal, and desktop placement.');
 } finally {
   await act(async () => { root.unmount(); await settle(); });
   globalThis.setTimeout = nativeSetTimeout;

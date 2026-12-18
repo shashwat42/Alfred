@@ -8,11 +8,11 @@ const names = ["window", "document", "navigator", "localStorage", "Event", "Cust
 const previous = new Map(names.map(name => [name, Object.getOwnPropertyDescriptor(globalThis, name)]));
 for (const name of names) Object.defineProperty(globalThis, name, { configurable: true, writable: true, value: name === "IS_REACT_ACT_ENVIRONMENT" ? true : dom[name as keyof Window] });
 Object.defineProperty(navigator, "userAgent", { configurable: true, value: "Windows NT 10.0" });
-const chatHarness = { turns:0, cancels:0, level:null as null | ((level:number) => void), reply:null as null | ((value: unknown) => void), reject:null as null | ((error: Error) => void), resolve:null as null | ((value: unknown) => void), ready:null as null | (()=>void), delayReady:false };
+const chatHarness = { turns:0, cancels:0, manualSends:0, level:null as null | ((level:number) => void), reply:null as null | ((value: unknown) => void), reject:null as null | ((error: Error) => void), resolve:null as null | ((value: unknown) => void), ready:null as null | (()=>void), delayReady:false };
 Object.assign(globalThis, { __calmChatHarness:chatHarness });
 const mocks: Record<string, string> = {
   "/lib/aiChat.ts": 'export const boundVoiceResources=x=>x;export const buildSafeChatContext=x=>x;export const sendChatMessage=()=>new Promise(resolve=>{globalThis.__calmChatHarness.reply=resolve;});',
-  "/lib/audioRecorder.ts": 'const h=globalThis.__calmChatHarness;export const audioRecorder={addLevelListener:callback=>{h.level=callback;return()=>{h.level=null;};},recordTurn:config=>{h.turns++;h.ready=config.onRecordingStarted;if(!h.delayReady)h.ready?.();return new Promise((resolve,reject)=>{h.resolve=resolve;h.reject=reject;});},cancel:()=>{h.cancels++;h.reject?.(new Error("Recording cancelled"));h.reject=null;}};',
+  "/lib/audioRecorder.ts": 'const h=globalThis.__calmChatHarness;export const audioRecorder={isRecording:()=>true,stop:async()=>{h.manualSends++;const result={audio:new Blob(["capture"],{type:"audio/wav"}),durationMs:700};h.resolve?.(result);return result;},addLevelListener:callback=>{h.level=callback;return()=>{h.level=null;};},recordTurn:config=>{h.turns++;h.ready=config.onRecordingStarted;if(!h.delayReady)h.ready?.();return new Promise((resolve,reject)=>{h.resolve=resolve;h.reject=reject;});},cancel:()=>{h.cancels++;h.reject?.(new Error("Recording cancelled"));h.reject=null;}};',
 
   "/auth/authContext.ts": 'export const useAuth=()=>({session:null,loading:false,error:null,loginWithGoogle:async()=>{},logout(){}});',
   "/auth/auth.ts": 'export const isTauri=()=>true; export const getSession=()=>null; export const AUTH_CHANGE_EVENT="auth";',
@@ -210,7 +210,8 @@ try {
   assert.ok(bow().classList.contains('muted'),"Muted voice has a distinct bow color");
   await act(async()=>chatHarness.level?.(1));
   assert.ok(bow().classList.contains('muted'),"Audio events do not override muted color");
-  assert.equal(document.querySelector<HTMLTextAreaElement>('textarea[aria-label="Ask Alfred while in Voice Mode"]')!.value,"Keep this question","Entering voice mode retains the composer draft");
+  assert.equal(document.querySelector("textarea"),null,"Voice mode has no typing field");
+  assert.ok(document.querySelector(".assistant-live-wave"),"Voice controls include a reactive waveform");
   assert.equal(document.querySelectorAll(".chat-voice-mode-action-btn").length,1);
   assert.equal(document.querySelector('button[aria-label="Exit Voice Mode"]'),null);
   await click(".chat-bow-toggle");
@@ -263,19 +264,18 @@ try {
     }
   }
   chatHarness.delayReady=false;
-  const voiceDraft=document.querySelector<HTMLTextAreaElement>('textarea[aria-label="Ask Alfred while in Voice Mode"]')!;
-  await act(async()=>{
-    Object.getOwnPropertyDescriptor(dom.HTMLTextAreaElement.prototype,'value')!.set!.call(voiceDraft,'A typed voice-mode turn');
-    voiceDraft.dispatchEvent(new dom.Event('input',{bubbles:true}));
-  });
-  const beforeTypedReply=chatHarness.turns;
-  await act(async()=>document.querySelector('form')!.dispatchEvent(new dom.Event('submit',{bubbles:true,cancelable:true})));
-  await act(async()=>{await new Promise(resolve=>setTimeout(resolve,300));});
-  assert.equal(chatHarness.turns,beforeTypedReply,'Typing a turn does not restart capture while the response is pending');
-  await act(async()=>chatHarness.reply?.({message:{content:'Typed reply'}}));
-  await act(async()=>{await new Promise(resolve=>setTimeout(resolve,300));});
-  assert.equal(chatHarness.turns,beforeTypedReply+1,'Capture resumes after a typed reply as well');
-  assert.ok(document.querySelector('.state-listening .voice-waveform[data-active="true"]'));
+  const beforeManualReply=chatHarness.turns;
+  await click('button[aria-label="Send voice message"]');
+  assert.equal(chatHarness.manualSends,1,'Manual Send finalizes one recording');
+  assert.equal(document.querySelector<HTMLButtonElement>('[aria-label="Send voice message"]')!.disabled,true,'Send is disabled while preparing or thinking');
+  await act(async()=>chatHarness.reply?.({message:{content:'Manual voice reply'}}));
+  await act(async()=>{await new Promise(resolve=>setTimeout(resolve,450));});
+  assert.equal(chatHarness.turns,beforeManualReply+1,'Capture resumes after manual Send without leaving voice mode');
+  assert.equal(document.querySelector('textarea'),null);
+  await click('button[aria-label="Switch to typing mode"]');
+  assert.ok(document.querySelector('textarea[aria-label="Ask Alfred"]'),'Keyboard switch restores the typing composer');
+  assert.equal(document.activeElement,document.querySelector('textarea'),'Switching to typing focuses the draft');
+  await click('button[aria-label="Switch to voice mode"]');
   await act(async()=>chatHarness.reject?.(new Error('Microphone unavailable')));
   assert.ok(document.querySelector('.chat-voice-mode-action-btn.state-error'),'Error state stays on the same control');
   await click('button[aria-label="Stop Voice Mode"]');

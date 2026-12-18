@@ -1,0 +1,51 @@
+/* Shared Assistant page composer on desktop and Android. */
+.App .Chat .assistant-start-screen .chat-start-intro { flex: 1; display: flex; flex-direction: column; justify-content: center; align-items: center; gap: 0; padding: 24px 0; }
+.App .Chat .assistant-start-screen .chat-start-intro .chat-start-logo { width: 64px; height: 64px; margin: 0 0 22px; padding: 0; background: none; border: 0; border-radius: 0; box-shadow: none; animation: none; }
+.App .Chat .assistant-start-screen .chat-start-intro .chat-start-logo::before, .App .Chat .assistant-start-screen .chat-start-intro .chat-start-logo::after { display: none; }
+.App .Chat .assistant-start-screen .chat-start-intro .chat-start-logo .alfred-bow-loader { width: 50px; height: 26px; filter: none; }
+.App .Chat .assistant-eyebrow { margin-bottom: 12px; color: #827888; font-size: 9px; letter-spacing: 1.8px; }
+.App .Chat .assistant-start-screen .chat-start-title { margin: 0 0 10px; font-size: clamp(24px, 3vw, 30px); font-weight: 450; letter-spacing: -.7px; }
+.App .Chat .assistant-start-screen .chat-prompt-label { margin: 0; color: #a298aa; font-size: 13px; line-height: 1.6; text-align: center; }
+.App .Chat .assistant-suggestions { display: flex; justify-content: center; flex-wrap: wrap; gap: 8px; margin-top: 22px; }
+.App .Chat .assistant-suggestions button { display: inline-flex; align-items: center; gap: 12px; padding: 8px 11px; border: 1px solid #ffffff0b; border-radius: 8px; background: #ffffff03; color: #b8adbe; font: inherit; font-size: 11px; cursor: pointer; }
+.App .Chat .assistant-suggestions button:hover { background: #ffffff08; }
+.App .Chat .assistant-suggestions button span { color: #8b7f94; }
+.App .Chat .assistant-composer-anchor { width: 100%; flex-shrink: 0; margin-top: auto; padding: 0; background: none; }
+.App .Chat .assistant-composer { display: flex; align-items: center; gap: 6px; width: 100%; min-height: 50px; padding: 8px; box-sizing: border-box; margin: 0; border: 1px solid #ffffff12; border-radius: 14px; background: #242328; box-shadow: none; }
+.App .Chat .assistant-composer:focus-within { border-color: #786a7b; }
+.App .Chat .assistant-composer button { flex-shrink: 0; cursor: pointer; }
+.App .Chat .assistant-composer button:focus-visible, .App .Chat .assistant-suggestions button:focus-visible { outline: 2px solid #f8a3ae; outline-offset: 3px; }
+.App .Chat .assistant-composer button:disabled { opacity: .4; cursor: default; }
+.App .Chat .assistant-textarea { flex: 1; min-width: 0; min-height: 32px; max-height: 120px; height: 32px; padding: 6px; border: 0; outline: 0; resize: none; background: transparent; color: #f0e9f1; font: inherit; font-size: 14px; line-height: 20px; box-sizing: border-box; }
+.App .Chat .assistant-textarea::placeholder { color: #9a8fa2; }
+.App .Chat .assistant-composer .assistant-send, .App .Chat .assistant-composer .assistant-mode { display: inline-flex; justify-content: center; align-items: center; width: 32px; height: 32px; padding: 0; border: 0; border-radius: 50%; color: #bcb0c4; background: #ffffff05; }
+.App .Chat .assistant-composer .assistant-send { color: #fff; background: #ed475c; }
+.App .Chat .assistant-record.recording { color: #fff; background: #b8384d; }
+.App .Chat .assistant-composer.is-voice { height: 50px; }
+.App .Chat .assistant-composer .microphone-controls { align-self: center; border: 0; background: transparent; }
+.App .Chat .assistant-composer .microphone-controls > .microphone-mute { width: 32px; height: 32px; color: #f18a97; background: #ffffff05; }
+.App .Chat .assistant-composer .microphone-controls > .microphone-device-trigger { width: 22px; height: 32px; }
+.App .Chat .assistant-composer .microphone-controls.is-muted > .microphone-mute { color: #9a8aa3; background: #ffffff05; }
+.App .Chat .assistant-composer .voice-status-badge { flex: 0 0 auto; max-width: 105px; padding: 0 7px; height: 28px; gap: 5px; font-size: 12px; }
+.App .Chat .assistant-composer .voice-status-badge .voice-state-visual { width: 16px; height: 20px; }
+.App .Chat .assistant-live-wave { display: block; flex: 0 1 96px; width: 96px; max-width: 96px; min-width: 12px; margin-inline: auto; height: 28px; color: #ee8191; }
+.App .Chat .assistant-live-wave line { stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; vector-effect: non-scaling-stroke; transition: y1 .1s linear, y2 .1s linear; }
+.App .Chat .assistant-composer.state-thinking .assistant-live-wave, .App .Chat .assistant-composer.state-transcribing .assistant-live-wave { color: #baa1d2; }
+.App .Chat .assistant-composer .microphone-controls.is-muted ~ .assistant-live-wave { color: #82718d; }
+.App .Chat .assistant-composer-caption { margin: 10px 0 0; color: #81758a; font-size: 10px; line-height: 1.5; text-align: center; }
+.App .Chat .assistant-composer .chat-pending-recording { flex: 1; min-width: 0; }
+@media (max-width: 420px) {
+  .App .Chat .assistant-composer { gap: 5px; padding: 8px 6px; }
+  .App .Chat .assistant-composer .voice-status-badge { max-width: 88px; padding: 0 5px; font-size: 11px; }
+  .App .Chat .assistant-composer .voice-status-badge .voice-state-visual { width: 12px; }
+  .App .Chat .assistant-textarea { font-size: 16px; }
+}
+@media (prefers-reduced-motion: reduce) { .App .Chat .assistant-live-wave line { transition: none; } }
+.App .Chat .assistant-composer-anchor { max-width: 720px; left: 50%; right: auto; transform: translateX(-50%); }
+.App .Chat .assistant-start-screen .chat-start-intro .chat-start-logo.muted { box-shadow: none !important; }
+
+/* Voice states must not restore the former logo container's border. */
+.App .Chat .assistant-start-screen .chat-start-intro .chat-bow-toggle { border-width: 0 !important; border-style: none !important; box-shadow: none !important; }
+.App .Chat .assistant-start-screen .chat-bow-toggle :is(.alfred-bow-shape, .alfred-bow-knot) { background: #fff; }
+.App .Chat .assistant-start-screen .chat-bow-toggle:focus-visible { outline: none; }
+.App .Chat .assistant-start-screen .chat-bow-toggle:focus-visible .alfred-bow-loader { outline: 2px solid #f8a3ae; outline-offset: 8px; border-radius: 3px; }

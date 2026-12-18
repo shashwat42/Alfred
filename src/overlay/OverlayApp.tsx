@@ -57,12 +57,14 @@ export function OverlayConversationList({
   statusLabel = "Alfred is thinking...",
   errorMessage = null,
   onUserActivity,
+  onRetry,
 }: {
   messages: ChatMessage[];
   isLoading?: boolean;
   statusLabel?: string;
   errorMessage?: string | null;
   onUserActivity?: () => void;
+  onRetry?: () => void;
 }) {
   const scrollContainerRef = useRef<HTMLDivElement>(null);
   const isNearBottomRef = useRef<boolean>(true);
@@ -129,7 +131,7 @@ export function OverlayConversationList({
         </div>
       )}
 
-      <ErrorNotice message={errorMessage} />
+      <ErrorNotice message={errorMessage} retry={onRetry} />
 
       </div>
     </div>
@@ -392,12 +394,14 @@ export function VoiceOverlay({
   const [isMuted, setIsMuted] = useState(false);
   const mutedRef = useRef(false);
   const captureRevision = useRef(0);
+  const retryVoiceRef = useRef<(() => void) | null>(null);
+  const isListeningRef = useRef(false);
   const microphone = useMicrophoneInput({ onDeviceChange: () => {
     captureRevision.current++;
     audioRecorder.cancel(true);
+    if (!isListeningRef.current) retryVoiceRef.current?.();
   } });
   const voiceAbort = useRef<AbortController | null>(null);
-  const isListeningRef = useRef(true);
   const sessionIdRef = useRef(0);
   const messagesRef = useRef<ChatMessage[]>(messages);
 
@@ -423,7 +427,13 @@ export function VoiceOverlay({
     captureRevision.current++;
     setIsMuted(muted); setAudioLevel(0);
     if (muted) audioRecorder.cancel(true);
+    else if (!isListeningRef.current) retryVoiceRef.current?.();
   };
+
+  const handleRetryVoice = useCallback(() => {
+    onUserActivity();
+    retryVoiceRef.current?.();
+  }, [onUserActivity]);
 
   // Handle global Escape key
   useEffect(() => {
@@ -448,10 +458,7 @@ export function VoiceOverlay({
 
   // Hands-free Voice loop
   useEffect(() => {
-    isListeningRef.current = true;
-    const currentSession = ++sessionIdRef.current;
-
-    async function runLoop() {
+    async function runLoop(currentSession: number) {
       try {
         setVoiceState("starting");
         setVoiceError(null);
@@ -552,9 +559,19 @@ export function VoiceOverlay({
       }
     }
 
-    void runLoop();
+    const begin = () => {
+      if (isListeningRef.current) return;
+      isListeningRef.current = true;
+      const currentSession = ++sessionIdRef.current;
+      // Run directly from Retry/input selection, before leaving the click event.
+      // This lets the recorder resume Web Audio with browser user activation.
+      void runLoop(currentSession);
+    };
+    retryVoiceRef.current = begin;
+    begin();
 
     return () => {
+      retryVoiceRef.current = null;
       stopVoice();
     };
   }, [stopVoice, setMessages, onUserActivity, sessionVersion]);
@@ -564,7 +581,12 @@ export function VoiceOverlay({
   return (
     <div className="desktop-overlay-panel font-sans select-none pointer-events-auto">
       {messages.length === 0 && <OverlayGreeting />}
-      <OverlayDock voice onClearChat={onClearSession} microphoneControls={<MicrophoneControls muted={isMuted} onToggleMute={handleToggleMute}
+      <OverlayDock voice canSendVoice={voiceState === "listening" && !isMuted} onSendVoice={() => {
+        if (mutedRef.current || !audioRecorder.isRecording()) return;
+        onUserActivity(); setVoiceState("transcribing");
+        // stop resolves the pending recordTurn; the existing loop sends once and resumes listening.
+        void audioRecorder.stop().catch(() => {});
+      }} onRetryVoice={voiceState === "error" ? handleRetryVoice : undefined} onClearChat={onClearSession} microphoneControls={<MicrophoneControls muted={isMuted} onToggleMute={handleToggleMute}
         devices={microphone.devices} selectedDevice={microphone.selectedDevice} onSelectDevice={microphone.selectDevice}
         onRefresh={() => void microphone.refresh()} loading={microphone.loading} error={microphone.error} />} onSwitchMode={onSwitchMode} onDismiss={onDismiss} onToggleMic={handleToggleMute}
         muted={isMuted} busy={isThinkingOrTranscribing || voiceState === "starting"} level={audioLevel}
@@ -576,6 +598,7 @@ export function VoiceOverlay({
         isLoading={isThinkingOrTranscribing}
         statusLabel={voiceState === "transcribing" ? "Preparing audio..." : "Alfred is thinking..."}
         errorMessage={voiceError}
+        onRetry={handleRetryVoice}
         onUserActivity={onUserActivity}
       />
     </div>
