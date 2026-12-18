@@ -57,8 +57,7 @@ class AssistantLoadingView(context: Context) : View(context) {
         paint.color = Color.rgb(28, 24, 25)
         canvas.drawRoundRect(left, top, right, bottom, dp(31f), dp(31f), paint)
         paint.color = Color.rgb(44, 38, 40)
-        canvas.drawCircle(left + dp(24f), center, dp(15f), paint)
-        canvas.drawRoundRect(left + dp(46f), top + dp(9f), right - dp(108f), bottom - dp(9f), dp(22f), dp(22f), paint)
+        canvas.drawRoundRect(left + dp(8f), top + dp(9f), right - dp(108f), bottom - dp(9f), dp(22f), dp(22f), paint)
         canvas.drawCircle(right - dp(80f), center, dp(22f), paint)
         canvas.drawCircle(right - dp(30f), center, dp(22f), paint)
         if (shimmer != null) {

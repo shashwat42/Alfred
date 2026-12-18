@@ -1,9 +1,6 @@
-import { useRef, useState, type FormEventHandler, type ReactNode } from 'react';
-import { AudioLines, Keyboard, Loader2, MicOff, SendHorizontal, Square, X } from 'lucide-react';
-import { invoke } from '@tauri-apps/api/core';
-import { isTauri } from '../auth/auth.ts';
-import { androidAssistantRequest, hasAndroidAssistantBridge } from '../android/assistantBridge.ts';
-import Logo from '../assets/Alfred_Logo.svg';
+import type { FormEventHandler, ReactNode } from 'react';
+import { AudioLines, Keyboard, Loader2, MicOff, SendHorizontal, Square, Trash2, X } from 'lucide-react';
+import { VoiceListeningStatus, type VoiceStatusStyle } from './VoiceListeningStatus.tsx';
 import './overlayDock.css';
 
 export function OverlayGreeting() {
@@ -12,33 +9,18 @@ export function OverlayGreeting() {
 }
 
 /** Shared controls for every desktop WebView and the Android system assistant. */
-export function OverlayDock({ voice = false, input, onSubmit, onSwitchMode, onDismiss, onToggleMic, muted = false, status = 'Listening', busy = false, canSend = false, onStop, level = 0, onOpenApp }: {
+export function OverlayDock({ voice = false, input, onSubmit, onSwitchMode, onDismiss, onToggleMic, muted = false, status = 'Listening', busy = false, canSend = false, onStop, level = 0, microphoneControls, onClearChat, statusStyle = 'badge' }: {
   voice?: boolean; input?: ReactNode; onSubmit?: FormEventHandler<HTMLFormElement>;
   onSwitchMode: () => void; onDismiss: () => void; onToggleMic?: () => void;
   muted?: boolean; status?: string; busy?: boolean; canSend?: boolean; onStop?: () => void;
-  level?: number; onOpenApp?: () => void;
+  level?: number; microphoneControls?: ReactNode; onClearChat?: () => void; statusStyle?: VoiceStatusStyle;
 }) {
-  const opening = useRef(false);
-  const [launching, setLaunching] = useState(false);
-  const [error, setError] = useState('');
-  async function openApp() {
-    if (opening.current) return;
-    opening.current = true; setLaunching(true); setError('');
-    try {
-      if (onOpenApp) onOpenApp();
-      else if (hasAndroidAssistantBridge()) await androidAssistantRequest('openApp');
-      else if (isTauri()) await invoke('open_main_from_overlay');
-      else window.location.assign('/');
-    } catch (err) { setError(err instanceof Error ? err.message : 'Could not open Alfred. Please try again.'); }
-    finally { opening.current = false; setLaunching(false); }
-  }
   const controls = <>
-    <button type="button" className="overlay-dock-logo" aria-label="Open Alfred app" aria-busy={launching} disabled={launching} onClick={() => void openApp()}><img src={Logo} alt="" /></button>
     {voice ? <>
-      <button type="button" className="overlay-dock-action is-accent" aria-label={muted ? 'Unmute microphone' : 'Mute microphone'} aria-pressed={!muted} onClick={onToggleMic}>
+      {microphoneControls ?? <button type="button" className="overlay-dock-action is-accent" aria-label={muted ? 'Unmute microphone' : 'Mute microphone'} aria-pressed={!muted} onClick={onToggleMic}>
         {busy ? <Loader2 className="overlay-dock-spinner" /> : muted ? <MicOff /> : <AudioLines style={{ transform: `scaleY(${.65 + Math.min(1, level * 4) * .35})` }} />}
-      </button>
-      <span className="overlay-dock-status" role="status">{muted ? 'Paused' : status}</span>
+      </button>}
+      <VoiceListeningStatus variant={statusStyle} className="overlay-dock-status" level={level} active={!muted && !busy && (status === 'Listening' || status === 'Speaking')} state={muted ? 'muted' : busy ? 'busy' : /error|retry/i.test(status) ? 'error' : status === 'Speaking' ? 'speaking' : status === 'Listening' ? 'listening' : 'idle'} label={muted ? 'Mic muted' : status} />
       <button type="button" className="overlay-dock-action" aria-label="Switch to text mode" onClick={onSwitchMode}><Keyboard /></button>
     </> : <>
       <div className="overlay-dock-input">{input}</div>
@@ -46,10 +28,10 @@ export function OverlayDock({ voice = false, input, onSubmit, onSwitchMode, onDi
       {busy && onStop ? <button type="button" className="overlay-dock-action is-accent" aria-label="Stop response" onClick={onStop}><Square /></button>
         : <button type="submit" className="overlay-dock-action is-accent" aria-label="Submit prompt" disabled={!canSend || busy}>{busy ? <Loader2 className="overlay-dock-spinner" /> : <SendHorizontal />}</button>}
     </>}
+    {onClearChat && <button type="button" className="overlay-dock-action overlay-dock-clear" aria-label="Clear chat" title="Clear chat" onClick={onClearChat}><Trash2 /></button>}
     <button type="button" className="overlay-dock-close" aria-label="Close overlay" onClick={onDismiss}><X /></button>
   </>;
-  return <div className={`overlay-dock-wrap${voice ? ' is-voice' : ''}`} data-overlay-content>
+  return <div className={`overlay-dock-wrap${voice ? ' is-voice' : ''}${microphoneControls ? ' has-microphone-controls' : ''}${onClearChat ? ' has-clear-chat' : ''} state-style-${statusStyle}`} data-overlay-content>
     {voice ? <div className="overlay-dock">{controls}</div> : <form className="overlay-dock" onSubmit={onSubmit}>{controls}</form>}
-    {error && <p className="overlay-dock-error" role="alert">{error}</p>}
   </div>;
 }

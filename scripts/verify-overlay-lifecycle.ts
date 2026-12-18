@@ -12,9 +12,10 @@ for (const name of names) Object.defineProperty(globalThis, name, {
     : name === 'requestAnimationFrame' || name === 'cancelAnimationFrame' ? dom[name].bind(dom)
       : dom[name as keyof Window],
 });
+Object.defineProperty(navigator, 'mediaDevices', { configurable: true, value: { enumerateDevices: async () => [{ kind: 'audioinput', deviceId: 'usb-test', label: 'USB microphone' }] } });
 const handlers = new Map<string, Set<() => void>>();
 const harness = {
-  handlers, closes: 0, replies: [] as ((value: unknown) => void)[],
+  handlers, closes: 0, signals: [] as AbortSignal[], replies: [] as ((value: unknown) => void)[],
   maximized: false, monitor: null as unknown, positions: [] as unknown[], sizes: [] as unknown[],
 };
 Object.assign(globalThis, { __overlayHarness: harness });
@@ -35,7 +36,7 @@ const server = await createServer({
       if (id === '../auth/authContext.ts') return '\0overlay-auth-context';
     },
     load(id) {
-      if (id === '\0overlay-chat') return `export const boundVoiceResources=x=>x; export const buildSafeChatContext=x=>x; export const sendChatMessage=()=>new Promise(resolve=>globalThis.__overlayHarness.replies.push(resolve));`;
+      if (id === '\0overlay-chat') return `export const boundVoiceResources=x=>x; export const buildSafeChatContext=x=>x; export const sendChatMessage=(context,signal)=>new Promise(resolve=>{globalThis.__overlayHarness.signals.push(signal);globalThis.__overlayHarness.replies.push(resolve);});`;
       if (id === '\0overlay-events') return `export async function listen(name, handler) {
         await Promise.resolve();
         const handlers = globalThis.__overlayHarness.handlers;
@@ -70,7 +71,7 @@ globalThis.setTimeout = ((callback: () => void, delay?: number, ...args: unknown
 }) as typeof setTimeout;
 globalThis.clearTimeout = ((timer: ReturnType<typeof setTimeout>) => { if (!idleTimers.delete(timer)) nativeClearTimeout(timer); }) as typeof clearTimeout;
 const expireIdle = async () => { assert.equal(idleTimers.size, 1, 'Exactly one one-minute idle timer'); const [timer, callback] = [...idleTimers][0]; idleTimers.delete(timer); await act(async () => { callback(); await settle(); }); };
-const click = async (label: string) => { const button = container.querySelector<HTMLButtonElement>(`button[aria-label="${label}"]`); assert.ok(button, label); await act(async () => { button.click(); await settle(); }); };
+const click = async (label: string) => { const button = container.querySelector<HTMLButtonElement>(`button[aria-label="${label}"]`) ?? Array.from(container.querySelectorAll("button")).find(button => button.textContent === label); assert.ok(button, label); await act(async () => { button.click(); await settle(); }); };
 const settle = () => new Promise(resolve => setTimeout(resolve, 25));
 try {
   const { audioRecorder } = await server.ssrLoadModule('/src/lib/audioRecorder.ts');
@@ -100,26 +101,39 @@ try {
   assert.ok(starts > beforeSummon, 'summoning must restart voice mode');
   assert.ok(container.querySelector('[aria-label="Mute microphone"]'));
   const dock = container.querySelector('.overlay-dock')!;
-  assert.equal(dock.firstElementChild?.getAttribute('aria-label'), 'Open Alfred app');
+  assert.equal(dock.querySelector('img, [aria-label="Open Alfred app"]'), null, 'No logo reserves space in the voice pill');
   assert.equal(dock.lastElementChild?.getAttribute('aria-label'), 'Close overlay');
+  assert.ok(dock.querySelector('[aria-label="Clear chat"] svg'), 'Clear chat is an icon inside the pill');
   assert.equal(container.querySelector('[aria-label="Dismiss overlay (Esc)"]'), null);
   await act(async () => { resolveRecording?.({ audio: new Blob(['stub'], { type: 'audio/wav' }), durationMs: 1000 }); await settle(); });
-  assert.ok(container.querySelector('.overlay-dock-action .overlay-dock-spinner'), 'Thinking replaces recording wave');
+  assert.ok(container.querySelector('.overlay-dock-status .voice-state-spinner'), 'Thinking replaces recording wave');
   await click('Clear chat');
   await act(async () => { harness.replies.shift()?.({ message: { content: 'stale reply' } }); await settle(); });
   assert.ok(!container.textContent?.includes('stale reply'), 'Cleared voice requests cannot restore old history');
   await click('Mute microphone');
   await expireIdle();
   assert.ok(container.querySelector('[aria-label="Unmute microphone"]'), 'Clearing chat preserves mute');
+  const beforeResume = starts;
   await click('Unmute microphone');
+  for (let attempt = 0; attempt < 30 && starts === beforeResume; attempt++) await act(settle);
+  assert.ok(starts > beforeResume, 'Unmuting resumes microphone capture in the same voice session');
   await act(async () => { resolveRecording?.({ audio: new Blob(['stub'], { type: 'audio/wav' }), durationMs: 1000 }); await settle(); });
+  await click('Mute microphone');
+  assert.equal(harness.signals.at(-1)?.aborted, false, 'Mute does not abort the pending assistant reply');
+  await click('Choose input device: System default');
+  await click('USB microphone');
+  assert.equal(localStorage.getItem('alfred_microphone_input_web'), 'usb-test');
+  assert.equal(harness.signals.at(-1)?.aborted, false, 'Changing input does not abort the pending reply');
+  const beforeMutedReply = starts;
   await act(async () => { harness.replies.shift()?.({ message: { content: 'retained reply' } }); await settle(); });
+  assert.equal(starts, beforeMutedReply, 'Muting during a reply does not restart capture');
+  assert.ok(container.querySelector('[aria-label="Unmute microphone"]'), 'Reply completion preserves microphone mute');
   assert.ok(container.textContent?.includes('retained reply'));
   await click('Switch to text mode');
   assert.ok(container.textContent?.includes('retained reply'), 'Mode switch retains chat');
   assert.equal(harness.closes, 0, 'Mode switch does not dismiss');
   const textDock = container.querySelector('.overlay-dock')!;
-  assert.equal(textDock.firstElementChild?.getAttribute('aria-label'), 'Open Alfred app');
+  assert.equal(textDock.querySelector('img, [aria-label="Open Alfred app"]'), null, 'No logo reserves space in the typing pill');
   assert.equal(textDock.lastElementChild?.getAttribute('aria-label'), 'Close overlay');
   await expireIdle();
   assert.ok(!container.textContent?.includes('retained reply'), 'One minute of inactivity clears the conversation');

@@ -1,6 +1,6 @@
 [package]
 name = "app"
-version = "1.4.3"
+version = "1.4.4"
 description = "Alfred AI desktop assistant"
 authors = ["Shashwat"]
 license = ""

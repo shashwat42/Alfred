@@ -2,8 +2,6 @@
 .overlay-dock-wrap.is-voice { width: min(100%, 296px); }
 .overlay-dock { display: flex; align-items: center; gap: 6px; width: 100%; height: 62px; padding: 8px; box-sizing: border-box; border: 1px solid #62595c; border-radius: 999px; background: #1c1819; box-shadow: 0 16px 34px #0005; }
 .overlay-dock button { display: inline-flex; justify-content: center; align-items: center; flex: 0 0 auto; padding: 0; border: 0; border-radius: 50%; cursor: pointer; font: inherit; }
-.overlay-dock .overlay-dock-logo { width: 30px; height: 30px; margin-right: 1px; border: 1.5px solid #ff3545; background: #0c0c0e; }
-.overlay-dock-logo img { width: 76%; height: 76%; object-fit: contain; }
 .overlay-dock .overlay-dock-action, .overlay-dock .overlay-dock-close { width: 44px; height: 44px; background: #2c2628; color: #f3eff0; }
 .overlay-dock .overlay-dock-close { background: transparent; }
 .overlay-dock .is-accent { background: #ff3545; color: #171314; }
@@ -18,8 +16,22 @@
 .overlay-dock-input input::placeholder { color: #9b9699; opacity: 1; }
 .overlay-dock-status { flex: 1; min-width: 0; text-align: center; font-size: 15px; white-space: nowrap; }
 .overlay-greeting { align-self: center; flex: 0 0 auto; order: 2; width: max-content; max-width: 100%; margin: 0 0 10px; padding: 15px 18px; box-sizing: border-box; border: 1px solid #62595c; border-radius: 21px; background: #1c1819; color: #f3eff0; font-family: inherit; font-size: 16px; line-height: 1.4; text-align: center; box-shadow: 0 14px 34px #0004; }
-.overlay-dock-error { padding: 10px 14px; border-radius: 12px; background: #301719; color: #fecaca; font-size: 13px; }
 .overlay-dock-spinner { animation: overlay-dock-spin 1s linear infinite; }
 @keyframes overlay-dock-spin { to { transform: rotate(360deg); } }
 @media (max-width: 370px) { .overlay-dock { gap: 5px; padding: 7px; } .overlay-dock .overlay-dock-action, .overlay-dock .overlay-dock-close { width: 38px; height: 38px; } .overlay-dock-input { height: 42px; } .overlay-dock-input input { padding: 0 12px; } .overlay-greeting { font-size: 14px; padding: 15px; } }
 @media (prefers-reduced-motion: reduce) { .overlay-dock-spinner { animation: none; } }
+.overlay-dock-wrap.is-voice.has-clear-chat { width: min(100%, 346px); }
+.overlay-dock-wrap.is-voice.has-microphone-controls { width: min(100%, 420px); }
+.overlay-dock-wrap { container-type: inline-size; }
+.overlay-dock .overlay-dock-clear { background: transparent; color: #c2b6bc; width: 36px; }
+@container (max-width: 390px) {
+  .has-microphone-controls .overlay-dock { gap: 4px; padding: 6px; }
+  .has-microphone-controls .overlay-dock-action, .has-microphone-controls .overlay-dock-close { width: 32px; height: 36px; }
+  .has-microphone-controls .overlay-dock-status { font-size: 12.5px; }
+  .has-microphone-controls .microphone-mute { width: 32px; height: 36px; }
+  .has-microphone-controls .microphone-device-trigger { width: 20px; }
+  .has-clear-chat:not(.is-voice) .overlay-dock { gap: 4px; padding: 6px; }
+  .has-clear-chat:not(.is-voice) .overlay-dock-action, .has-clear-chat:not(.is-voice) .overlay-dock-close { width: 32px; }
+}
+@container (max-width: 390px) { .has-microphone-controls .microphone-device-menu { left: 0; right: auto; width: 250px; } }
+.overlay-dock-wrap.state-style-caption { margin-top: 18px; }

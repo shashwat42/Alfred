@@ -1,3 +1,5 @@
+import { MicrophoneControls } from "../components/MicrophoneControls.tsx";
+import { useMicrophoneInput } from "../hooks/useMicrophoneInput.ts";
 import { getSavedOverlayMode } from "../lib/overlayMode.ts";
 import { ErrorNotice } from "../components/reliability/Notifications";
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -35,6 +37,7 @@ export default function AndroidAssistantApp() {
   const micMutedRef = useRef(false);
   const micRevision = useRef(0);
   const generation = useRef(0);
+  const conversationRevision = useRef(0);
   const abort = useRef<AbortController | null>(null);
   const [audioLevel, setAudioLevel] = useState(0);
   const list = useRef<HTMLDivElement>(null);
@@ -42,6 +45,11 @@ export default function AndroidAssistantApp() {
   const account = useRef(getSession()?.account.id);
   const speechDone = useRef<(() => void) | null>(null);
   const bridgeAvailable = hasAndroidAssistantBridge();
+  const microphone = useMicrophoneInput({ native: bridgeAvailable, onDeviceChange: () => {
+    micRevision.current++;
+    audioRecorder.cancel(true);
+    if (hasAndroidAssistantBridge()) void androidAssistantRequest("cancelVoice").catch(() => {});
+  } });
 
   const stop = useCallback(() => {
     voiceRef.current = false;
@@ -87,6 +95,7 @@ export default function AndroidAssistantApp() {
   }, [messages, state]);
 
   const send = async (raw: string, recording?: RecordingResult): Promise<string> => {
+    const revision = conversationRevision.current;
     const text = raw.trim();
     recording ??= history.current.at(-1)?.error && history.current.at(-1)?.content === text ? history.current.at(-1)?.recording : undefined;
     if (!text || busyRef.current) return "";
@@ -99,7 +108,7 @@ export default function AndroidAssistantApp() {
     try {
       await ensureToken();
       if (timedOut) throw new Error("Alfred took too long to respond. Retry your question.");
-      if (controller.signal.aborted) return "";
+      if (controller.signal.aborted || revision !== conversationRevision.current) return "";
       const expectedAccountId = getSession()?.account.id;
       if (!expectedAccountId) throw new Error("Open Alfred to connect or sign in, then try again.");
       account.current = expectedAccountId;
@@ -107,7 +116,7 @@ export default function AndroidAssistantApp() {
       const user: ChatMessage = { id: failed?.error && failed.content === text ? failed.id : messageId(), role: "user", content: text, recording, timestamp: Date.now() };
       history.current = boundVoiceResources([...previous, user]); setMessages(history.current);
       const response = await sendChatMessage(buildSafeChatContext(previous, text), controller.signal, { preserveAccount: true, expectedAccountId, recording, requestId: user.id });
-      if (controller.signal.aborted || expectedAccountId !== getSession()?.account.id) return "";
+      if (revision !== conversationRevision.current || controller.signal.aborted || expectedAccountId !== getSession()?.account.id) return "";
       if (!response.message?.content?.trim()) throw new Error("Alfred returned an empty response. Please retry your question.");
       history.current = [...history.current, { id: messageId(), role: "assistant", content: response.message.content, timestamp: Date.now() }];
       setMessages(history.current);
@@ -115,7 +124,7 @@ export default function AndroidAssistantApp() {
       if (response.actionsExecuted?.length) announceAndroidActions(expectedAccountId, response.actionsExecuted.map((action) => action.type));
       return response.message.content;
     } catch (err) {
-      if (!controller.signal.aborted || timedOut) {
+      if (revision === conversationRevision.current && (!controller.signal.aborted || timedOut)) {
         history.current = history.current.map((message) => message.role === "user" && message === history.current[history.current.length - 1] ? { ...message, error: "not sent" } : message);
         setMessages(history.current);
         setRetryPrompt(text);
@@ -194,16 +203,26 @@ export default function AndroidAssistantApp() {
     micRevision.current++;
     micMutedRef.current = muted; setMicMuted(muted); setAudioLevel(0);
     if (muted && (state === "Listening" || state === "Preparing voice")) {
-      audioRecorder.cancel();
+      audioRecorder.cancel(true);
       if (hasAndroidAssistantBridge()) void androidAssistantRequest("cancelVoice").catch(() => {});
       setState("Paused");
     }
+  };
+  const clearChat = () => {
+    conversationRevision.current++; micRevision.current++;
+    abort.current?.abort();
+    audioRecorder.cancel();
+    if (hasAndroidAssistantBridge()) void androidAssistantRequest("cancelVoice").catch(() => {});
+    window.speechSynthesis?.cancel(); speechDone.current?.(); speechDone.current = null;
+    history.current = []; setMessages([]); setPrompt(""); setRetryPrompt(null); setError("");
   };
   return <main className={`android-assistant${voice ? " is-voice" : ""}`} aria-label="Alfred floating assistant" onClick={event => {
     if (bridgeAvailable && !(event.target as Element).closest("[data-overlay-content]")) dismiss();
   }}>
     {messages.length === 0 && !busy && <OverlayGreeting />}
-    <OverlayDock voice={voice} onDismiss={dismiss} onSwitchMode={() => { if (voice) stop(); else if (!busyRef.current) void toggleVoice(); }}
+    <OverlayDock voice={voice} onClearChat={clearChat} microphoneControls={voice ? <MicrophoneControls muted={micMuted || state === "Paused"}
+      onToggleMute={toggleMic} devices={microphone.devices} selectedDevice={microphone.selectedDevice} onSelectDevice={microphone.selectDevice}
+      onRefresh={() => void microphone.refresh()} loading={microphone.loading} error={microphone.error} /> : undefined} onDismiss={dismiss} onSwitchMode={() => { if (voice) stop(); else if (!busyRef.current) void toggleVoice(); }}
       onToggleMic={toggleMic} muted={micMuted || state === "Paused"} level={audioLevel}
       status={state} busy={busy || state === "Preparing voice" || state === "Preparing audio"}
       canSend={Boolean(prompt.trim())} onStop={stop}

@@ -159,14 +159,16 @@ test("native assistant PCM wraps exact signed mono samples in playable WAV", asy
 test("live voice levels update the logo without completing or replacing the capture request", async () => {
   const savedWindow = Object.getOwnPropertyDescriptor(globalThis, "window")!;
   let requestId = "";
+  let requestedInput = "";
   const levels: number[] = [];
-  const bridge = { onmessage: null as null | ((event: { data: string }) => void), postMessage(raw: string) { requestId = JSON.parse(raw).id; } };
+  const bridge = { onmessage: null as null | ((event: { data: string }) => void), postMessage(raw: string) { const request = JSON.parse(raw); requestId = request.id; requestedInput = request.deviceId; } };
   Object.defineProperty(globalThis, "window", { configurable: true, value: {
     AlfredAndroid: bridge, setTimeout, dispatchEvent(event: CustomEvent<number>) { assert.equal(event.type, ASSISTANT_VOICE_LEVEL_EVENT); levels.push(event.detail); },
   } });
   try {
     let completed = false;
-    const recording = androidAssistantRequest("recordVoice", 1500).then((value) => { completed = true; return value; });
+    const recording = androidAssistantRequest("recordVoice", 1500, "7").then((value) => { completed = true; return value; });
+    assert.equal(requestedInput, "7", "Capture forwards the selected native microphone ID");
     bridge.onmessage!({ data: JSON.stringify({ id: requestId, event: "voiceLevel", level: .7 }) });
     bridge.onmessage!({ data: JSON.stringify({ id: requestId, event: "voiceLevel", level: 4 }) });
     await Promise.resolve();

@@ -87,7 +87,7 @@ try {
   const renderAuth = async () => { await act(async () => { root.render(createElement(OverlaySessionBoundary, null, createElement("input", { "aria-label": "Ask Alfred" }))); }); };
   harness.mode = "voice";
   await renderAuth();
-  assert.ok(container.querySelector(".overlay-loading-dock.is-voice .overlay-skeleton-logo"));
+  assert.ok(container.querySelector(".overlay-loading-dock.is-voice .overlay-skeleton-pill"));
   assert.equal(container.querySelector("input"), null);
   harness.auth.loading = false;
   await renderAuth();

@@ -13,7 +13,7 @@ export function hasAndroidAssistantBridge() { return typeof window !== "undefine
 
 export const ASSISTANT_VOICE_LEVEL_EVENT = "alfred:assistant_voice_level";
 
-export function androidAssistantRequest(type: "ready" | "status" | "setup" | "viewport" | "checkUpdates" | "downloadUpdate" | "dismiss" | "openApp" | "recordVoice" | "cancelVoice", silenceMs?: number): Promise<Record<string, unknown>> {
+export function androidAssistantRequest(type: "ready" | "status" | "setup" | "viewport" | "checkUpdates" | "downloadUpdate" | "dismiss" | "openApp" | "recordVoice" | "cancelVoice" | "inputDevices", silenceMs?: number, deviceId?: string): Promise<Record<string, unknown>> {
   const bridge = window.AlfredAndroid;
   if (!bridge) return Promise.reject(new Error("The Android assistant bridge is unavailable. Open the installed Android app."));
   if (type === "cancelVoice") {
@@ -46,7 +46,7 @@ export function androidAssistantRequest(type: "ready" | "status" | "setup" | "vi
       resolve: (result) => { clearTimeout(timer); resolve(result); },
       reject: (error) => { clearTimeout(timer); reject(error); },
     });
-    try { bridge.postMessage(JSON.stringify({ type, id, ...(type === "recordVoice" && silenceMs !== undefined ? { silenceMs } : {}) })); }
+    try { bridge.postMessage(JSON.stringify({ type, id, ...(type === "recordVoice" && silenceMs !== undefined ? { silenceMs } : {}), ...(type === "recordVoice" && deviceId && deviceId !== "default" ? { deviceId } : {}) })); }
     catch { pending.get(id)?.reject(new Error("Android assistant action failed.")); pending.delete(id); }
   });
 }

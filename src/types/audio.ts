@@ -28,6 +28,7 @@ export class AudioRecorderError extends Error {
 }
 
 export interface AudioRecorderConfig {
+  deviceId?: string;
   maxDurationMs?: number; // Defaults to 60000ms (60s)
   echoCancellation?: boolean;
   noiseSuppression?: boolean;

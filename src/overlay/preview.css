@@ -14,3 +14,23 @@ html, body, #root { margin: 0; min-height: 100%; }
 
 .preview-chat-panel { max-height: 100%; }
 .preview-chat-panel .desktop-overlay-conversation { scrollbar-width: thin; scrollbar-color: #8f8088 #1c181933; }
+.preview-toolbar { flex-wrap: wrap; }.preview-toolbar nav { justify-content: flex-end; }
+.preview-device.is-assistant-page { background: #171618; }
+.preview-assistant-app { display: flex; flex-direction: column; width: 100%; height: 100%; color: #f3eff0; }
+.preview-assistant-header { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 16px 22px; border-bottom: 1px solid #ffffff10; font-size: 14px; }
+.preview-assistant-header span { display: flex; align-items: center; gap: 14px; }.preview-assistant-header button { display: grid; place-items: center; width: 28px; height: 28px; padding: 0; border: 0; background: transparent; color: #c0b4bb; cursor: pointer; }
+.preview-assistant-body { display: flex; flex: 1; flex-direction: column; align-items: center; min-height: 0; gap: 16px; padding: 24px; }
+.preview-assistant-body > .desktop-overlay-conversation { flex: 1; max-width: 680px; }
+.preview-assistant-hero { display: flex; flex: 1; min-height: 0; flex-direction: column; align-items: center; justify-content: center; gap: 8px; }
+.preview-assistant-hero .chat-bow-toggle { position: static; width: 110px; height: 110px; margin: 0; }
+.preview-assistant-hero h2 { margin: 10px 0 0; font-size: 25px; font-weight: 500; letter-spacing: -.03em; }.preview-assistant-hero p { margin: 0; color: #a69aa1; font-size: 13px; text-align: center; }
+.preview-assistant-composer { order: 2; flex: 0 0 auto; width: min(100%, 680px); box-sizing: border-box; border: 1px solid #4f454b; border-radius: 22px; background: #242125; padding: 14px; }
+.preview-assistant-mic-label { display: flex; align-items: center; gap: 6px; color: #e2d7dd; font-size: 11px; }.preview-assistant-mic-label > span { width: 6px; height: 6px; border-radius: 50%; background: #9b8e97; }.preview-assistant-mic-label > .is-active { background: #ff3545; }.preview-assistant-mic-label small { color: #a69aa1; margin-left: auto; font-size: 11px; }
+.preview-assistant-input-row { display: flex; align-items: center; gap: 8px; padding: 12px 0; }.preview-assistant-input-row input { flex: 1; min-width: 0; padding: 0; border: 0; outline: 0; background: transparent; color: #f3eff0; font: inherit; font-size: 15px; }.preview-assistant-input-row > button { display: grid; place-items: center; width: 30px; height: 30px; border: 0; border-radius: 50%; background: #ff3545; color: #160f11; cursor: pointer; }
+.preview-assistant-actions { display: flex; justify-content: space-between; align-items: center; gap: 8px; }.preview-assistant-actions .microphone-device-menu { right: auto; left: 0; }.preview-assistant-actions .preview-voice-toggle { display: flex; align-items: center; gap: 7px; padding: 8px 12px; border: 1px solid #57434d; border-radius: 999px; background: #30272d; color: #e4d6df; font: inherit; font-size: 12px; cursor: pointer; }
+@media (max-width: 700px) { .preview-toolbar nav { justify-content: flex-start; }.preview-assistant-body { padding: 18px 12px; }.preview-assistant-hero h2 { font-size: 22px; } }
+.preview-device:not(.is-phone) { height: min(720px, calc(100dvh - 180px)); min-height: 380px; }
+.preview-assistant-hero h2 .voice-listening-status { width: 250px; height: 62px; }
+.preview-state-controls { max-width: 1280px; margin: -8px auto 16px; }
+.preview-state-buttons { display: flex; gap: 6px; flex-wrap: wrap; }.preview-state-buttons button { display: inline-flex; align-items: center; gap: 5px; padding: 7px 12px; border: 1px solid #484047; border-radius: 999px; background: #211c1f; color: #c8bdc4; font: inherit; font-size: 12px; cursor: pointer; }.preview-state-buttons button[aria-pressed=true] { border-color: #ff5263; color: #ff99a3; background: #ff35451a; }.preview-state-buttons .preview-cycle { margin-left: auto; color: #f5edf1; }.preview-state-controls > p { margin: 10px 0 0; color: #ad9fa8; font-size: 12px; line-height: 1.5; }
+.preview-device:not(.is-phone) { height: min(720px, calc(100dvh - 260px)); min-height: 340px; }

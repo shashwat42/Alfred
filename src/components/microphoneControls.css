@@ -1,0 +1,17 @@
+.microphone-controls { position: relative; display: inline-flex; align-items: center; flex: 0 0 auto; border: 1px solid #504349; border-radius: 999px; background: #2c2628; color: #f3eff0; }
+.microphone-controls > button { display: inline-flex; align-items: center; justify-content: center; flex: 0 0 auto; padding: 0; border: 0; cursor: pointer; color: inherit; }
+.microphone-controls > .microphone-mute { width: 42px; height: 42px; border-radius: 50%; background: #ff3545; color: #171314; }
+.microphone-controls.is-muted > .microphone-mute { background: #493035; color: #ff8c97; }
+.microphone-controls > .microphone-device-trigger { width: 24px; height: 36px; border-radius: 0 18px 18px 0; background: transparent; }
+.microphone-controls .microphone-device-trigger svg { width: 14px; height: 14px; }
+.microphone-controls button:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+.microphone-controls .microphone-device-menu { position: absolute; bottom: calc(100% + 14px); right: -12px; z-index: 60; width: 260px; max-width: calc(100vw - 40px); box-sizing: border-box; padding: 8px; border: 1px solid #625057; border-radius: 16px; background: #211c1f; color: #f3eff0; box-shadow: 0 16px 36px #0007; text-align: left; }
+.microphone-device-menu p { margin: 4px 8px 8px; color: #b9acb2; font-size: 11px; letter-spacing: .04em; text-transform: uppercase; }
+.microphone-controls .microphone-device-menu button { display: flex; align-items: center; gap: 10px; width: 100%; height: auto; min-height: 40px; padding: 10px; border: 0; border-radius: 9px; background: transparent; color: #e7dee2; text-align: left; font: inherit; font-size: 13px; cursor: pointer; }
+.microphone-device-menu button span { flex: 1; }.microphone-controls .microphone-device-menu button:hover { background: #ffffff0d; }.microphone-controls .microphone-device-menu button[aria-pressed=true] { background: #ff354513; color: #ff8c97; }.microphone-controls svg { width: 18px; height: 18px; }.microphone-controls .microphone-device-menu svg { width: 16px; height: 16px; flex-shrink: 0; }.microphone-device-menu small { display: block; margin: 8px 8px 4px; padding-top: 10px; border-top: 1px solid #ffffff12; color: #a7989f; font-size: 11px; line-height: 1.5; }
+/* The Assistant composer anchors its menu to the left, clear of narrow edges. */
+.Chat .microphone-controls .microphone-device-menu { right: auto; left: 0; }
+.Chat .microphone-controls { align-self: flex-end; }
+.Chat .chat-voice-hero-title .voice-status-badge { height: 38px; padding: 0 12px; font-size: 15px; }
+@media(max-width: 420px) { .Chat .microphone-controls > .microphone-mute { width: 38px; height: 42px; } .Chat .microphone-controls > .microphone-device-trigger { width: 20px; } }
+.microphone-device-menu > [role=group] { max-height: min(240px, 40dvh); overflow-y: auto; overscroll-behavior: contain; }

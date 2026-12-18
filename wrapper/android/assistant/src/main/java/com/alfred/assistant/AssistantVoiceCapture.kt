@@ -1,5 +1,8 @@
 package com.alfred.assistant
 
+import android.content.Context
+import android.media.AudioManager
+import org.json.JSONArray
 import android.annotation.SuppressLint
 import android.media.AudioFormat
 import android.media.AudioRecord
@@ -15,7 +18,14 @@ import java.util.concurrent.atomic.AtomicInteger
 import kotlin.math.sqrt
 
 /** Explicit, bounded speech capture for a visible assistant session. No files or background service. */
-class AssistantVoiceCapture {
+class AssistantVoiceCapture(context: Context) {
+    private val audioManager = context.getSystemService(Context.AUDIO_SERVICE) as AudioManager
+
+    fun inputDevices(): JSONObject = JSONObject().put("devices", JSONArray().apply {
+        audioManager.getDevices(AudioManager.GET_DEVICES_INPUTS).forEach { device ->
+            put(JSONObject().put("id", device.id.toString()).put("label", device.productName.toString()))
+        }
+    })
     private val executor = Executors.newSingleThreadExecutor()
     private val generation = AtomicInteger()
     private val main = Handler(Looper.getMainLooper())
@@ -24,7 +34,7 @@ class AssistantVoiceCapture {
     fun close() { cancel(); executor.shutdownNow() }
 
     @SuppressLint("MissingPermission") // Session checks RECORD_AUDIO before invoking capture.
-    fun record(silenceMs: Int, complete: (JSONObject) -> Unit, onLevel: (Double) -> Unit = {}) {
+    fun record(silenceMs: Int, deviceId: String?, complete: (JSONObject) -> Unit, onLevel: (Double) -> Unit = {}) {
         val turn = generation.incrementAndGet()
         executor.execute {
             var recorder: AudioRecord? = null
@@ -38,6 +48,13 @@ class AssistantVoiceCapture {
                         .setEncoding(AudioFormat.ENCODING_PCM_16BIT).build())
                     .setBufferSizeInBytes(maxOf(minimum * 2, 6400)).build()
                 check(recorder.state == AudioRecord.STATE_INITIALIZED) { "Could not initialize the microphone. Please retry." }
+                val preferred = if (deviceId.isNullOrBlank() || deviceId == "default") null else {
+                    audioManager.getDevices(AudioManager.GET_DEVICES_INPUTS).find { it.id.toString() == deviceId }
+                        ?: error("The selected microphone is unavailable. Choose another input device.")
+                }
+                if (preferred != null) check(recorder.setPreferredDevice(preferred)) {
+                    "Android could not select that microphone. Choose another input device."
+                }
                 recorder.startRecording()
                 check(recorder.recordingState == AudioRecord.RECORDSTATE_RECORDING) { "Could not start the microphone. Please retry." }
                 val started = SystemClock.elapsedRealtime()
@@ -45,12 +62,18 @@ class AssistantVoiceCapture {
                 val output = ByteArrayOutputStream()
                 val samples = ShortArray(320)
                 var lastLevelAt = 0L
+                var checkedRoute = false
                 while (turn == generation.get() && !Thread.currentThread().isInterrupted) {
                     val elapsed = SystemClock.elapsedRealtime() - started
                     check(elapsed < 30000) { "Recording reached its limit. Please try a shorter question." }
                     val count = recorder.read(samples, 0, samples.size, AudioRecord.READ_NON_BLOCKING)
                     check(count >= 0) { "Microphone capture was interrupted. Please retry." }
                     if (count == 0) { Thread.sleep(10); continue }
+                    if (!checkedRoute && preferred != null) {
+                        val routed = recorder.routedDevice
+                        check(routed == null || routed.id == preferred.id) { "Android could not route audio from the selected microphone. Choose another input device." }
+                        checkedRoute = true
+                    }
                     var power = 0.0
                     for (index in 0 until count) {
                         val sample = samples[index].toInt()

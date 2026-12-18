@@ -260,7 +260,7 @@ try {
   const { VoiceModeButton } = await server.ssrLoadModule("/src/components/Chat.tsx");
   let toggles = 0;
   const voice = { voiceModeState: "listening", modelLoadingText: "Preparing microphone", voiceModeAudioLevel: .5, isMuted: false, disabled: true, onToggle() { toggles++; } };
-  for (const [props, label] of [[voice,"Listening"],[{ ...voice,isMuted:true },"Microphone Muted"],[{ ...voice,voiceModeState:"thinking" },"Alfred is thinking"],[{ ...voice,voiceModeState:"starting" },"Initializing"],[{ ...voice,voiceModeState:"transcribing" },"Preparing audio"],[{ ...voice,voiceModeState:"error" },"Voice paused"]] as const) {
+  for (const [props, label] of [[voice,"Listening"],[{ ...voice,isMuted:true },"Microphone muted · Voice mode on"],[{ ...voice,voiceModeState:"thinking" },"Alfred is thinking"],[{ ...voice,voiceModeState:"starting" },"Initializing"],[{ ...voice,voiceModeState:"transcribing" },"Preparing audio"],[{ ...voice,voiceModeState:"error" },"Voice paused"]] as const) {
     await act(async () => root.render(createElement(VoiceModeButton, props)));
     assert.match(document.querySelector(".chat-voice-button-status")!.textContent!, new RegExp(label));
     const button = document.querySelector<HTMLButtonElement>(".chat-voice-mode-action-btn")!;

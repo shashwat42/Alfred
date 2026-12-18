@@ -1,3 +1,4 @@
+import { getSelectedMicrophoneInput } from "../lib/microphoneInput.ts";
 import { pcmToWav } from "../lib/audio.ts";
 import type { RecordingResult } from "../types/audio.ts";
 import { androidAssistantRequest } from "./assistantBridge.ts";
@@ -15,6 +16,6 @@ export function decodeNativeSpeech(pcm: unknown, sampleRate: unknown): Recording
 
 export async function recordAssistantSpeech(silenceMs: number): Promise<RecordingResult> {
   window.dispatchEvent(new Event("alfred:pause-playback"));
-  const result = await androidAssistantRequest("recordVoice", silenceMs);
+  const result = await androidAssistantRequest("recordVoice", silenceMs, getSelectedMicrophoneInput("native"));
   return decodeNativeSpeech(result.pcm, result.sampleRate);
 }

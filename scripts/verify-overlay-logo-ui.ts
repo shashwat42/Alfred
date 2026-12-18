@@ -66,24 +66,18 @@ try {
       assert.equal(harness.dismiss.size, 0, 'Android uses its native session animation without desktop listeners');
       assert.equal(harness.summon.size, 0);
     }
-    const button = () => host.querySelector<HTMLButtonElement>('[aria-label="Open Alfred app"]')!;
-    assert.ok(button().closest('.overlay-dock'), 'App launcher is integrated into the pill on both platforms');
-    assert.equal(host.querySelector('.overlay-launcher-anchor'), null, 'No detached launcher remains');
-    harness.hold = true;
-    await act(async () => { button().click(); button().click(); await settle(); });
-    assert.deepEqual(harness.calls, [platform === "desktop" ? "open_main_from_overlay" : "openApp"], host.textContent ?? "");
-    assert.ok(button().disabled, "Repeated clicks cannot open multiple app windows");
-    await act(async () => { harness.finish?.(); await settle(); }); harness.hold = false;
-    harness.fail = true;
-    await act(async () => { button().click(); await settle(); });
-    assert.match(host.querySelector('[role="alert"]')!.textContent!, /App launch failed/);
-    assert.ok(!button().disabled, "Launch failures allow retry");
-    harness.fail = false;
-    await act(async () => { button().click(); await settle(); });
-    assert.equal(host.querySelector('[role="alert"]'), null);
+    for (const voice of [true, false]) {
+      await act(async () => {
+        root.render(createElement(StrictMode, null, createElement(OverlayChrome, { key: platform, platform },
+          createElement(OverlayDock, { voice, onSwitchMode() {}, onDismiss() {} }))));
+        await settle();
+      });
+      assert.equal(host.querySelector('.overlay-dock img, [aria-label="Open Alfred app"]'), null, 'Neither mode reserves space for an app logo');
+      assert.ok(host.querySelector('[aria-label="Close overlay"]'));
+    }
 
   }
-  console.log("PASS: shared overlay fade lifecycle, PC/Android integrated launcher, app launch, duplicate clicks, errors and retry.");
+  console.log("PASS: shared overlay fade lifecycle, PC/Android logo-free typing and voice pills.");
 } finally {
   harness.finish?.();
   await act(async () => { root.unmount(); await settle(); });

@@ -117,12 +117,12 @@ class AlfredAssistantSession(context: Context) : VoiceInteractionSession(context
             // continue across asynchronous capture and preparation for VAD.
             mediaPlaybackRequiresUserGesture = false
         }
-        voiceCapture = AssistantVoiceCapture()
+        voiceCapture = AssistantVoiceCapture(context)
         val installed = AssistantBridge.installAsync(view) { type, request, complete ->
             if (type == "recordVoice") {
                 requestNativeMicrophone { granted ->
                     if (browser !== view || destroyed) return@requestNativeMicrophone
-                    if (granted) voiceCapture?.record(request.optInt("silenceMs", 1500), complete) { level ->
+                    if (granted) voiceCapture?.record(request.optInt("silenceMs", 1500), request.optString("deviceId").takeIf { it.isNotBlank() }, complete) { level ->
                         complete(JSONObject().put("event", "voiceLevel").put("level", level))
                     }
                     else complete(JSONObject().put("error", "Microphone permission was denied. Allow it in Alfred's Android app settings, then retry."))
@@ -137,6 +137,7 @@ class AlfredAssistantSession(context: Context) : VoiceInteractionSession(context
                     }
                     JSONObject().put("ok", true)
                 }
+                "inputDevices" -> voiceCapture?.inputDevices() ?: JSONObject().put("devices", org.json.JSONArray())
                 "cancelVoice" -> { nativePermission = null; voiceCapture?.cancel(); JSONObject().put("ok", true) }
                 "dismiss" -> { Handler(Looper.getMainLooper()).post { dismissAnimated() }; JSONObject().put("ok", true) }
                 "openApp" -> {

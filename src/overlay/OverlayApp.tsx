@@ -20,12 +20,13 @@ import {
   setSavedOverlayMode,
   OVERLAY_MODE_CHANGED_EVENT,
 } from "../lib/overlayMode.ts";
+import { MicrophoneControls } from "../components/MicrophoneControls.tsx";
+import { useMicrophoneInput } from "../hooks/useMicrophoneInput.ts";
 import { OverlayDock, OverlayGreeting } from "../components/OverlayDock.tsx";
 import { SafeMarkdown } from "../components/SafeMarkdown.tsx";
 import "./overlay.css";
 import {
   Sparkles,
-  Trash2,
 } from "lucide-react";
 
 const IDLE_TIMEOUT_MS = 60 * 1000; // One minute of inactivity
@@ -341,12 +342,11 @@ export function QuickInputOverlay({
   return (
     <div className="desktop-overlay-panel font-sans select-none pointer-events-auto">
       {messages.length === 0 && !isLoading && <OverlayGreeting />}
-      <OverlayDock onSubmit={handleSubmit} onSwitchMode={onSwitchMode} onDismiss={onDismiss} busy={isLoading} canSend={Boolean(prompt.trim())} input={
+      <OverlayDock onClearChat={handleClear} onSubmit={handleSubmit} onSwitchMode={onSwitchMode} onDismiss={onDismiss} busy={isLoading} canSend={Boolean(prompt.trim())} input={
         <input ref={inputRef} type="text" aria-label="Ask Alfred" value={prompt}
           onChange={event => { onUserActivity(); setPrompt(event.target.value); }} onKeyDown={handleKeyDown}
           placeholder={isLoading ? "Ask a follow-up..." : "Ask Alfred"} autoFocus />
       } />
-      {messages.length > 0 && <button className="overlay-clear-chat" data-overlay-content onClick={handleClear} aria-label="Clear chat"><Trash2 size={14} /> Clear chat</button>}
 
       {/* 2. Unified Conversation Display */}
       <OverlayConversationList
@@ -390,6 +390,12 @@ export function VoiceOverlay({
   const [audioLevel, setAudioLevel] = useState<number>(0);
   const [voiceError, setVoiceError] = useState<string | null>(null);
   const [isMuted, setIsMuted] = useState(false);
+  const mutedRef = useRef(false);
+  const captureRevision = useRef(0);
+  const microphone = useMicrophoneInput({ onDeviceChange: () => {
+    captureRevision.current++;
+    audioRecorder.cancel(true);
+  } });
   const voiceAbort = useRef<AbortController | null>(null);
   const isListeningRef = useRef(true);
   const sessionIdRef = useRef(0);
@@ -412,19 +418,17 @@ export function VoiceOverlay({
 
   const handleToggleMute = () => {
     onUserActivity();
-    setIsMuted((prev) => {
-      const next = !prev;
-      if (next) {
-        audioRecorder.cancel();
-      }
-      return next;
-    });
+    const muted = !mutedRef.current;
+    mutedRef.current = muted;
+    captureRevision.current++;
+    setIsMuted(muted); setAudioLevel(0);
+    if (muted) audioRecorder.cancel(true);
   };
 
   // Handle global Escape key
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === "Escape") {
+      if (e.key === "Escape" && !e.defaultPrevented) {
         e.preventDefault();
         handleDismiss();
       }
@@ -463,24 +467,25 @@ export function VoiceOverlay({
       if (!isListeningRef.current || sessionIdRef.current !== currentSession) return;
 
       while (isListeningRef.current && sessionIdRef.current === currentSession) {
-        if (isMuted) {
+        if (mutedRef.current) {
           await new Promise((resolve) => setTimeout(resolve, 250));
           continue;
         }
 
         try {
           setVoiceState("starting");
+          const revision = captureRevision.current;
           const recResult = await audioRecorder.recordTurn({
             enableSilenceDetection: true,
             silenceDurationMs: getSilenceTimeout(),
             maxDurationMs: 60000,
             onRecordingStarted: () => {
-              if (isListeningRef.current && sessionIdRef.current === currentSession && !isMuted) setVoiceState("listening");
+              if (isListeningRef.current && sessionIdRef.current === currentSession && !mutedRef.current) setVoiceState("listening");
             },
           });
 
           if (!isListeningRef.current || sessionIdRef.current !== currentSession) break;
-          if (isMuted) continue;
+          if (mutedRef.current || revision !== captureRevision.current) continue;
 
           const text = "Voice message";
           onUserActivity();
@@ -552,17 +557,18 @@ export function VoiceOverlay({
     return () => {
       stopVoice();
     };
-  }, [stopVoice, isMuted, setMessages, onUserActivity, sessionVersion]);
+  }, [stopVoice, setMessages, onUserActivity, sessionVersion]);
 
   const isThinkingOrTranscribing = voiceState === "thinking" || voiceState === "transcribing";
 
   return (
     <div className="desktop-overlay-panel font-sans select-none pointer-events-auto">
       {messages.length === 0 && <OverlayGreeting />}
-      <OverlayDock voice onSwitchMode={onSwitchMode} onDismiss={onDismiss} onToggleMic={handleToggleMute}
+      <OverlayDock voice onClearChat={onClearSession} microphoneControls={<MicrophoneControls muted={isMuted} onToggleMute={handleToggleMute}
+        devices={microphone.devices} selectedDevice={microphone.selectedDevice} onSelectDevice={microphone.selectDevice}
+        onRefresh={() => void microphone.refresh()} loading={microphone.loading} error={microphone.error} />} onSwitchMode={onSwitchMode} onDismiss={onDismiss} onToggleMic={handleToggleMute}
         muted={isMuted} busy={isThinkingOrTranscribing || voiceState === "starting"} level={audioLevel}
         status={voiceState === "listening" ? "Listening" : voiceState === "starting" ? "Starting" : voiceState === "thinking" ? "Thinking" : voiceState === "transcribing" ? "Preparing" : voiceState === "error" ? "Retry voice" : "Ready"} />
-      {messages.length > 0 && <button className="overlay-clear-chat" data-overlay-content onClick={onClearSession} aria-label="Clear chat"><Trash2 size={14} /> Clear chat</button>}
 
       {/* 2. Unified Conversation Display */}
       <OverlayConversationList

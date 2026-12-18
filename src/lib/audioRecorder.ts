@@ -1,3 +1,4 @@
+import { getSelectedMicrophoneInput, MICROPHONE_READY_EVENT } from "./microphoneInput.ts";
 import { desktopPlatform } from "./desktopPlatform.ts";
 import {
   AudioRecorderError,
@@ -124,8 +125,10 @@ export class AudioRecorder {
         }
       }
       // 1. Request microphone permission on-demand
+      const deviceId = config.deviceId ?? getSelectedMicrophoneInput();
       const stream = await navigator.mediaDevices.getUserMedia({
         audio: {
+          ...(deviceId !== "default" ? { deviceId: { exact: deviceId } } : {}),
           channelCount: 1,
           echoCancellation: config.echoCancellation ?? true,
           noiseSuppression: config.noiseSuppression ?? true,
@@ -138,6 +141,7 @@ export class AudioRecorder {
         throw new AudioRecorderError("UNKNOWN", "Recording cancelled");
       }
       this.stream = stream;
+      window.dispatchEvent(new Event(MICROPHONE_READY_EVENT));
 
       // 2. Set up live volume metering with Web Audio AnalyserNode
       try {
@@ -230,6 +234,8 @@ export class AudioRecorder {
             "PERMISSION_DENIED",
             "Microphone permission was denied. Please allow microphone access to use voice input."
           );
+        } else if (domErr.name === "OverconstrainedError") {
+          recorderError = new AudioRecorderError("NO_DEVICE", "The selected microphone is unavailable. Choose another input device.");
         } else if (domErr.name === "NotFoundError" || domErr.name === "DevicesNotFoundError") {
           recorderError = new AudioRecorderError(
             "NO_DEVICE",
@@ -383,7 +389,7 @@ export class AudioRecorder {
   /**
    * Cancels the active recording session and discards all buffers immediately.
    */
-  public cancel(): void {
+  public cancel(preserveContext = false): void {
     // Permission may still be pending while state is inactive. Invalidate that
     // request too, and immediately stop any stream it later returns.
     this.captureGeneration++;
@@ -400,7 +406,7 @@ export class AudioRecorder {
       }
     }
 
-    this.cleanup();
+    this.cleanup(preserveContext);
     this.setState("inactive");
 
     if (this.turnResolver) {

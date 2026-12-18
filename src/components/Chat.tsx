@@ -1,3 +1,6 @@
+import { MicrophoneControls } from "./MicrophoneControls.tsx";
+import { VoiceListeningStatus } from "./VoiceListeningStatus.tsx";
+import { useMicrophoneInput } from "../hooks/useMicrophoneInput.ts";
 import { useAssistantAvailability } from "../lib/assistantAvailability.ts";
 import { AssistantConnectionNotice } from "./reliability/ConnectionStatus.tsx";
 import { useAccountProfile } from "../hooks/useAccountProfile.ts";
@@ -79,7 +82,7 @@ export function VoiceModeButton({ voiceModeState, modelLoadingText, voiceModeAud
 }) {
   const statusId = useId();
   const active = voiceModeState !== "off";
-  const status = voiceModeState === "starting" ? `Initializing… ${modelLoadingText}`
+  const status = active && isMuted ? "Microphone muted · Voice mode on" : voiceModeState === "starting" ? `Initializing… ${modelLoadingText}`
     : voiceModeState === "listening" ? (isMuted ? "Microphone Muted" : "Listening…")
     : voiceModeState === "transcribing" ? "Preparing audio…"
     : voiceModeState === "thinking" ? "Alfred is thinking…"
@@ -87,7 +90,7 @@ export function VoiceModeButton({ voiceModeState, modelLoadingText, voiceModeAud
   return <div className="chat-action-btn-wrapper chat-voice-mode-wrapper">
     <button type="button" className={`chat-action-btn chat-voice-mode-action-btn state-${voiceModeState} ${active ? "active" : ""} ${isMuted ? "muted" : ""}`}
       onClick={onToggle} disabled={!active && disabled} aria-label={active ? "Stop Voice Mode" : "Voice Mode"} aria-pressed={active} aria-describedby={statusId}>
-      {voiceModeState === "listening" ? (isMuted ? <MicOff size={24} aria-hidden="true" /> : <VoiceWaveform level={voiceModeAudioLevel} active />)
+      {active && isMuted ? <MicOff size={24} aria-hidden="true" /> : voiceModeState === "listening" ? (isMuted ? <MicOff size={24} aria-hidden="true" /> : <VoiceWaveform level={voiceModeAudioLevel} active />)
         : voiceModeState === "thinking" ? <ThinkingDots />
         : voiceModeState === "error" ? <CircleAlert size={24} aria-hidden="true" />
         : voiceModeState === "starting" || voiceModeState === "transcribing" ? <VoiceSpinner size={24} />
@@ -114,12 +117,14 @@ function VoiceModeHeroIndicator({
   onToggle,
   isMuted,
   isAnimatingToHeader,
+  voiceModeAudioLevel,
 }: {
   voiceModeState: VoiceModeState;
   modelLoadingText: string;
   onToggle: () => void;
   isMuted: boolean;
   isAnimatingToHeader: boolean;
+  voiceModeAudioLevel: number;
 }) {
   return (
     <div
@@ -131,15 +136,13 @@ function VoiceModeHeroIndicator({
 
       <div className="chat-voice-hero-text">
         <h2 className="chat-voice-hero-title">
-          {voiceModeState === "starting" && "Initializing…"}
-          {voiceModeState === "listening" && (isMuted ? "Microphone Muted" : "Listening…")}
-          {voiceModeState === "transcribing" && "Preparing audio…"}
-          {voiceModeState === "thinking" && "Alfred is thinking…"}
-          {voiceModeState === "error" && "Voice paused"}
+          <VoiceListeningStatus variant="badge" level={voiceModeAudioLevel} active={voiceModeState === "listening" && !isMuted}
+            state={isMuted ? "muted" : voiceModeState === "starting" || voiceModeState === "thinking" || voiceModeState === "transcribing" ? "busy" : voiceModeState === "error" ? "error" : "listening"}
+            label={isMuted ? "Mic muted" : voiceModeState === "starting" ? "Starting" : voiceModeState === "thinking" ? "Thinking" : voiceModeState === "transcribing" ? "Preparing audio" : voiceModeState === "error" ? "Voice error" : "Listening"} />
         </h2>
         <p className="chat-voice-hero-sub">
-          {voiceModeState === "starting" && modelLoadingText}
-          {voiceModeState === "listening" && (isMuted ? "Tap mic to unmute" : "Speak when ready")}
+          {voiceModeState === "starting" && !isMuted && modelLoadingText}
+          {isMuted ? "Voice mode stays on. Unmute when ready." : voiceModeState === "listening" ? "Speak when ready" : null}
           {voiceModeState === "transcribing" && "Preparing recording"}
           {voiceModeState === "thinking" && "Generating answer…"}
           {voiceModeState === "error" && "Try again when ready"}
@@ -205,6 +208,11 @@ export default function Chat({
   const [voiceModeAudioLevel, setVoiceModeAudioLevel] = useState(0);
   const [isVoiceMuted, setIsVoiceMuted] = useState(false);
   const isVoiceMutedRef = useRef(false);
+  const captureRevision = useRef(0);
+  const microphone = useMicrophoneInput({ onDeviceChange: () => {
+    captureRevision.current++;
+    audioRecorder.cancel(true);
+  } });
   useEffect(() => {
     isVoiceMutedRef.current = isVoiceMuted;
   }, [isVoiceMuted]);
@@ -248,6 +256,7 @@ export default function Chat({
   const handleExitVoiceMode = useCallback(() => {
     voiceSessionIdRef.current++;
     voiceModeActiveRef.current = false;
+    isVoiceMutedRef.current = false;
     setIsVoiceMuted(false);
     setIsLogoCentered(false);
     setIsLogoAnimatingToHeader(false);
@@ -530,6 +539,7 @@ export default function Chat({
         nextText = undefined;
         if (!recognizedText) {
           setVoiceModeState("starting");
+          const revision = captureRevision.current;
           const recResult = await audioRecorder.recordTurn({
             enableSilenceDetection: true,
             silenceDurationMs: getSilenceTimeout(),
@@ -540,7 +550,7 @@ export default function Chat({
           });
 
           if (!voiceModeActiveRef.current || voiceSessionIdRef.current !== sessionId) break;
-          if (isVoiceMutedRef.current) continue;
+          if (isVoiceMutedRef.current || revision !== captureRevision.current) continue;
 
           recording = recResult;
           recognizedText = "Voice message";
@@ -580,14 +590,11 @@ export default function Chat({
   };
 
   const handleToggleVoiceMute = () => {
-    setIsVoiceMuted((prev) => {
-      const next = !prev;
-      isVoiceMutedRef.current = next;
-      if (next) {
-        audioRecorder.cancel();
-      }
-      return next;
-    });
+    const next = !isVoiceMutedRef.current;
+    isVoiceMutedRef.current = next;
+    captureRevision.current++;
+    setIsVoiceMuted(next); setVoiceModeAudioLevel(0);
+    if (next) audioRecorder.cancel(true);
   };
 
   const handleSendVoiceModeText = async () => {
@@ -783,6 +790,7 @@ export default function Chat({
               onToggle={handleToggleVoiceMode}
               isMuted={isVoiceMuted}
               isAnimatingToHeader={isLogoAnimatingToHeader}
+              voiceModeAudioLevel={voiceModeAudioLevel}
             />
             <div ref={floatingRef} className="chat-active-composer" style={{ marginTop: "auto", width: "100%" }}>
               <div className="chat-composer-voice-row">
@@ -857,19 +865,9 @@ export default function Chat({
                   </button>
                 </form>
 
-                <button
-                  type="button"
-                  className={`chat-voice-mute-btn ${isVoiceMuted ? "muted" : ""}`}
-                  onClick={handleToggleVoiceMute}
-                  aria-label={isVoiceMuted ? "Unmute microphone" : "Mute microphone"}
-                  title={isVoiceMuted ? "Unmute microphone" : "Mute microphone"}
-                >
-                  {isVoiceMuted ? (
-                    <MicOff size={18} strokeWidth={2.2} />
-                  ) : (
-                    <Mic size={18} strokeWidth={2.2} />
-                  )}
-                </button>
+                <MicrophoneControls muted={isVoiceMuted} onToggleMute={handleToggleVoiceMute}
+                  devices={microphone.devices} selectedDevice={microphone.selectedDevice} onSelectDevice={microphone.selectDevice}
+                  onRefresh={() => void microphone.refresh()} loading={microphone.loading} error={microphone.error} />
               </div>
             </div>
           </div>
@@ -1064,19 +1062,9 @@ export default function Chat({
                     </button>
                   </form>
 
-                  <button
-                    type="button"
-                    className={`chat-voice-mute-btn ${isVoiceMuted ? "muted" : ""}`}
-                    onClick={handleToggleVoiceMute}
-                    aria-label={isVoiceMuted ? "Unmute microphone" : "Mute microphone"}
-                    title={isVoiceMuted ? "Unmute microphone" : "Mute microphone"}
-                  >
-                    {isVoiceMuted ? (
-                      <MicOff size={18} strokeWidth={2.2} />
-                    ) : (
-                      <Mic size={18} strokeWidth={2.2} />
-                    )}
-                  </button>
+                  <MicrophoneControls muted={isVoiceMuted} onToggleMute={handleToggleVoiceMute}
+                  devices={microphone.devices} selectedDevice={microphone.selectedDevice} onSelectDevice={microphone.selectDevice}
+                  onRefresh={() => void microphone.refresh()} loading={microphone.loading} error={microphone.error} />
                 </div>
               ) : (
                 <form

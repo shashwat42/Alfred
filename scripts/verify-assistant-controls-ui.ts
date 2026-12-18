@@ -22,7 +22,7 @@ const mocks: Record<string, string> = {
   '/lib/aiChat.ts': prefix + 'export const MAX_MESSAGE_CHAR_LIMIT=10000; export const boundVoiceResources=x=>x; export const buildSafeChatContext=x=>x; export const sendChatMessage=()=>new Promise(resolve=>{h.resolveReply=resolve;});',
   '/lib/audioRecorder.ts': prefix + 'export const audioRecorder={addLevelListener(){return ()=>{};},cancel(){h.cancels++; h.rejectRecording?.(new Error("Recording cancelled")); h.rejectRecording=undefined;}};',
   '/android/voiceCapture.ts': prefix + 'export const recordAssistantSpeech=()=>{h.recordings++; return new Promise((resolve,reject)=>{h.resolveRecording=resolve;h.rejectRecording=reject;});};',
-  '/android/assistantBridge.ts': prefix + 'export const ASSISTANT_VOICE_LEVEL_EVENT="voice-level"; export const hasAndroidAssistantBridge=()=>true; export const announceAndroidActions=()=>{}; export const androidAssistantRequest=async(type)=>{h.commands.push(type);};',
+  '/android/assistantBridge.ts': prefix + `export const ASSISTANT_VOICE_LEVEL_EVENT="voice-level"; export const hasAndroidAssistantBridge=()=>true; export const announceAndroidActions=()=>{}; export const androidAssistantRequest=async(type)=>{h.commands.push(type);return type==='inputDevices'?{devices:[{id:'7',label:'USB microphone'}]}:{};};`,
   '@tauri-apps/api/core': prefix + 'export async function invoke(command,args){h.commands.push(command); if(command==="get_launch_on_startup")return h.enabled; if(h.failWrite)throw new Error("Test registration denied"); h.enabled=args.enabled;return h.enabled;}',
 };
 const server = await createServer({ ssr: { noExternal: ['@tauri-apps/api'] }, mode: 'development', cacheDir: 'node_modules/.vite-assistant-ui-tests', optimizeDeps: { noDiscovery: true, entries: [], include: [] }, server: { middlewareMode: true, hmr: false, ws: false }, appType: 'custom', plugins: [{
@@ -44,10 +44,10 @@ try {
   assert.equal(harness.recordings, 1);
   assert.equal(container.querySelector('[aria-haspopup="menu"], [role="menu"]'), null);
   assert.equal(container.querySelector('.android-assistant-logo-slot button'), null);
-  assert.ok(container.querySelector('.overlay-dock-action[aria-pressed=true]'));
+  assert.ok(container.querySelector('.microphone-mute[aria-pressed=false]'));
   await click('Mute microphone');
   assert.ok(container.querySelector('.is-voice'), 'Muting keeps voice mode open');
-  assert.equal(container.querySelector('.overlay-dock-action[aria-pressed=true]'), null);
+  assert.equal(container.querySelector('.microphone-mute[aria-pressed=false]'), null);
   assert.equal(harness.recordings, 1, 'Muted microphone cannot start another recording');
   await click('Unmute microphone');
   await act(async () => { await new Promise(resolve => setTimeout(resolve, 120)); });
@@ -57,10 +57,15 @@ try {
   await act(async () => { await new Promise(resolve => setTimeout(resolve, 120)); });
   assert.equal(harness.recordings, 3, 'Mic resumes after recording cancellation');
   await act(async () => { harness.resolveRecording?.({ audio: new Blob(['stub'], { type: 'audio/wav' }), durationMs: 1000 }); await settle(); });
-  assert.ok(container.querySelector('.overlay-dock-action .overlay-dock-spinner'), 'Thinking replaces the waveform');
+  assert.ok(container.querySelector('.overlay-dock-status .voice-state-spinner'), 'Thinking replaces the waveform');
   await click('Mute microphone');
   await act(async () => { harness.resolveReply?.({ message: { content: 'Isolated test reply' } }); await settle(); });
   assert.equal(harness.recordings, 3, 'A muted mic stays off after the reply');
+  await click('Choose input device: System default');
+  await click('USB microphone');
+  assert.equal(localStorage.getItem('alfred_microphone_input_native'), '7', 'Native microphone selection is persisted separately');
+  assert.equal(harness.recordings, 3, 'Changing input while muted does not resume the microphone');
+  assert.ok(container.textContent?.includes('Isolated test reply'), 'Muting and changing input retain the conversation');
   await click('Switch to text mode');
   assert.equal(container.querySelector('.is-voice'), null);
   assert.ok(!harness.commands.includes('dismiss'), 'Mode switch must not dismiss the assistant');
